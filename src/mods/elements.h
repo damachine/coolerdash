@@ -91,7 +91,8 @@ typedef struct
 typedef enum
 {
     CUSTOM_FREE,
-    CUSTOM_COLUMNS
+    CUSTOM_COLUMNS,
+    CUSTOM_SQUARE
 } CustomArrangement;
 
 typedef struct

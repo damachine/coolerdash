@@ -141,6 +141,8 @@ Set each widget's `column` to `0` for left or `1` for right. A frame with
 sets the preferred height in thousandths of a column. Set `grow: true` to
 share the remaining height. Layouts with free positioning use `x`, `y`, `w`,
 and `h` for their widget coordinates.
+Set `arrangement` to `square` to place those coordinates inside a centered
+square whose side matches the shorter LCD dimension.
 
 A layout with several screens uses `version: 2` and a `screens` array of one
 to five objects. Each screen has its own `elements` array with up to 24

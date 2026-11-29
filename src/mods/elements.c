@@ -251,6 +251,8 @@ static int load_custom_screen(json_t *object, CustomScreen *screen, int *needs_s
         const char *name = json_string_value(arrangement);
         if (name && strcmp(name, "columns") == 0)
             screen->arrangement = CUSTOM_COLUMNS;
+        else if (name && strcmp(name, "square") == 0)
+            screen->arrangement = CUSTOM_SQUARE;
         else if (!name || strcmp(name, "free") != 0)
             return 0;
     }

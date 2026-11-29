@@ -108,7 +108,6 @@
         }
         .custom-screen.dragging img { opacity: 0.6; }
         #custom_targets { position: absolute; inset: 0; }
-        #custom_targets.fit-clock { inset: 2.5% 7.5% 12.5%; }
         .custom-target {
             position: absolute; display: block; background: none; cursor: move;
             border: 1px solid transparent; padding: 0; color: white;
@@ -1021,8 +1020,9 @@
                                 <input data-help="Set how long this screen stays on the LCD before switching." type="number" class="form-control" id="custom_duration" min="1" max="60" step="1" value="6">
                             </label>
                             <label class="form-group"><span class="form-label">Arrangement</span>
-                                <select class="form-control" id="custom_arrangement" data-help="Choose automatic columns or place widgets freely.">
+                                <select class="form-control" id="custom_arrangement" data-help="Place widgets across the LCD, inside a centered square, or in automatic columns.">
                                     <option value="free">Free</option>
+                                    <option value="square">Centered Square</option>
                                     <option value="columns">Automatic Columns</option>
                                 </select>
                             </label>
@@ -4592,10 +4592,11 @@
                         const duration = screen.duration === undefined ? fallbackDuration : screen.duration;
                         if (!integer(duration, 1, 60))
                             throw new Error('Set the screen duration to 1–60 seconds.');
-                        if (screen.arrangement !== undefined && !['free', 'columns'].includes(screen.arrangement))
+                        const { arrangement } = screen;
+                        if (arrangement !== undefined && !['free', 'square', 'columns'].includes(arrangement))
                             throw new Error('Invalid screen arrangement.');
                         return { duration, elements: screen.elements.map(cleanElement),
-                            ...(screen.arrangement === 'columns' ? { arrangement: 'columns' } : {}) };
+                            ...(arrangement && arrangement !== 'free' ? { arrangement } : {}) };
                     })
                 };
             }
@@ -5401,10 +5402,24 @@
                 renderProperties();
             }
 
+            function updateTargetArea() {
+                const { width, height } = nativeSize;
+                const square = currentScreen()?.arrangement === 'square';
+                const side = Math.min(width, height);
+                const fitClock = current()?.fit_clock && document.getElementById('show_clock').checked;
+                const scale = fitClock ? 85 : 100;
+                const x = square ? (width - side) * scale / (2 * width) : 0;
+                const y = square ? (height - side) * scale / (2 * height) : 0;
+                const horizontal = x + (fitClock ? 7.5 : 0);
+                byId('targets').style.inset = (y + (fitClock ? 2.5 : 0)) + '% ' + horizontal + '% ' +
+                    (y + (fitClock ? 12.5 : 0)) + '%';
+            }
+
             function setNativeSize(width, height, shape) {
                 nativeSize = { width, height };
                 screen.style.width = width + 'px';
                 screen.style.aspectRatio = width + ' / ' + height;
+                updateTargetArea();
                 const clip = shape === 'circular' ? 'circle(closest-side)' :
                     shape === 'rounded-square' ? 'inset(0 round 3%)' : '';
                 byId('preview_image').style.clipPath = clip;
@@ -5428,8 +5443,7 @@
                 const generation = ++previewGeneration;
                 clearTimeout(previewTimer);
                 if (!current() || mode.value !== 'custom') return;
-                byId('targets').classList.toggle('fit-clock',
-                    Boolean(current().fit_clock && document.getElementById('show_clock').checked));
+                updateTargetArea();
                 const status = byId('preview_status');
                 previewTimer = setTimeout(async () => {
                     try {
@@ -5744,7 +5758,7 @@
                             element.column = element.x + element.w / 2 < grid / 2 ? 0 : 1;
                     part.arrangement = 'columns';
                 } else {
-                    const boxes = activeBoxes();
+                    const boxes = automatic() ? activeBoxes() : null;
                     for (const [index, element] of part.elements.entries()) {
                         const box = boxes?.[index];
                         if (!box?.w || !box.h) continue;
@@ -5753,7 +5767,8 @@
                         element.w = clamp(Math.round(box.w), 20, grid - element.x);
                         element.h = clamp(Math.round(box.h), 20, grid - element.y);
                     }
-                    delete part.arrangement;
+                    if (event.target.value === 'square') part.arrangement = 'square';
+                    else delete part.arrangement;
                 }
                 say('');
                 update();

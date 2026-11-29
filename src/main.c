@@ -817,8 +817,11 @@ static char *render_preview_json(const char *json, size_t json_length)
     (void)pthread_mutex_lock(&s_device_info_mutex);
     snapshot = s_device_info;
     (void)pthread_mutex_unlock(&s_device_info_mutex);
-    const int use_device_size = strcmp(preview.display_mode, "circle-rings") == 0 &&
-                                snapshot.screen_width > 0 && snapshot.screen_height > 0;
+    const int custom_mode = strcmp(preview.display_mode, "custom") == 0;
+    const CustomScreen *screen = &preview.custom_layout.screens[0];
+    const int use_device_size = snapshot.screen_width > 0 && snapshot.screen_height > 0 &&
+                                (strcmp(preview.display_mode, "circle-rings") == 0 ||
+                                 (custom_mode && screen->arrangement == CUSTOM_SQUARE));
     if (snapshot.screen_width > 0 && (use_device_size || preview.display_width == 0))
         preview.display_width = (uint16_t)snapshot.screen_width;
     if (snapshot.screen_height > 0 && (use_device_size || preview.display_height == 0))
@@ -848,9 +851,7 @@ static char *render_preview_json(const char *json, size_t json_length)
         root = json_pack("{s:s,s:i,s:i,s:s}", "image", image,
                          "width", (int)preview.display_width, "height", (int)preview.display_height,
                          "shape", display_shape_name(params.shape));
-        const CustomScreen *screen = &preview.custom_layout.screens[0];
-        if (root && strcmp(preview.display_mode, "custom") == 0 &&
-            screen->arrangement == CUSTOM_COLUMNS)
+        if (root && custom_mode && screen->arrangement == CUSTOM_COLUMNS)
         {
             if (json_object_set_new(root, "boxes", preview_layout_boxes(&preview, &params, screen)) != 0)
             {

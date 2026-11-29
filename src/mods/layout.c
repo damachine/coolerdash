@@ -74,10 +74,10 @@ void layout_stack(const LayoutBox *column, const CustomElement *const widgets[],
 int layout_arrange_screen(const Config *config, const ScalingParams *params,
                           const CustomScreen *screen, LayoutBox boxes[CUSTOM_LAYOUT_MAX_ELEMENTS])
 {
-    if (screen->arrangement == CUSTOM_FREE)
+    if (screen->arrangement != CUSTOM_COLUMNS)
     {
         double width = config->display_width, height = config->display_height;
-        if (strcmp(config->display_mode, "circle-rings") == 0)
+        if (screen->arrangement == CUSTOM_SQUARE)
             width = height = fmin(width, height);
         const double left = (config->display_width - width) / 2.0;
         const double top = (config->display_height - height) / 2.0;

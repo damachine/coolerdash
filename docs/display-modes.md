@@ -47,8 +47,8 @@ Interval** to control how long each screen stays visible.
 
 The mode uses the configured LCD background. Select **Edit as Custom Layout**
 to start with an editable copy of all three screens, the current background
-color, switch interval, and temperature thresholds. Save to activate your copy.
-The standard mode and the editor use the same layout from `presets.json`. The previous
+color, switch interval, and temperature thresholds. Both the mode and its copy
+place widgets inside a centered square. Save to activate your copy. The previous
 `activity-rings` configuration value and `--activity-rings` CLI flag still work.
 
 ## Custom Layout
@@ -79,7 +79,9 @@ Under **Arrangement**, choose **Automatic Columns** to let the LCD place
 widgets in two columns. Move a widget by changing its column or using
 **Move Up** and **Move Down**. Set its preferred height or let it fill the
 remaining space. An empty column releases its space to the other one.
-Choose **Free** to place widgets directly on the screen.
+Choose **Free** to place widgets across the LCD or **Centered Square** to place
+them inside a square centered on the LCD. Circle (Rings) copies use **Centered
+Square** by default.
 
 Click a widget to add it in the center, or drag it from the palette onto the
 display. Drag a widget to move it and use its corner handle to resize it.

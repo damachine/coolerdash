@@ -100,6 +100,7 @@
     "name": "Circle (Rings)",
     "screens": [
       {
+        "arrangement": "square",
         "elements": [
           {
             "color": "#5cdef5",
@@ -163,6 +164,7 @@
         ]
       },
       {
+        "arrangement": "square",
         "elements": [
           {
             "color": "#ff6685",
@@ -226,6 +228,7 @@
         ]
       },
       {
+        "arrangement": "square",
         "elements": [
           {
             "color": "#b4eb79",
