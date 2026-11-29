@@ -20,6 +20,7 @@ typedef struct
 
 #define CUSTOM_LAYOUT_MAX_ELEMENTS 24
 #define CUSTOM_LAYOUT_MAX_SCREENS 5
+#define CUSTOM_BAR_MAX_THRESHOLDS 3
 #define CUSTOM_SCREEN_DEFAULT_DURATION 6
 #define CUSTOM_LAYOUT_NAME_SIZE 65
 #define CUSTOM_LAYOUT_TEXT_SIZE 97
@@ -65,6 +66,12 @@ typedef enum
 
 typedef struct
 {
+    double value;
+    Color color;
+} BarThreshold;
+
+typedef struct
+{
     CustomElementType type;
     int x, y, width, height;
     int column, grow;
@@ -74,6 +81,8 @@ typedef struct
     int ring_thickness, ring_start, ring_sweep;
     double minimum, maximum;
     Color color;
+    int threshold_count;
+    BarThreshold thresholds[CUSTOM_BAR_MAX_THRESHOLDS];
     char font_face[CONFIG_MAX_FONT_NAME_LEN];
     char text[CUSTOM_LAYOUT_TEXT_SIZE];
     char source[CONFIG_MAX_SENSOR_SLOT_LEN];

@@ -58,8 +58,9 @@ templates are defined in `presets.json`.
 
 In Circle mode, **Edit as Custom Layout** creates one screen per active
 sensor slot in slot order. It copies the switch interval, sensor labels, and
-temperature bar setting. Enabled load, frequency, power, and fan or pump
-speed readings become separate value widgets. The copy uses the text
+temperature bar setting, including sensor thresholds and colors. Enabled
+load, frequency, power, and fan or pump speed readings become separate
+value widgets. The copy uses the text
 alignment from **Classic** or **Centered**. An empty slot is skipped.
 With no active slots, the copy contains one blank screen.
 
@@ -94,6 +95,10 @@ preview the configured rotation.
 
 Use **Text Alignment** to place a text, value, or clock widget's content at
 the left, center, or right of its box.
+
+For a bar, use **Add Threshold** to set up to three values and colors.
+The highest value reached sets the bar color. **Base Color** applies
+below the first threshold. Thresholds use the selected reading's units.
 
 Give the layout a name distinct from the built-in templates. Template copies
 get their own names when you create them. Select a layout in the bank and click **Save** to
@@ -178,8 +183,8 @@ Selecting **Dual** in the mode menu starts with **Temperature Bars** enabled.
 
 Select **Edit as Custom Layout** to copy the rows from `presets.json` with
 their configured sensors, labels, font, and text colors. The copy uses
-editable widget positions. Each bar starts with the sensor's configured
-scale and its lowest threshold color.
+editable widget positions. Each bar takes the sensor's scale, base color,
+and threshold colors. You can edit them in the Custom Layout inspector.
 
 ```
 ┌────────────────────────────┐

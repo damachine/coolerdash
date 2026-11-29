@@ -187,8 +187,15 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         {
             const double progress = sensor ? widget_progress(element, sensor->value) : 0;
             if (element->type == CUSTOM_BAR)
+            {
+                const Color *color = &element->color;
+                if (sensor)
+                    for (int j = 0; j < element->threshold_count &&
+                         sensor->value >= (float)element->thresholds[j].value; j++)
+                        color = &element->thresholds[j].color;
                 draw_segment_bar(cr, 0, 0, width, height, element->segments,
-                                 progress, &element->color);
+                                 progress, color);
+            }
             else
                 paint_widget_ring(cr, element, progress, width, height, params->scale_uniform);
         }

@@ -124,6 +124,10 @@
         .custom-properties .form-group, .custom-layer { margin-bottom: 8px; }
         .custom-layer .form-control { margin-bottom: 6px; }
         .custom-geometry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+        .custom-threshold-row {
+            display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+            align-items: center; gap: 8px; margin-bottom: 8px;
+        }
         #custom_export_text { font-family: monospace; resize: vertical; }
 
         .mode-controls { display: flex; flex-direction: column; gap: 16px; }
@@ -4398,6 +4402,8 @@
             const grid = 1000;
             const elementLimit = 24;
             const screenLimit = 5;
+            const barThresholdLimit = 3;
+            const readingLimit = 1000000;
             const defaultDuration = 6;
             const fileLimit = screenLimit * 32 * 1024;
             const standard = { cpu: 'CPU Temperature', gpu: 'GPU Temperature', liquid: 'Liquid Temperature' };
@@ -4480,6 +4486,22 @@
             const dynamic = source => /^[^:]+:.+$/.test(source);
             const channelSource = source => !source || Object.hasOwn(standard, source) || dynamic(source);
 
+            function cleanBarThresholds(input) {
+                if (!Array.isArray(input) || input.length > barThresholdLimit)
+                    throw new Error('A bar can have up to three thresholds.');
+                let previous = -Infinity;
+                return input.map(threshold => {
+                    const value = threshold?.value;
+                    if (!Number.isFinite(value) || Math.abs(value) > readingLimit)
+                        throw new Error('Enter a threshold between −1,000,000 and 1,000,000.');
+                    if (value <= previous)
+                        throw new Error('Thresholds must be distinct and in ascending order.');
+                    if (!color(threshold.color)) throw new Error('Invalid threshold color.');
+                    previous = value;
+                    return { value, color: threshold.color };
+                });
+            }
+
             function cleanElement(input) {
                 if (!input || !Object.hasOwn(labels, input.type) ||
                     !integer(input.x, 0, grid) || !integer(input.y, 0, grid) ||
@@ -4531,6 +4553,10 @@
                 if (type === 'bar') {
                     if (!integer(input.segments, 1, 24)) throw new Error('Invalid number of bar segments.');
                     result.segments = input.segments;
+                    if (input.thresholds !== undefined) {
+                        const thresholds = cleanBarThresholds(input.thresholds);
+                        if (thresholds.length) result.thresholds = thresholds;
+                    }
                 }
                 if (type === 'ring') {
                     for (const { key, title, min, max, initial } of ringFields) {
@@ -4612,6 +4638,39 @@
                 }).filter(slot => slot && slot !== 'none');
             }
 
+            function copySensorBar(element, slot, sensor) {
+                const bar = { ...element, source: slot };
+                if (!sensor) return bar;
+
+                const defaults = getDefaultSensorConfig(slot);
+                const thresholdColor = index => {
+                    const key = 'threshold_' + index + '_color';
+                    return rgbToHex(sensor[key] || defaults[key]);
+                };
+                if (Number.isFinite(sensor.max_scale) && sensor.max_scale > bar.min && sensor.max_scale <= readingLimit)
+                    bar.max = sensor.max_scale;
+                bar.color = thresholdColor(1);
+
+                const thresholds = [];
+                let boundary = -Infinity;
+                for (let i = 1; i <= barThresholdLimit; i++) {
+                    const key = 'threshold_' + i;
+                    const value = sensor[key];
+                    const useDefault = !Number.isFinite(value) || (value === 0 && Object.hasOwn(standard, slot));
+                    boundary = Math.max(boundary, useDefault ? defaults[key] : value);
+                    if (boundary > readingLimit) break;
+
+                    const color = thresholdColor(i + 1);
+                    if (boundary < -readingLimit) bar.color = color;
+                    // The built-in mode skips color bands with no readings in them.
+                    else if (thresholds.at(-1)?.value === boundary) thresholds.at(-1).color = color;
+                    else thresholds.push({ value: boundary, color });
+                }
+                if (thresholds.length) bar.thresholds = thresholds;
+                else delete bar.thresholds;
+                return bar;
+            }
+
             function circleDetails(widgets, channels, slot, textStyle) {
                 return widgets.filter(({ channel }) => {
                     if (!channels.includes(channel)) return false;
@@ -4657,7 +4716,7 @@
                 const duration = integer(interval, 1, 60) ? interval : screen.duration;
                 const names = { cpu: 'CPU', gpu: 'GPU', liquid: 'LIQ' };
                 layout.screens = slots.map(slot => {
-                    const sensor = sensors[slot];
+                    const sensor = sensors[slot] || (copyCurrent ? getDefaultSensorConfig(slot) : null);
                     const discovered = discoveredSensors.find(item => item.id === slot);
                     const label = [sensor?.label, names[slot], discovered?.device, slot.slice(slot.indexOf(':') + 1)]
                         .find(name => name && string(name, 96)) || 'Sensor';
@@ -4665,13 +4724,7 @@
                         .map(element => {
                             if (element.type === 'text')
                                 return { ...element, ...labelStyle, text: label };
-                            if (element.type === 'bar') {
-                                const bar = { ...element, source: slot };
-                                if (sensor?.max_scale > 0 && sensor.max_scale <= 1000000)
-                                    bar.max = sensor.max_scale;
-                                if (sensor?.threshold_1_color) bar.color = rgbToHex(sensor.threshold_1_color);
-                                return bar;
-                            }
+                            if (element.type === 'bar') return copySensorBar(element, slot, sensor);
                             return { ...element, ...valueStyle, source: slot };
                         });
                     elements.push(...circleDetails(details, channels, slot, labelStyle));
@@ -4748,20 +4801,14 @@
                         const [label, value, bar] = screen.elements.slice(i, i + 3);
                         const slot = slots ? slots[value.source] : value.source;
                         if (!slot || slot === 'none') continue;
-                        const sensor = sensors[slot] || (slot !== value.source ? getDefaultSensorConfig(slot) : null);
+                        const sensor = sensors[slot] || (copyCurrent ? getDefaultSensorConfig(slot) : null);
                         label.text = sensor?.label || label.text;
                         label.font = value.font = font;
                         label.color = labelColor;
                         value.color = valueColor;
                         value.source = slot;
                         elements.push(label, value);
-                        if (bars) {
-                            bar.source = slot;
-                            if (sensor?.max_scale > 0 && sensor.max_scale <= 1000000)
-                                bar.max = sensor.max_scale;
-                            if (sensor) bar.color = rgbToHex(sensor.threshold_1_color);
-                            elements.push(bar);
-                        }
+                        if (bars) elements.push(copySensorBar(bar, slot, sensor));
                     }
                     screen.elements = elements;
                     layout.background = background;
@@ -4975,6 +5022,84 @@
                 }));
             }
 
+            function renderBarThresholds(element) {
+                const section = document.createElement('fieldset');
+                section.className = 'display-elements';
+                const title = document.createElement('legend');
+                title.className = 'form-label';
+                title.textContent = 'Bar Thresholds';
+
+                function apply(thresholds) {
+                    try {
+                        const next = cleanBarThresholds(thresholds.sort((a, b) => a.value - b.value));
+                        if (next.length) element.thresholds = next;
+                        else delete element.thresholds;
+                        say('');
+                        schedulePreview();
+                        return true;
+                    } catch (error) {
+                        say(error.message);
+                        return false;
+                    }
+                }
+
+                function render() {
+                    section.replaceChildren(title);
+                    const thresholds = element.thresholds || [];
+                    const values = thresholds.map((threshold, index) => {
+                        const row = document.createElement('div');
+                        row.className = 'custom-threshold-row';
+                        const value = document.createElement('input');
+                        Object.assign(value, { type: 'number', step: 'any', min: -readingLimit, max: readingLimit,
+                            value: threshold.value, className: 'form-control' });
+                        value.setAttribute('aria-label', 'Threshold ' + (index + 1) + ' value');
+                        value.dataset.help = 'Use the threshold color at or above this sensor reading.';
+                        const swatch = document.createElement('input');
+                        Object.assign(swatch, { type: 'color', value: threshold.color, className: 'color-swatch' });
+                        swatch.setAttribute('aria-label', 'Threshold ' + (index + 1) + ' color');
+                        swatch.dataset.help = 'Set the color for this threshold.';
+
+                        function change(key, control, setting) {
+                            const current = element.thresholds;
+                            const next = current.map((item, i) => i === index ? { ...item, [key]: setting } : item);
+                            if (!apply(next)) control.value = current[index][key];
+                            else if (key === 'value' && element.thresholds[index].value !== setting) render();
+                        }
+                        value.addEventListener('change', () => change('value', value, value.valueAsNumber));
+                        swatch.addEventListener('change', () => change('color', swatch, swatch.value));
+
+                        const remove = document.createElement('button');
+                        Object.assign(remove, { type: 'button', className: 'btn btn-secondary', textContent: 'Remove' });
+                        remove.setAttribute('aria-label', 'Remove threshold ' + (index + 1));
+                        remove.addEventListener('click', () => {
+                            if (apply(element.thresholds.filter((_, i) => i !== index)))
+                                render().add.focus();
+                        });
+                        row.append(value, swatch, remove);
+                        section.append(row);
+                        return value;
+                    });
+                    const add = document.createElement('button');
+                    Object.assign(add, { type: 'button', className: 'btn btn-secondary', textContent: 'Add Threshold',
+                        disabled: thresholds.length >= barThresholdLimit });
+                    add.dataset.help = 'Change the bar color when the sensor reaches a threshold.';
+                    add.addEventListener('click', () => {
+                        const current = element.thresholds || [];
+                        const value = [(element.min + element.max) / 2, element.max, element.min, 0, 1, -1]
+                            .find(candidate => !current.some(threshold => threshold.value === candidate));
+                        if (apply([...current, { value, color: element.color }])) {
+                            const index = element.thresholds.findIndex(threshold => threshold.value === value);
+                            render().values[index].focus();
+                        }
+                    });
+                    section.append(add);
+                    return { values, add };
+                }
+
+                render();
+                return section;
+            }
+
             function renderProperties() {
                 const element = widget();
                 const properties = byId('properties');
@@ -5090,7 +5215,8 @@
                 if (element.type === 'ring')
                     for (const { key, title, min, max } of ringFields)
                         input(properties, title, key, 'number', { min, max });
-                input(properties, 'Color', 'color', 'color');
+                input(properties, element.type === 'bar' ? 'Base Color' : 'Color', 'color', 'color');
+                if (element.type === 'bar') properties.append(renderBarThresholds(element));
                 if (automatic()) {
                     const column = document.createElement('select');
                     column.add(new Option('Left', '0'));
