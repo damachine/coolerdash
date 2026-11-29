@@ -37,8 +37,8 @@ static struct
     monitor_sensor_data_t sensors;
 } animation;
 
-/* Keep the selected output after a USB failure until config reload. */
 static int selected;
+static gint64 retry_at;
 static pthread_mutex_t sensor_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t sensor_changed = PTHREAD_COND_INITIALIZER;
 
@@ -274,6 +274,13 @@ void stream_stop(void)
 {
     close_animation();
     selected = 0;
+    retry_at = 0;
+}
+
+static gint64 retry_stream_later(void)
+{
+    retry_at = g_get_monotonic_time() + 5 * G_USEC_PER_SEC;
+    return retry_at;
 }
 
 StreamSource stream_prepare(const Config *config)
@@ -310,6 +317,7 @@ void stream_start(const Config *config, StreamSource *source)
     if (!profile)
         return;
 
+    selected = 1;
     animation.gif = source->gif;
     animation.profile = profile;
     *source = (StreamSource){0};
@@ -332,7 +340,7 @@ void stream_start(const Config *config, StreamSource *source)
                                               poll_sensors, &animation.config) == 0))
         {
             animation.sensor_thread_started = needs_sensors;
-            selected = 1;
+            retry_at = 0;
             log_message(LOG_STATUS, "LCD stream: %s (%s), up to %u fps",
                         profile->name, display_transport_name(profile->preferred_transport),
                         profile->stream_fps);
@@ -341,6 +349,7 @@ void stream_start(const Config *config, StreamSource *source)
     }
     log_message(LOG_ERROR, "LCD stream could not start");
     close_animation();
+    retry_stream_later();
 }
 
 const DisplayProfile *stream_active_profile(void)
@@ -353,13 +362,26 @@ int stream_selected(void)
     return selected;
 }
 
-int64_t stream_draw(void)
+int64_t stream_draw(const Config *config)
 {
     const DisplayProfile *profile = stream_active_profile();
-    if (!profile)
-        return 0;
-
     const gint64 now = g_get_monotonic_time();
+    if (!profile)
+    {
+        if (!selected || cc_is_stopping())
+            return 0;
+        if (now < retry_at)
+            return retry_at;
+
+        StreamSource source = stream_prepare(config);
+        if (source.profile && !cc_is_stopping())
+            stream_start(config, &source);
+        else
+            retry_stream_later();
+        stream_source_cleanup(&source);
+        return stream_active_profile() ? g_get_monotonic_time() : retry_at;
+    }
+
     if (now < animation.next_frame)
         return animation.next_frame;
     animation.next_frame = now +
@@ -392,8 +414,8 @@ int64_t stream_draw(void)
             lcd_stream_send_frame(animation.lcd, animation.frame))
             return animation.next_frame;
     }
-    log_message(LOG_ERROR, "LCD stream: frame failed, stopping output");
+    log_message(LOG_ERROR, "LCD stream: frame failed, retrying connection");
     close_animation();
     reset_layout_screen_state();
-    return 0;
+    return retry_stream_later();
 }

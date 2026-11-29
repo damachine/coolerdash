@@ -1355,6 +1355,26 @@ static int register_oriented_shutdown_image(const Config *config,
     return success;
 }
 
+static void register_shutdown_image(const Config *config)
+{
+    if (!daemon_running())
+        return;
+    const char *path = resolve_shutdown_image_path(config);
+    if (!path)
+        return;
+
+    char uid[CC_UID_SIZE] = {0};
+    int width = 0, height = 0;
+    if (get_cached_lcd_device_data(config, uid, sizeof(uid), NULL, 0, &width, &height) && uid[0])
+    {
+        if (strcmp(path, DEFAULT_SHUTDOWN_IMAGE_PATH) != 0)
+            log_message(LOG_INFO, "Registering custom shutdown image with CoolerControl: %s", path);
+        register_oriented_shutdown_image(config, path, uid, width, height);
+    }
+    else if (daemon_running())
+        log_message(LOG_WARNING, "Skipping shutdown image registration because no LCD device UID was cached");
+}
+
 /* A manual test uses the live LCD API; native shutdown registration stays intact. */
 static int show_shutdown_image_for_test(const Config *config, const char *path,
                                         int rotation, char *temporary,
@@ -1824,9 +1844,20 @@ static void cleanup_prepared_display(PreparedDisplay *display)
     *display = (PreparedDisplay){0};
 }
 
+static int prepare_activation(const Config *config, PreparedDisplay *display, int pending_token)
+{
+    if (pending_token < 0 || !prepare_display(config, display))
+        return 0;
+    /* Direct USB output only reads from CoolerControl. */
+    return !pending_token ||
+           ((display->stream.profile || cc_verify_lcd_write_access(config, display->lcd)) &&
+            daemon_running() && commit_plugin_token(config, s_config_path));
+}
+
 static int activate_display(Config *config, PreparedDisplay *display)
 {
     cc_set_device_cache(display->devices, display->lcd);
+    cc_clear_cache_refresh();
     stream_start(config, &display->stream);
     if (!stream_selected())
     {
@@ -1853,10 +1884,7 @@ static void reload_daemon_config(Config *config)
     apply_display_mode_override(&next);
 
     PreparedDisplay display = {0};
-    int ready = prepare_display(&next, &display);
-    if (ready && pending_token && daemon_running())
-        ready = commit_plugin_token(&next, s_config_path);
-    if (!ready || !daemon_running())
+    if (!prepare_activation(&next, &display, pending_token) || !daemon_running())
     {
         if (daemon_running())
             log_message(LOG_WARNING, "Config reload: could not verify or save the new settings; keeping the running configuration");
@@ -1920,6 +1948,23 @@ static void wait_for_render_deadline(const struct timespec *deadline)
     (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
 }
 
+static void refresh_device_cache_if_needed(Config *config, time_t *retry_after)
+{
+    struct timespec now;
+    if (!cc_cache_refresh_pending() || clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
+        now.tv_sec < *retry_after)
+        return;
+    *retry_after = now.tv_sec + 5;
+    if (!cc_refresh_device_cache(config) || !daemon_running())
+        return;
+
+    cc_clear_cache_refresh();
+    update_config_from_device(config);
+    reset_display_state();
+    update_device_info_snapshot(config);
+    register_shutdown_image(config);
+}
+
 /** @brief Main daemon loop: renders display on interval, handles SIGHUP. */
 static int run_daemon(Config *config)
 {
@@ -1939,6 +1984,7 @@ static int run_daemon(Config *config)
         return -1;
     }
 
+    time_t next_cache_refresh = 0;
     while (daemon_running())
     {
         if (reload_config)
@@ -1949,6 +1995,8 @@ static int run_daemon(Config *config)
             set_render_interval(config, &interval);
         }
 
+        if (!stream_selected())
+            refresh_device_cache_if_needed(config, &next_cache_refresh);
         if (process_shutdown_test(config))
             restore_native_gif_after_test();
         if (!daemon_running())
@@ -1956,7 +2004,9 @@ static int run_daemon(Config *config)
         if (stream_selected())
         {
             const int was_active = stream_active_profile() != NULL;
-            const int64_t deadline_us = stream_draw();
+            const int64_t deadline_us = stream_draw(config);
+            if (was_active != (stream_active_profile() != NULL))
+                update_device_info_snapshot(config);
             if (deadline_us)
             {
                 next_time.tv_sec = deadline_us / 1000000;
@@ -1964,8 +2014,6 @@ static int run_daemon(Config *config)
                 wait_for_render_deadline(&next_time);
                 continue;
             }
-            if (was_active)
-                update_device_info_snapshot(config);
         }
         else
             draw_display_image(config);
@@ -2138,9 +2186,7 @@ static int initialize_config_and_instance(const char *config_path, Config *confi
 static int initialize_coolercontrol_services(Config *config, int pending_token)
 {
     PreparedDisplay display = {0};
-    int ready = pending_token >= 0 && prepare_display(config, &display);
-    if (ready && pending_token && daemon_running())
-        ready = commit_plugin_token(config, s_config_path);
+    int ready = prepare_activation(config, &display, pending_token);
     if (!ready && pending_token && daemon_running())
     {
         log_message(LOG_WARNING, "Startup: pending token could not be activated; trying saved credentials");
@@ -2337,47 +2383,18 @@ int main(int argc, char **argv)
 
     if (!daemon_running())
         goto cleanup;
-    // Register shutdown image with CoolerControl at startup.
-    // CC stores it internally and applies it automatically when CC shuts down.
     if (!stream_selected())
-    {
-        const char *shutdown_image_path = resolve_shutdown_image_path(&config);
-        if (shutdown_image_path)
-        {
-            char shutdown_uid[CC_UID_SIZE] = {0};
-            char shutdown_device_name[CONFIG_MAX_STRING_LEN] = {0};
-            int shutdown_w = 0, shutdown_h = 0;
-            if (get_cached_lcd_device_data(&config, shutdown_uid, sizeof(shutdown_uid),
-                                           shutdown_device_name,
-                                           sizeof(shutdown_device_name),
-                                           &shutdown_w, &shutdown_h) &&
-                shutdown_uid[0] != '\0')
-            {
-                if (strcmp(shutdown_image_path, DEFAULT_SHUTDOWN_IMAGE_PATH) != 0)
-                {
-                    log_message(LOG_INFO,
-                                "Registering custom shutdown image with CoolerControl: %s",
-                                shutdown_image_path);
-                }
-
-                register_oriented_shutdown_image(&config, shutdown_image_path,
-                                                  shutdown_uid, shutdown_w,
-                                                  shutdown_h);
-            }
-            else
-            {
-                log_message(LOG_WARNING,
-                            "Skipping shutdown image registration because no LCD device UID was cached");
-            }
-        }
-    }
+        register_shutdown_image(&config);
 
     if (!daemon_running())
         goto cleanup;
     // Apply the initial display immediately, including generating the PNG
     // before CoolerControl tries to restore a saved image path.
     if (stream_selected())
-        stream_draw();
+    {
+        stream_draw(&config);
+        update_device_info_snapshot(&config);
+    }
     else
     {
         log_message(LOG_INFO, "Rendering initial display image...");

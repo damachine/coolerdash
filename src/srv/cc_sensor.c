@@ -406,11 +406,11 @@ static int get_sensor_data_from_api(const Config *config,
 
     int result = 0;
     CURLcode curl_result = cc_perform_request(curl);
+    long response_code = 0;
+    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
+    cc_note_device_request_result(curl_result, response_code);
     if (curl_result == CURLE_OK)
     {
-        long response_code = 0;
-        curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &response_code);
-
         if (response_code == 200)
         {
             result = parse_all_sensor_data(response.data, data);

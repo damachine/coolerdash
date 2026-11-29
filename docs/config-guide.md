@@ -23,7 +23,8 @@ sudo systemctl restart coolercontrold
 
 Set the access token in the **Setup** tab. CoolerDash checks it against
 CoolerControl before saving it to `credentials.json` and removing it from
-`config.json`. A token that could not be verified or stored stays pending.
+`config.json`. For displays managed by CoolerControl, verification includes
+LCD write access. A token that could not be verified or stored stays pending.
 Leave the token field empty to keep the saved token.
 
 CoolerDash uses a Linux write lease on `config.json` to save token changes and

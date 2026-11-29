@@ -50,6 +50,9 @@ void cc_set_running_check(int (*check)(void));
 
 int cc_is_stopping(void);
 CURLcode cc_perform_request(CURL *curl);
+void cc_note_device_request_result(CURLcode result, long status);
+int cc_cache_refresh_pending(void);
+void cc_clear_cache_refresh(void);
 
 /** @brief Init HTTP response buffer. */
 int cc_init_response_buffer(http_response *response, size_t initial_capacity);

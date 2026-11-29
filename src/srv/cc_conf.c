@@ -673,10 +673,10 @@ void cc_set_device_cache(const json_t *devices, const json_t *lcd)
 }
 
 /**
- * @brief Initialize device cache by fetching device information once.
+ * @brief Use the candidate configuration for a device API request.
  */
-static int fetch_device_data(const Config *config, const char *path,
-                              http_response *chunk, int local_only)
+static long request_device_data(const Config *config, const char *path,
+                                http_response *chunk, int local_only, int check_write)
 {
     if (!config)
         return 0;
@@ -709,6 +709,24 @@ static int fetch_device_data(const Config *config, const char *path,
     if (local_only)
         curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
 
+    if (check_write)
+    {
+        struct curl_slist *json = curl_slist_append(headers, "Content-Type: application/json");
+        if (!json)
+        {
+            curl_slist_free_all(headers);
+            cc_cleanup_response_buffer(chunk);
+            curl_easy_cleanup(curl);
+            return 0;
+        }
+        headers = json;
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+        curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PUT");
+        /* LcdSettings requires an object. The extractor rejects null before
+         * the handler can change the LCD, after write authorization. */
+        curl_easy_setopt(curl, CURLOPT_POSTFIELDS, "null");
+    }
+
     CURLcode result = cc_perform_request(curl);
     long status = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
@@ -719,19 +737,40 @@ static int fetch_device_data(const Config *config, const char *path,
         (peer && (strncmp(peer, "127.", 4) == 0 || strcmp(peer, "::1") == 0));
     curl_slist_free_all(headers);
     curl_easy_cleanup(curl);
-    if (result != CURLE_OK || status != 200 || !peer_allowed)
-    {
-        cc_cleanup_response_buffer(chunk);
+    return result == CURLE_OK && peer_allowed ? status : 0;
+}
+
+int cc_verify_lcd_write_access(const Config *config, const json_t *lcd)
+{
+    char uid[CC_UID_SIZE] = {0};
+    extract_device_uid(lcd, uid, sizeof(uid));
+    const char *channel = get_lcd_channel_from_device(lcd);
+    if (!uid[0] || !channel)
         return 0;
-    }
-    return 1;
+
+    char path[CC_URL_SIZE];
+    int length = snprintf(path, sizeof(path), "/devices/%s/settings/%s/lcd?log=false", uid, channel);
+    if (length < 0 || (size_t)length >= sizeof(path))
+        return 0;
+
+    http_response chunk = {0};
+    long status = request_device_data(config, path, &chunk, 0, 1);
+    cc_cleanup_response_buffer(&chunk);
+    if (status == 400 || status == 422)
+        return 1;
+    if (!cc_is_stopping())
+        log_message(LOG_WARNING, "Pending token: LCD write access could not be verified (HTTP %ld)", status);
+    return 0;
 }
 
 json_t *cc_fetch_devices(const Config *config, int local_only)
 {
     http_response chunk = {0};
-    if (!fetch_device_data(config, "/devices", &chunk, local_only))
+    if (request_device_data(config, "/devices", &chunk, local_only, 0) != 200)
+    {
+        cc_cleanup_response_buffer(&chunk);
         return NULL;
+    }
 
     json_t *root = json_loadb(chunk.data, chunk.size, JSON_REJECT_DUPLICATES, NULL);
     cc_cleanup_response_buffer(&chunk);
@@ -744,19 +783,22 @@ json_t *cc_fetch_devices(const Config *config, int local_only)
     return devices;
 }
 
-static int initialize_device_cache(const Config *config)
+int cc_refresh_device_cache(const Config *config)
 {
-    if (device_cache.initialized)
-        return 1;
-
     json_t *devices = cc_fetch_devices(config, 0);
     if (!devices)
         return 0;
     const json_t *lcd = cc_find_lcd_device(config, devices);
     const int found = lcd != NULL;
-    cc_set_device_cache(devices, lcd);
+    if (found || !device_cache.initialized)
+        cc_set_device_cache(devices, lcd);
     json_decref(devices);
     return found;
+}
+
+static int initialize_device_cache(const Config *config)
+{
+    return device_cache.initialized || cc_refresh_device_cache(config);
 }
 
 /* The USB transport verifies the local VID:PID. Only the local CoolerControl
@@ -826,8 +868,11 @@ const DisplayProfile *cc_released_lcd_profile(const Config *config,
     http_response response = {0};
     char path[CC_URL_SIZE];
     snprintf(path, sizeof(path), "/devices/%s/settings", uid);
-    if (!fetch_device_data(config, path, &response, 1))
+    if (request_device_data(config, path, &response, 1, 0) != 200)
+    {
+        cc_cleanup_response_buffer(&response);
         return NULL;
+    }
     json_t *root = json_loads(response.data, 0, NULL);
     cc_cleanup_response_buffer(&response);
     const json_t *settings = json_object_get(root, "settings");

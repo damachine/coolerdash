@@ -78,6 +78,8 @@ const DisplayProfile *cc_released_lcd_profile(const struct Config *config,
  * performance.
  */
 int init_device_cache(const struct Config *config);
+int cc_refresh_device_cache(const struct Config *config);
+int cc_verify_lcd_write_access(const struct Config *config, const json_t *lcd);
 
 /**
  * @brief Update config with device screen dimensions (only if not set in

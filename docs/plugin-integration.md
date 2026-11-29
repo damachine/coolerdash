@@ -31,13 +31,15 @@ on devices that support native playback with all sensor slots disabled.
 
 The stream accepts a GIF up to 16 MiB with a canvas up to 2048×2048 and a
 64 MiB decoded frame budget. CoolerDash polls sensors at most once per second.
-A USB failure releases the LCD and stops the stream until
-the next configuration reload or restart. The CoolerControl shutdown image
-test requires an enabled LCD channel.
+A USB failure releases the LCD. CoolerDash retries after five seconds and
+checks device detection and LCD ownership in CoolerControl before reopening
+the USB stream. The CoolerControl shutdown image test requires an enabled
+LCD channel.
 
 ## Shutdown Image
 
-Registered once at startup through CoolerControl's shutdown-image API:
+Registered at startup and after device cache recovery through CoolerControl's
+shutdown-image API:
 
 ```
 PUT /devices/{uid}/settings/{channel}/lcd/shutdown-image

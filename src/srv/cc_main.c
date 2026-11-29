@@ -32,6 +32,24 @@
 #define CC_GIF_UPLOAD_TIMEOUT_SECONDS 15L
 
 static int (*running_check)(void);
+static int cache_refresh_pending;
+
+void cc_note_device_request_result(CURLcode result, long status)
+{
+    if (!cc_is_stopping() && result != CURLE_ABORTED_BY_CALLBACK &&
+        (result != CURLE_OK || status == 404 || status >= 500))
+        __atomic_store_n(&cache_refresh_pending, 1, __ATOMIC_RELAXED);
+}
+
+int cc_cache_refresh_pending(void)
+{
+    return __atomic_load_n(&cache_refresh_pending, __ATOMIC_RELAXED);
+}
+
+void cc_clear_cache_refresh(void)
+{
+    __atomic_store_n(&cache_refresh_pending, 0, __ATOMIC_RELAXED);
+}
 
 void cc_set_running_check(int (*check)(void))
 {
@@ -306,6 +324,7 @@ static int check_upload_response(CURLcode res, long http_response_code,
     if (res == CURLE_ABORTED_BY_CALLBACK)
         return 0;
 
+    cc_note_device_request_result(res, http_response_code);
     log_message(LOG_ERROR, "LCD upload failed: CURL code %d, HTTP code %ld", res,
                 http_response_code);
     if (response->data && response->size > 0)
