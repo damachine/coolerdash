@@ -4401,7 +4401,7 @@
             const grid = 1000;
             const elementLimit = 24;
             const screenLimit = 5;
-            const barThresholdLimit = 3;
+            const gaugeThresholdLimit = 3;
             const readingLimit = 1000000;
             const defaultDuration = 6;
             const fileLimit = screenLimit * 32 * 1024;
@@ -4485,9 +4485,9 @@
             const dynamic = source => /^[^:]+:.+$/.test(source);
             const channelSource = source => !source || Object.hasOwn(standard, source) || dynamic(source);
 
-            function cleanBarThresholds(input) {
-                if (!Array.isArray(input) || input.length > barThresholdLimit)
-                    throw new Error('A bar can have up to three thresholds.');
+            function cleanGaugeThresholds(input) {
+                if (!Array.isArray(input) || input.length > gaugeThresholdLimit)
+                    throw new Error('A bar or ring can have up to three thresholds.');
                 let previous = -Infinity;
                 return input.map(threshold => {
                     const value = threshold?.value;
@@ -4548,14 +4548,14 @@
                         input.min < -1000000 || input.max > 1000000 || input.min >= input.max)
                         throw new Error('Set a maximum greater than the minimum.');
                     Object.assign(result, { min: input.min, max: input.max });
+                    if (input.thresholds !== undefined) {
+                        const thresholds = cleanGaugeThresholds(input.thresholds);
+                        if (thresholds.length) result.thresholds = thresholds;
+                    }
                 }
                 if (type === 'bar') {
                     if (!integer(input.segments, 1, 24)) throw new Error('Invalid number of bar segments.');
                     result.segments = input.segments;
-                    if (input.thresholds !== undefined) {
-                        const thresholds = cleanBarThresholds(input.thresholds);
-                        if (thresholds.length) result.thresholds = thresholds;
-                    }
                 }
                 if (type === 'ring') {
                     for (const { key, title, min, max, initial } of ringFields) {
@@ -4640,34 +4640,43 @@
             function copySensorBar(element, slot, sensor) {
                 const bar = { ...element, source: slot };
                 if (!sensor) return bar;
+                if (Number.isFinite(sensor.max_scale) && sensor.max_scale > bar.min && sensor.max_scale <= readingLimit)
+                    bar.max = sensor.max_scale;
+                applySensorThresholds(bar, slot, sensor);
+                return bar;
+            }
 
+            function applySensorThresholds(widget, slot, sensor) {
                 const defaults = getDefaultSensorConfig(slot);
                 const thresholdColor = index => {
                     const key = 'threshold_' + index + '_color';
-                    return rgbToHex(sensor[key] || defaults[key]);
+                    return rgbToHex(sensor?.[key] || defaults[key]);
                 };
-                if (Number.isFinite(sensor.max_scale) && sensor.max_scale > bar.min && sensor.max_scale <= readingLimit)
-                    bar.max = sensor.max_scale;
-                bar.color = thresholdColor(1);
+                widget.color = thresholdColor(1);
 
                 const thresholds = [];
                 let boundary = -Infinity;
-                for (let i = 1; i <= barThresholdLimit; i++) {
+                for (let i = 1; i <= gaugeThresholdLimit; i++) {
                     const key = 'threshold_' + i;
-                    const value = sensor[key];
+                    const value = sensor?.[key];
                     const useDefault = !Number.isFinite(value) || (value === 0 && Object.hasOwn(standard, slot));
                     boundary = Math.max(boundary, useDefault ? defaults[key] : value);
                     if (boundary > readingLimit) break;
 
                     const color = thresholdColor(i + 1);
-                    if (boundary < -readingLimit) bar.color = color;
+                    if (boundary < -readingLimit) widget.color = color;
                     // The built-in mode skips color bands with no readings in them.
                     else if (thresholds.at(-1)?.value === boundary) thresholds.at(-1).color = color;
                     else thresholds.push({ value: boundary, color });
                 }
-                if (thresholds.length) bar.thresholds = thresholds;
-                else delete bar.thresholds;
-                return bar;
+                if (thresholds.length) widget.thresholds = thresholds;
+                else delete widget.thresholds;
+            }
+
+            function applyCircleRingThresholds(screen, sensors) {
+                for (const widget of screen.elements)
+                    if (widget.type === 'ring' && !widget.channel && Object.hasOwn(standard, widget.source))
+                        applySensorThresholds(widget, widget.source, sensors[widget.source]);
             }
 
             function circleDetails(widgets, channels, slot, textStyle) {
@@ -4743,15 +4752,21 @@
                     preview.setAttribute('transform', fitClock ? 'translate(18 6) scale(.85)' : '');
                     const readings = { liquid: { value: 32.5, text: '32.5°' },
                         'liquid-pump-duty': { value: 54, text: '54 %' } };
-                    preview.innerHTML = preset.screens[0].elements.map(widget => {
+                    const screen = preset.screens[0];
+                    applyCircleRingThresholds(screen, collectSensorConfigsFromDOM());
+                    preview.innerHTML = screen.elements.map(widget => {
                         const x = (widget.x + widget.w / 2) * 0.24;
                         const y = (widget.y + widget.h / 2) * 0.24;
                         const reading = readings[widget.source];
                         if (widget.type === 'ring') {
                             const radius = (Math.min(widget.w, widget.h) * 0.24 - 9) / 2;
                             const progress = reading ? clamp((reading.value - widget.min) / (widget.max - widget.min), 0, 1) : 0;
+                            let color = widget.color;
+                            for (const threshold of widget.thresholds || [])
+                                if (reading && Math.fround(reading.value) >= Math.fround(threshold.value))
+                                    color = threshold.color;
                             const track = '<circle cx="' + x + '" cy="' + y + '" r="' + radius +
-                                '" fill="none" stroke="' + widget.color + '" stroke-width="9"';
+                                '" fill="none" stroke="' + color + '" stroke-width="9"';
                             return track + ' opacity=".22"/>' + track +
                                 ' transform="rotate(-90 ' + x + ' ' + y + ')" pathLength="100" stroke-linecap="round" stroke-dasharray="' +
                                 (progress * 100) + ' 100"/>';
@@ -4773,8 +4788,10 @@
                     const interval = document.querySelector('[name="display.circle_switch_interval"]').valueAsNumber;
                     const layout = await loadPreset(id);
                     layout.background = background;
+                    const sensors = collectSensorConfigsFromDOM();
                     for (const part of layout.screens) {
                         if (integer(interval, 1, 60)) part.duration = interval;
+                        applyCircleRingThresholds(part, sensors);
                         if (isFontFamily(selectedFont))
                             for (const element of part.elements)
                                 if (typing(element.type)) element.font = selectedFont;
@@ -5045,16 +5062,16 @@
                 }));
             }
 
-            function renderBarThresholds(element) {
+            function renderGaugeThresholds(element) {
                 const section = document.createElement('fieldset');
                 section.className = 'display-elements';
                 const title = document.createElement('legend');
                 title.className = 'form-label';
-                title.textContent = 'Bar Thresholds';
+                title.textContent = 'Color Thresholds';
 
                 function apply(thresholds) {
                     try {
-                        const next = cleanBarThresholds(thresholds.sort((a, b) => a.value - b.value));
+                        const next = cleanGaugeThresholds(thresholds.sort((a, b) => a.value - b.value));
                         if (next.length) element.thresholds = next;
                         else delete element.thresholds;
                         say('');
@@ -5104,8 +5121,8 @@
                     });
                     const add = document.createElement('button');
                     Object.assign(add, { type: 'button', className: 'btn btn-secondary', textContent: 'Add Threshold',
-                        disabled: thresholds.length >= barThresholdLimit });
-                    add.dataset.help = 'Change the bar color when the sensor reaches a threshold.';
+                        disabled: thresholds.length >= gaugeThresholdLimit });
+                    add.dataset.help = 'Change the widget color when the sensor reaches a threshold.';
                     add.addEventListener('click', () => {
                         const current = element.thresholds || [];
                         const value = [(element.min + element.max) / 2, element.max, element.min, 0, 1, -1]
@@ -5238,8 +5255,8 @@
                 if (element.type === 'ring')
                     for (const { key, title, min, max } of ringFields)
                         input(properties, title, key, 'number', { min, max });
-                input(properties, element.type === 'bar' ? 'Base Color' : 'Color', 'color', 'color');
-                if (element.type === 'bar') properties.append(renderBarThresholds(element));
+                input(properties, gauge(element.type) ? 'Base Color' : 'Color', 'color', 'color');
+                if (gauge(element.type)) properties.append(renderGaugeThresholds(element));
                 if (automatic()) {
                     const column = document.createElement('select');
                     column.add(new Option('Left', '0'));

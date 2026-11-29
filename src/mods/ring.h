@@ -4,7 +4,7 @@
 
 #include "display.h"
 
-void paint_widget_ring(cairo_t *cr, const CustomElement *element, double progress,
+void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *color, double progress,
                        double width, double height, double scale);
 
 /** Draw the optional sensor-value ring shared by every display mode. */

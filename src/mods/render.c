@@ -149,8 +149,8 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         cairo_clip(cr);
     }
 
-    const cairo_font_weight_t font_weight = strcmp(config->display_mode, "circle-rings") == 0
-                                              ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL;
+    const int circle_rings = strcmp(config->display_mode, "circle-rings") == 0;
+    const cairo_font_weight_t font_weight = circle_rings ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL;
     WidgetReadings readings = {0};
     for (int i = 0; i < screen->count; i++)
     {
@@ -186,18 +186,20 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         else
         {
             const double progress = sensor ? widget_progress(element, sensor->value) : 0;
+            Color color = element->color;
+            if (circle_rings && element->type == CUSTOM_RING && element->channel == SENSOR_CATEGORY_TEMP &&
+                is_legacy_sensor_slot(element->source))
+                color = get_slot_bar_color(config, element->source, sensor ? sensor->value : -INFINITY);
+            else if (sensor)
+                for (int j = 0; j < element->threshold_count &&
+                     sensor->value >= (float)element->thresholds[j].value; j++)
+                    color = element->thresholds[j].color;
+
             if (element->type == CUSTOM_BAR)
-            {
-                const Color *color = &element->color;
-                if (sensor)
-                    for (int j = 0; j < element->threshold_count &&
-                         sensor->value >= (float)element->thresholds[j].value; j++)
-                        color = &element->thresholds[j].color;
                 draw_segment_bar(cr, 0, 0, width, height, element->segments,
-                                 progress, color);
-            }
+                                 progress, &color);
             else
-                paint_widget_ring(cr, element, progress, width, height, params->scale_uniform);
+                paint_widget_ring(cr, element, &color, progress, width, height, params->scale_uniform);
         }
         cairo_restore(cr);
     }

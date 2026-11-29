@@ -39,15 +39,16 @@ CoolerControl sensors and uses the configured LCD background color, image or GIF
 ## Circle (Rings)
 
 Choose **Display → Circle (Rings)** to cycle through liquid, CPU, and GPU screens.
-The outer ring shows temperature on a 0–100 °C scale. The inner ring shows
-pump duty on the liquid screen and load on the CPU and GPU screens. Both
-readings appear in the center. A missing reading shows a dash and an empty
-ring. Set **Switch Interval** to control how long each screen stays visible.
+The outer ring shows temperature on a 0–100 °C scale and uses the sensor's
+threshold colors. The inner ring keeps its fixed color and shows pump duty on
+the liquid screen and load on the CPU and GPU screens. Both readings appear in
+the center. A missing reading shows a dash and an empty ring. Set **Switch
+Interval** to control how long each screen stays visible.
 
 The mode uses the configured LCD background. Select **Edit as Custom Layout**
 to start with an editable copy of all three screens, the current background
-color, and the switch interval. Save to activate your copy. The standard
-mode and the editor use the same layout from `presets.json`. The previous
+color, switch interval, and temperature thresholds. Save to activate your copy.
+The standard mode and the editor use the same layout from `presets.json`. The previous
 `activity-rings` configuration value and `--activity-rings` CLI flag still work.
 
 ## Custom Layout
@@ -97,8 +98,8 @@ preview the configured rotation.
 Use **Text Alignment** to place a text, value, or clock widget's content at
 the left, center, or right of its box.
 
-For a bar, use **Add Threshold** to set up to three values and colors.
-The highest value reached sets the bar color. **Base Color** applies
+For a bar or ring, use **Add Threshold** to set up to three values and colors.
+The highest value reached sets the widget color. **Base Color** applies
 below the first threshold. Thresholds use the selected reading's units.
 
 Give the layout a name distinct from the built-in templates. Template copies

@@ -17,7 +17,7 @@ static void add_ring_arcs(cairo_t *cr, double x, double y, double radius,
     }
 }
 
-void paint_widget_ring(cairo_t *cr, const CustomElement *element, double progress,
+void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *color, double progress,
                        double width, double height, double scale)
 {
     const double diameter = fmin(width, height);
@@ -34,13 +34,13 @@ void paint_widget_ring(cairo_t *cr, const CustomElement *element, double progres
     cairo_set_line_width(cr, stroke);
     if (segments == 1 && degrees < 360)
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-    set_cairo_color_alpha(cr, &element->color, 0.22);
+    set_cairo_color_alpha(cr, color, 0.22);
     add_ring_arcs(cr, x, y, radius, segments == 1 && degrees == 360 ? 0 : start,
                   sweep, segments, 1);
     cairo_stroke(cr);
     if (progress > 0)
     {
-        set_cairo_color(cr, &element->color);
+        set_cairo_color(cr, color);
         if (segments == 1)
             cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
         add_ring_arcs(cr, x, y, radius, start, sweep, segments, progress);

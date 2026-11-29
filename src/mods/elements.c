@@ -65,19 +65,19 @@ static int custom_color(json_t *object, const char *key, Color *result)
     return 1;
 }
 
-static int load_bar_thresholds(json_t *array, CustomElement *element)
+static int load_gauge_thresholds(json_t *array, CustomElement *element)
 {
     element->threshold_count = 0;
     if (!array)
         return 1;
-    if (!json_is_array(array) || json_array_size(array) > CUSTOM_BAR_MAX_THRESHOLDS)
+    if (!json_is_array(array) || json_array_size(array) > CUSTOM_GAUGE_MAX_THRESHOLDS)
         return 0;
 
     size_t i;
     json_t *item;
     json_array_foreach(array, i, item)
     {
-        BarThreshold *threshold = &element->thresholds[i];
+        GaugeThreshold *threshold = &element->thresholds[i];
         const json_t *field = json_object_get(item, "value");
         const double value = json_number_value(field);
         if (!json_is_number(field) || !(value >= -1000000 && value <= 1000000) ||
@@ -225,12 +225,12 @@ static int load_custom_element(json_t *object, CustomElement *element)
         element->maximum = json_number_value(max);
         if (!json_is_number(min) || !json_is_number(max) ||
             element->minimum < -1000000 || element->maximum > 1000000 ||
-            element->minimum >= element->maximum)
+            element->minimum >= element->maximum ||
+            !load_gauge_thresholds(json_object_get(object, "thresholds"), element))
             return 0;
     }
     if (element->type == CUSTOM_BAR)
-        return custom_integer(object, "segments", 1, 24, &element->segments) &&
-               load_bar_thresholds(json_object_get(object, "thresholds"), element);
+        return custom_integer(object, "segments", 1, 24, &element->segments);
     if (element->type == CUSTOM_RING)
         return custom_optional_integer(object, "segments", 1, 24, &element->segments) &&
                custom_optional_integer(object, "ring_thickness", 0, 120, &element->ring_thickness) &&
