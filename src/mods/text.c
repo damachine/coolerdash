@@ -129,11 +129,14 @@ void layout_and_render_slot_value(cairo_t *cr,
                                   int draw_output,
                                   SlotValueLayout *layout)
 {
-    if (!cr || !data || !config || !params || !slot_value || !layout ||
-        box_width <= 0.0 || box_height <= 0.0)
+    if (!layout)
         return;
-
     memset(layout, 0, sizeof(*layout));
+
+    if (!cr || !data || !config || !params || !slot_value ||
+        box_width <= 0.0 || box_height <= 0.0 ||
+        cairo_status(cr) != CAIRO_STATUS_SUCCESS)
+        return;
 
     char value_text[16] = {0};
     format_slot_value_text(value_text, sizeof(value_text), data, slot_value,
@@ -172,12 +175,16 @@ void layout_and_render_slot_value(cairo_t *cr,
             ? configured_scaled_font_size
             : auto_font_size;
     double font_size = preferred_font_size;
+    if (!isfinite(font_size))
+        return;
     SlotValueMetrics metrics;
 
     for (;;)
     {
         metrics = measure_slot_value(cr, value_text, font_size, is_temp,
                                      degree_spacing);
+        if (cairo_status(cr) != CAIRO_STATUS_SUCCESS)
+            return;
         if ((metrics.width <= available_width &&
              metrics.height <= available_height) || font_size <= 1.0)
             break;
@@ -192,8 +199,12 @@ void layout_and_render_slot_value(cairo_t *cr,
             for (;;)
             {
                 const double candidate_size = font_size + growth_step;
+                if (candidate_size > auto_font_size || candidate_size <= font_size)
+                    break;
                 SlotValueMetrics candidate = measure_slot_value(
                     cr, value_text, candidate_size, is_temp, degree_spacing);
+                if (cairo_status(cr) != CAIRO_STATUS_SUCCESS)
+                    return;
                 if (candidate.width > available_width ||
                     candidate.height > available_height)
                     break;

@@ -405,7 +405,7 @@ static int get_sensor_data_from_api(const Config *config,
     curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
 
     int result = 0;
-    CURLcode curl_result = curl_easy_perform(curl);
+    CURLcode curl_result = cc_perform_request(curl);
     if (curl_result == CURLE_OK)
     {
         long response_code = 0;
@@ -421,7 +421,7 @@ static int get_sensor_data_from_api(const Config *config,
                         response_code);
         }
     }
-    else
+    else if (curl_result != CURLE_ABORTED_BY_CALLBACK)
     {
         log_message(LOG_ERROR, "CURL error: %s", curl_easy_strerror(curl_result));
     }

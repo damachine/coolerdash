@@ -1437,11 +1437,19 @@ static void load_sensor_config_from_json(json_t *obj, SensorConfig *sc)
         sc->font_size_temp = (float)json_number_value(val);
 
     val = json_object_get(obj, "label");
-    if (val && json_is_string(val))
+    if (json_is_string(val))
     {
-        const char *label_str = json_string_value(val);
-        if (label_str)
-            cc_safe_strcpy(sc->label, sizeof(sc->label), label_str);
+        const char *label = json_string_value(val);
+        size_t length = json_string_length(val);
+        if (length >= sizeof(sc->label))
+        {
+            length = sizeof(sc->label) - 1;
+            /* Jansson validates UTF-8. Drop a partial character at the boundary. */
+            while (length > 0 && ((unsigned char)label[length] & 0xc0) == 0x80)
+                length--;
+        }
+        memcpy(sc->label, label, length);
+        sc->label[length] = '\0';
     }
 }
 

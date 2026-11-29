@@ -31,6 +31,41 @@
 
 #define CC_GIF_UPLOAD_TIMEOUT_SECONDS 15L
 
+static int (*running_check)(void);
+
+void cc_set_running_check(int (*check)(void))
+{
+    running_check = check;
+}
+
+int cc_is_stopping(void)
+{
+    return running_check && !running_check();
+}
+
+static int abort_on_shutdown(void *userdata, curl_off_t download_total,
+                             curl_off_t downloaded, curl_off_t upload_total,
+                             curl_off_t uploaded)
+{
+    (void)userdata;
+    (void)download_total;
+    (void)downloaded;
+    (void)upload_total;
+    (void)uploaded;
+    return cc_is_stopping();
+}
+
+CURLcode cc_perform_request(CURL *curl)
+{
+    if (cc_is_stopping())
+        return CURLE_ABORTED_BY_CALLBACK;
+
+    CURLcode status = curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, abort_on_shutdown);
+    if (status == CURLE_OK)
+        status = curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    return status == CURLE_OK ? curl_easy_perform(curl) : status;
+}
+
 /**
  * @brief Initialize HTTP response buffer with specified capacity.
  * @details Allocates memory for HTTP response data with proper initialization.
@@ -268,6 +303,8 @@ static int check_upload_response(CURLcode res, long http_response_code,
 {
     if (res == CURLE_OK && (http_response_code == 200 || http_response_code == 204))
         return 1;
+    if (res == CURLE_ABORTED_BY_CALLBACK)
+        return 0;
 
     log_message(LOG_ERROR, "LCD upload failed: CURL code %d, HTTP code %ld", res,
                 http_response_code);
@@ -359,7 +396,7 @@ int send_image_to_lcd(const Config *config, const char *image_path,
     headers = curl_slist_append(headers, cc_session.access_token);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_HTTPHEADER, headers);
 
-    CURLcode res = curl_easy_perform(cc_session.curl_handle);
+    CURLcode res = cc_perform_request(cc_session.curl_handle);
     long http_response_code = -1;
     curl_easy_getinfo(cc_session.curl_handle, CURLINFO_RESPONSE_CODE,
                       &http_response_code);
@@ -463,7 +500,7 @@ static int upload_lcd_image(const Config *config, const char *image_path,
                      shutdown ? CC_REQUEST_TIMEOUT_SECONDS : CC_GIF_UPLOAD_TIMEOUT_SECONDS);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_NOSIGNAL, 1L);
 
-    CURLcode res = curl_easy_perform(cc_session.curl_handle);
+    CURLcode res = cc_perform_request(cc_session.curl_handle);
     long http_code = 0;
     curl_easy_getinfo(cc_session.curl_handle, CURLINFO_RESPONSE_CODE, &http_code);
 

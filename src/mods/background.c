@@ -400,7 +400,8 @@ static int try_native_background_gif(const struct Config *config,
         return 0;
     if (!send_gif_to_lcd(config, path, device_uid))
     {
-        log_message(LOG_WARNING, "Showing a still image after native GIF upload failed");
+        if (!cc_is_stopping())
+            log_message(LOG_WARNING, "Showing a still image after native GIF upload failed");
         return 0;
     }
 
@@ -421,12 +422,14 @@ void draw_background_only_image(const struct Config *config)
                                    NULL, 0, NULL, NULL) &&
         device_uid[0] != '\0';
 
+    if (cc_is_stopping())
+        return;
     if (device_available && native_gif == NATIVE_GIF_PENDING && !config->display_show_clock)
     {
         native_gif = try_native_background_gif(config, device_uid)
                          ? NATIVE_GIF_ACTIVE
                          : NATIVE_GIF_INACTIVE;
-        if (native_gif == NATIVE_GIF_ACTIVE)
+        if (native_gif == NATIVE_GIF_ACTIVE || cc_is_stopping())
             return;
     }
 

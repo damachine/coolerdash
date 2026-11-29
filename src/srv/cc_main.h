@@ -17,6 +17,7 @@
 // cppcheck-suppress-begin missingIncludeSystem
 #include <stddef.h>
 #include <stdint.h>
+#include <curl/curl.h>
 // cppcheck-suppress-end missingIncludeSystem
 
 // Include project headers
@@ -43,6 +44,12 @@ typedef struct http_response
     size_t size;
     size_t capacity;
 } http_response;
+
+/** @brief Install the daemon's running check before starting any request threads. */
+void cc_set_running_check(int (*check)(void));
+
+int cc_is_stopping(void);
+CURLcode cc_perform_request(CURL *curl);
 
 /** @brief Init HTTP response buffer. */
 int cc_init_response_buffer(http_response *response, size_t initial_capacity);

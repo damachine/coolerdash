@@ -1632,6 +1632,9 @@ static void release_single_instance(void)
 /** @brief Async-signal-safe shutdown handler. */
 static void handle_shutdown_signal(int signum)
 {
+    int saved_errno = errno;
+    __atomic_store_n(&running, 0, __ATOMIC_RELAXED);
+
     static const char term_msg[] =
         "Received SIGTERM - initiating graceful shutdown\n";
     static const char int_msg[] =
@@ -1665,7 +1668,7 @@ static void handle_shutdown_signal(int signum)
 
     ssize_t written = write(STDERR_FILENO, msg, msg_len);
     (void)written;
-    __atomic_store_n(&running, 0, __ATOMIC_RELAXED);
+    errno = saved_errno;
 }
 
 /** @brief SIGHUP handler — sets reload flag. */
@@ -1780,14 +1783,16 @@ typedef struct
 
 static int prepare_display(const Config *config, PreparedDisplay *display)
 {
-    if (!config->access_token[0])
+    if (!daemon_running() || !config->access_token[0])
         return 0;
 
     display->devices = cc_fetch_devices(config, 0);
-    if (!display->devices)
+    if (!display->devices || !daemon_running())
         return 0;
 
     display->stream = stream_prepare(config);
+    if (!daemon_running())
+        return 0;
     display->lcd = cc_find_lcd_device(config, display->devices);
 
     return display->stream.profile || display->lcd;
@@ -1829,10 +1834,13 @@ static void reload_daemon_config(Config *config)
     apply_display_mode_override(&next);
 
     PreparedDisplay display = {0};
-    if (!prepare_display(&next, &display) ||
-        (pending_token && !commit_plugin_token(&next, s_config_path)))
+    int ready = prepare_display(&next, &display);
+    if (ready && pending_token && daemon_running())
+        ready = commit_plugin_token(&next, s_config_path);
+    if (!ready || !daemon_running())
     {
-        log_message(LOG_WARNING, "Config reload: could not verify or save the new settings; keeping the running configuration");
+        if (daemon_running())
+            log_message(LOG_WARNING, "Config reload: could not verify or save the new settings; keeping the running configuration");
         cleanup_prepared_display(&display);
         return;
     }
@@ -2111,9 +2119,9 @@ static int initialize_coolercontrol_services(Config *config, int pending_token)
 {
     PreparedDisplay display = {0};
     int ready = pending_token >= 0 && prepare_display(config, &display);
-    if (ready && pending_token)
+    if (ready && pending_token && daemon_running())
         ready = commit_plugin_token(config, s_config_path);
-    if (!ready && pending_token)
+    if (!ready && pending_token && daemon_running())
     {
         log_message(LOG_WARNING, "Startup: pending token could not be activated; trying saved credentials");
         cleanup_prepared_display(&display);
@@ -2121,10 +2129,10 @@ static int initialize_coolercontrol_services(Config *config, int pending_token)
         ready = prepare_display(config, &display);
     }
 
-    int success = ready && init_coolercontrol_session(config) &&
+    int success = ready && daemon_running() && init_coolercontrol_session(config) &&
                   activate_display(config, &display);
     cleanup_prepared_display(&display);
-    if (!success)
+    if (!success && daemon_running())
     {
         log_message(LOG_ERROR, "CoolerControl session or LCD initialization failed");
         fprintf(stderr,
@@ -2176,14 +2184,17 @@ static void initialize_device_info(Config *config)
                         "Sensor detection issues - no sensor values available");
         }
     }
-    else
+    else if (daemon_running())
     {
         log_message(LOG_WARNING,
                     "Sensor detection issues - check CoolerControl connection");
     }
 
-    show_system_diagnostics(config, api_screen_width, api_screen_height);
-    update_device_info_snapshot(config);
+    if (daemon_running())
+    {
+        show_system_diagnostics(config, api_screen_width, api_screen_height);
+        update_device_info_snapshot(config);
+    }
 }
 
 static void cleanup_daemon_curl(void)
@@ -2228,16 +2239,20 @@ int main(int argc, char **argv)
     if (!cli.hardware_report)
     {
         setup_enhanced_signal_handlers();
+        cc_set_running_check(daemon_running);
         s_config_path = find_plugin_config_path(cli.config_path);
         if (!initialize_config_and_instance(s_config_path, &config, &pending_token))
             return EXIT_FAILURE;
+        if (!daemon_running())
+            return EXIT_SUCCESS;
 
         if (!acquire_single_instance(config.paths_images))
             return EXIT_FAILURE;
 
         write_update_status("");
         /* Start the separate worker before initializing libcurl in this process. */
-        refresh_update_status_async();
+        if (daemon_running())
+            refresh_update_status_async();
     }
 
     CURLcode curl_status = curl_global_init(CURL_GLOBAL_DEFAULT);
@@ -2280,9 +2295,12 @@ int main(int argc, char **argv)
         pthread_cond_destroy(&s_shutdown_test.changed);
         cleanup_daemon_curl();
         release_single_instance();
-        return EXIT_FAILURE;
+        return daemon_running() ? EXIT_FAILURE : EXIT_SUCCESS;
     }
 
+    int result = EXIT_SUCCESS;
+    if (!daemon_running())
+        goto cleanup;
     publish_plugin_config(&config, 1);
     start_status_server();
 
@@ -2296,6 +2314,8 @@ int main(int argc, char **argv)
         initialize_device_info(&config);
     }
 
+    if (!daemon_running())
+        goto cleanup;
     // Register shutdown image with CoolerControl at startup.
     // CC stores it internally and applies it automatically when CC shuts down.
     if (!stream_selected())
@@ -2331,6 +2351,8 @@ int main(int argc, char **argv)
         }
     }
 
+    if (!daemon_running())
+        goto cleanup;
     // Apply the initial display immediately, including generating the PNG
     // before CoolerControl tries to restore a saved image path.
     if (stream_selected())
@@ -2341,9 +2363,13 @@ int main(int argc, char **argv)
         draw_display_image(&config);
     }
 
-    log_message(LOG_STATUS, "Starting daemon");
-    int result = run_daemon(&config);
+    if (daemon_running())
+    {
+        log_message(LOG_STATUS, "Starting daemon");
+        result = run_daemon(&config);
+    }
 
+cleanup:
     perform_cleanup();
     release_single_instance();
     return result;

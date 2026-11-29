@@ -115,6 +115,8 @@ void draw_display_image(const struct Config *config)
     monitor_sensor_data_t data = {0};
     if (display_needs_sensor_data(config) && !get_sensor_monitor_data(config, &data))
     {
+        if (cc_is_stopping())
+            return;
         if (mode->uses_sensor_slots)
         {
             log_message(LOG_WARNING, "Failed to retrieve sensor data for %s", mode->name);
@@ -127,6 +129,8 @@ void draw_display_image(const struct Config *config)
     char name[CONFIG_MAX_STRING_LEN] = {0};
     const int available = get_cached_lcd_device_data(config, uid, sizeof(uid), name,
                                                      sizeof(name), NULL, NULL);
+    if (cc_is_stopping())
+        return;
     if (!mode->render(config, &data, name))
     {
         log_message(LOG_ERROR, "Display rendering failed in %s mode", mode->name);

@@ -709,7 +709,7 @@ static int fetch_device_data(const Config *config, const char *path,
     if (local_only)
         curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
 
-    CURLcode result = curl_easy_perform(curl);
+    CURLcode result = cc_perform_request(curl);
     long status = 0;
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     char *peer = NULL;
