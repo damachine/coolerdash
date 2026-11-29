@@ -1514,9 +1514,9 @@ static void show_help(const char *program_name)
     printf(
         "  --dual            Force dual display mode (CPU+GPU simultaneously)\n");
     printf("  --split           Force split mode (CPU/GPU columns without bars)\n");
-    printf("  --circle          Force circle mode (alternating sensor display)\n");
+    printf("  --circle          Force Circle (Bars) mode\n");
     printf("  --terminal        Force TTY (Terminal) display mode\n");
-    printf("  --circle-rings    Force Circle Rings mode (also --activity-rings)\n");
+    printf("  --circle-rings    Force Circle (Rings) mode (also --activity-rings)\n");
     printf("  --hardware-report Collect a sanitized hardware report and exit\n");
     printf("  --test-lcd        With --hardware-report: confirm and run an LCD test\n\n");
     printf("ADVANCED REPORT OPTIONS:\n");
@@ -1526,9 +1526,9 @@ static void show_help(const char *program_name)
     printf(
         "  dual              Shows two sensor values with temperature bars\n");
     printf("  split             Shows CPU and GPU in two bar-free columns\n");
-    printf("  circle            Alternating mode using the configured interval\n");
+    printf("  circle            Circle (Bars) cycles through sensor readings with optional bars\n");
     printf("  terminal          TTY (Terminal) dashboard with temperature and load\n");
-    printf("  circle-rings      Alternating liquid, CPU and GPU screens with rings\n");
+    printf("  circle-rings      Circle (Rings) cycles through liquid, CPU and GPU screens\n");
     printf("  custom            Use the selected layout from the layout bank\n");
     printf("                    Configure via config.json [display] "
            "mode=dual|split|circle|terminal|circle-rings|custom or CLI flags\n\n");
@@ -1538,8 +1538,7 @@ static void show_help(const char *program_name)
     printf("  %s                                # Standalone start with configured "
            "display mode\n",
            program_name);
-    printf("  %s --circle                       # Standalone with circle mode "
-           "(alternating display)\n",
+    printf("  %s --circle                       # Standalone with Circle (Bars)\n",
            program_name);
     printf("  %s --dual --verbose               # Force dual mode with detailed "
            "logging\n",

@@ -1,10 +1,10 @@
 # Display Modes
 
-CoolerDash offers **Dual** (default), **Split**, **Circle**, **TTY (Terminal)**,
-**Circle Rings**, and **Custom Layout**.
+CoolerDash offers **Dual** (default), **Split**, **Circle (Bars)**,
+**TTY (Terminal)**, **Circle (Rings)**, and **Custom Layout**.
 
-Split, Dual, and Circle can add the optional **Sensor Ring** overlay. Split and Dual
-can instead divide the ring between their two visible sensors. In Circle mode,
+Split, Dual, and Circle (Bars) can add the optional **Sensor Ring** overlay. Split and Dual
+can instead divide the ring between their two visible sensors. In Circle (Bars),
 the normal ring follows the sensor currently shown on the display. In other
 modes, `display.sensor_ring_sensor` selects its sensor and defaults to `liquid`.
 The ring maps the current value to that sensor's configured maximum and uses
@@ -35,9 +35,10 @@ and unavailable load bars show an empty track. The mode uses the standard
 CoolerControl sensors and uses the configured LCD background color, image or GIF.
 **TTY Icon** offers a large prompt tile or a small, left-aligned prompt.
 **Off** hides both the prompt and the LOAD heading.
-## Circle Rings
 
-Choose **Display → Circle Rings** to cycle through liquid, CPU, and GPU screens.
+## Circle (Rings)
+
+Choose **Display → Circle (Rings)** to cycle through liquid, CPU, and GPU screens.
 The outer ring shows temperature on a 0–100 °C scale. The inner ring shows
 pump duty on the liquid screen and load on the CPU and GPU screens. Both
 readings appear in the center. A missing reading shows a dash and an empty
@@ -52,12 +53,12 @@ mode and the editor use the same layout from `presets.json`. The previous
 ## Custom Layout
 
 Open **Display → Custom Layout** in the CoolerControl plugin. Start with an
-editable copy of **Dual**, **Split**, **Circle**, **TTY (Terminal)**, or
-**Circle Rings**, or create a blank layout with **New**. The five editable
+editable copy of **Dual**, **Split**, **Circle (Bars)**, **TTY (Terminal)**, or
+**Circle (Rings)**, or create a blank layout with **New**. The five editable
 templates are defined in `presets.json`.
 
-In Circle mode, **Edit as Custom Layout** creates one screen per active
-sensor slot in slot order. It copies the switch interval, sensor labels, and
+The **Circle (Bars)** template creates one screen per active sensor slot in
+slot order. It copies the switch interval, sensor labels, and
 temperature bar setting, including sensor thresholds and colors. Enabled
 load, frequency, power, and fan or pump speed readings become separate
 value widgets. The copy uses the text
@@ -119,10 +120,10 @@ independently in the `display` object:
 - **Split:** `split_show_load` and `split_show_watts` (default `true`), plus
   `split_show_rpm` (default `false`). Visible secondary rows share the available
   column height; hiding rows enlarges the temperature region. CPU RPM uses the
-  cooler's RPM channel, as in Circle; other slots use their own RPM channel.
+  cooler's RPM channel, as in Circle (Bars). Other slots use their own RPM channel.
   Load uses 66% of the effective Power / Extra Info font size.
-- **Circle:** individual load, RPM, power, frequency and bar controls, described
-  below.
+- **Circle (Bars)** has individual controls for load, RPM, power, frequency,
+  and the temperature bar.
 
 The primary preview sends unsaved settings to CoolerDash and uses the production
 Cairo renderer with deterministic example values. If the plugin endpoint is not
@@ -149,7 +150,7 @@ opacity and label color are configurable in the Layout tab.
 src/mods/
 ├── background.c/h    # Image loading, backgrounds and native GIF playback
 ├── bar.c/h           # Temperature and segmented bars
-├── circle.c/h        # Circle screen selection
+├── circle.c/h        # Circle (Bars) screen selection
 ├── circle_render.c/h # Circle's sensor layout and widget styles
 ├── circle_text.c/h   # Circle's reading formats and text sizing
 ├── custom.c/h        # Custom mode
@@ -160,7 +161,7 @@ src/mods/
 ├── readings.c/h      # Sensor and system readings for widgets
 ├── render.c/h        # Cairo widgets and frame output
 ├── ring.c/h          # Widget rings and sensor rings at the display edge
-├── rings.c/h         # Circle Rings mode
+├── rings.c/h         # Circle (Rings) mode
 ├── split.c/h         # Split mode
 ├── stream.c/h        # USB streaming and GIF frames
 ├── text.c/h          # Label and sensor value typography
@@ -238,7 +239,9 @@ Columns** and uses the same spacing as Split. Remove a reading to give the
 remaining widgets more space. The **Channel** field selects a reading from
 the bound device. CPU speed follows the cooler's RPM channel.
 
-## Circle Mode
+<a id="circle-mode"></a>
+
+## Circle (Bars)
 
 Alternates between sensor slots, one at a time. Optimized for circular high-res displays.
 
@@ -265,7 +268,7 @@ Cycles through slots at `circle_switch_interval` (default: 8s, range: 1–60s).
 
 ### Circle Layout
 
-Selecting Circle in the plugin UI reveals **Circle Layout**:
+Selecting Circle (Bars) in the plugin UI reveals **Circle Layout**.
 
 - **Mode 1 — Classic** (`"circle_layout": "classic"`): the existing layout,
   including CPU/GPU load beside the temperature when available.
@@ -277,7 +280,7 @@ Set `circle_layout` inside the `display` object. Missing or unsupported values
 use Classic, so existing configurations keep their layout. Both layouts share
 sensor slots, switch interval, and threshold colors.
 
-**Display Elements** provides separate checkboxes for Circle in both layouts:
+**Display Elements** provides separate checkboxes in both Circle (Bars) layouts.
 
 | Element | Key in `display` |
 | --- | --- |
@@ -287,9 +290,9 @@ sensor slots, switch interval, and threshold colors.
 | Frequency (GHz / MHz) | `circle_show_frequency` |
 | Temperature bar | `circle_show_bar` |
 
-These flags only affect Circle. Hidden elements release their space; the
-temperature and remaining text are resized and repositioned within the LCD
-geometry. Hiding load centers the temperature in either Circle layout.
+These flags apply to Circle (Bars). Hidden elements release their space so the
+renderer can resize and reposition the temperature and remaining text within
+the LCD geometry. Hiding load centers the temperature in either layout.
 The old `circle_show_extra_info` setting remains a fallback for RPM, power and
 frequency when their individual keys are missing. Explicit individual settings
 take precedence. Old configurations keep the bar enabled and load enabled in

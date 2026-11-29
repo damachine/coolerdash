@@ -86,12 +86,12 @@ With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdow
 | `orientation` | `0` | Clockwise software rotation, whole degrees `0`–`359`. CoolerControl receives `0`. The complete frame, including background images, rotates and fits the LCD; uncovered corners use the background color. Existing quarter-turn values remain valid. |
 | `show_clock` | `false` | Show local time (HH:MM) below the layout in any display mode. |
 | `tty_icon` | `large` | Prompt icon in TTY mode. Choose `large`, `small`, or `off`. |
-| `circle_switch_interval` | `8` | Screen rotation interval in Circle and Circle Rings (1–60s) |
+| `circle_switch_interval` | `8` | Screen rotation interval in Circle (Bars) and Circle (Rings) (1–60s) |
 | `content_scale_factor` | `0.98` | Safe area percentage (0.5–1.0) |
 | `dual_show_bars` | `true` | Show the temperature bars in Dual mode |
 | `split_ring_by_sensor` | `true` in Split, `false` in Dual | Color both ring halves from the two visible layout sensors |
-| `sensor_ring_enabled` | `false` | Add the sensor-value ring in Split, Dual, or Circle mode |
-| `sensor_ring_sensor` | `liquid` | Sensor that controls the ring outside Circle mode; Circle follows its active sensor |
+| `sensor_ring_enabled` | `false` | Add the sensor-value ring in Split, Dual, or Circle (Bars) |
+| `sensor_ring_sensor` | `liquid` | Sensor that controls the ring in Split and Dual. Circle (Bars) follows its active sensor. |
 | `sensor_slot_1/2/3` | `cpu`/`none`/`gpu` in Dual | Sensor assignment per slot. Set all visible slots to `none` for a background-only display. |
 
 ---
@@ -240,9 +240,9 @@ RGB values (0–255):
 
 | Key | Default | Description |
 |-----|---------|-------------|
-| `face` | `Roboto Black` | Font family for Dual, Split, and Circle |
+| `face` | `Roboto Black` | Font family for Dual, Split, and Circle (Bars) |
 | `tty_face` | `Roboto Black` | Font family for TTY. The font picker also accepts manual entries. |
-| `rings_face` | `""` | Font family for Circle Rings. An empty value uses Roboto Black from the preset. |
+| `rings_face` | `""` | Font family for Circle (Rings). An empty value uses Roboto Black from the preset. |
 | `size_temp` / `size_labels` | `0` | Font size (pt). `0` = auto-scale from resolution |
 | `font_growth_factor` | `1.33` | Scaling multiplier for auto-sized fonts |
 

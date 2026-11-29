@@ -852,9 +852,9 @@
                             <select data-help="Choose a built-in display mode or an editable layout." name="display.mode" id="display_mode" class="form-control" onchange="selectDisplayMode()">
                                 <option value="dual">Dual (CPU + GPU simultaneously)</option>
                                 <option value="split">Split (CPU + GPU columns)</option>
-                                <option value="circle">Circle (Alternating display)</option>
+                                <option value="circle">Circle (Bars)</option>
                                 <option value="terminal">TTY (Terminal)</option>
-                                <option value="circle-rings">Circle Rings</option>
+                                <option value="circle-rings">Circle (Rings)</option>
                                 <option value="custom">Custom Layout</option>
                             </select>
                         </div>
@@ -1098,7 +1098,7 @@
 
                     <div class="form-group" id="sensor_slot_2_group">
                         <label class="form-label" id="sensor_slot_2_label">Slot 2</label>
-                        <span class="form-hint" id="sensor_slot_2_hint">Default: GPU (Circle only)</span>
+                        <span class="form-hint" id="sensor_slot_2_hint">Default: GPU in Circle (Bars)</span>
                         <select data-help="Choose the second sensor. In Split mode, it appears on the right." name="display.sensor_slot_2" id="sensor_slot_2" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                             <optgroup label="Standard">
                                 <option value="cpu">CPU</option>
@@ -1111,8 +1111,8 @@
 
                     <div class="form-group" id="sensor_slot_3_group">
                         <label class="form-label" id="sensor_slot_3_label">Slot 3</label>
-                        <span class="form-hint" id="sensor_slot_3_hint">Default: Liquid (Circle) / GPU (Dual)</span>
-                        <select data-help="Choose the lower sensor in Dual or the third sensor in Circle." name="display.sensor_slot_3" id="sensor_slot_3" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                        <span class="form-hint" id="sensor_slot_3_hint">Default: Liquid in Circle (Bars) / GPU in Dual</span>
+                        <select data-help="Choose the lower sensor in Dual or the third sensor in Circle (Bars)." name="display.sensor_slot_3" id="sensor_slot_3" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                             <optgroup label="Standard">
                                 <option value="cpu">CPU</option>
                                 <option value="gpu">GPU</option>
@@ -3428,9 +3428,8 @@
             Object.keys(descriptions).forEach(function (layout) {
                 document.getElementById('mode_preview_' + layout).style.display = layout === mode ? '' : 'none';
             });
-            document.getElementById('mode_preview_title').textContent =
-                (mode === 'terminal' ? 'TTY (Terminal)' : mode === 'circle-rings' ? 'Circle Rings' : mode) +
-                ' layout preview: ' + descriptions[mode];
+            var modeName = { circle: 'Circle (Bars)', terminal: 'TTY (Terminal)', 'circle-rings': 'Circle (Rings)' }[mode] || mode;
+            document.getElementById('mode_preview_title').textContent = modeName + ' layout preview: ' + descriptions[mode];
             document.getElementById('mode_preview_description').textContent = descriptions[mode];
             document.getElementById('mode_preview_clock').style.display = showClock ? '' : 'none';
             var ring = document.getElementById('mode_preview_ring');
@@ -3603,7 +3602,7 @@
                     : isTerminal
                     ? 'TTY (Terminal) arranges measurements automatically for the detected LCD.'
                     : isCircleRings
-                    ? 'Circle Rings scales to the detected LCD. Create a copy in Custom Layout to edit the rings and text.'
+                    ? 'Circle (Rings) scales to the detected LCD. Create a copy in Custom Layout to edit the rings and text.'
                     : isSplit
                     ? '<strong>Resolution-aware split layout</strong> The divider and both text columns adapt automatically to the detected LCD shape and size. Temperature values use each sensor\'s threshold colors.'
                     : '<strong>Resolution-aware layout</strong> Bar height, gap, border thickness, degree spacing, and global offsets use logical base units and are scaled uniformly to the LCD resolution. Width and label margins are percentage-based relative to the safe drawable area.';
@@ -3613,7 +3612,7 @@
             var slot2Hint = document.getElementById('sensor_slot_2_hint');
             if (slot1Label) slot1Label.textContent = isSplit ? 'Left' : 'Slot 1';
             if (slot2Label) slot2Label.textContent = isSplit ? 'Right' : 'Slot 2';
-            if (slot2Hint) slot2Hint.textContent = isSplit ? 'Default: GPU' : 'Default: GPU (Circle only)';
+            if (slot2Hint) slot2Hint.textContent = isSplit ? 'Default: GPU' : 'Default: GPU in Circle (Bars)';
             updateModePreview();
             validateSensorSlots();
         }
@@ -4415,8 +4414,8 @@
                 'liquid-pump-rpm': 'Liquid Pump Speed'
             };
             const templateNames = {
-                dual: 'Dual', split: 'Split', circle: 'Circle', terminal: 'TTY (Terminal)',
-                'circle-rings': 'Circle Rings'
+                dual: 'Dual', split: 'Split', circle: 'Circle (Bars)', terminal: 'TTY (Terminal)',
+                'circle-rings': 'Circle (Rings)'
             };
             const reservedNames = new Set(Object.values(templateNames).map(name => name.toLowerCase()));
             const widgetTypes = {
@@ -4762,7 +4761,7 @@
                             widget.size + '" fill="' + widget.color + '">' + escapeHtml(value) + '</text>';
                     }).join('');
                 } catch (error) {
-                    console.warn('Circle Rings preset unavailable:', error.message);
+                    console.warn('Circle (Rings) preset unavailable:', error.message);
                 }
             }
 

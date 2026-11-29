@@ -3,7 +3,7 @@
 Linux LCD telemetry and customization for NZXT Kraken and other AIO coolers, powered by [CoolerControl](https://gitlab.com/coolercontrol/coolercontrol). CoolerDash shows live CPU, GPU, and liquid temperatures with display layouts, sensor choices, and animated GIFs on compatible devices.
 
 <p align="center">
-  <img width="100%" alt="CoolerDash Split mode with green CPU and orange GPU temperature rings, beside Dual and Circle previews" src="images/layouts_hero.svg" />
+  <img width="100%" alt="CoolerDash Split mode with green CPU and orange GPU temperature rings, beside Dual and Circle (Bars) previews" src="images/layouts_hero.svg" />
 </p>
 
 <p align="center"><em>These are the layouts rendered for my NZXT Kraken 2023. I used previews because the reflective glass makes photos hard to read.</em></p>
@@ -24,7 +24,7 @@ The Kraken 2023 Elite is [partially supported](docs/devices.md) due to [liquidct
 ## Features
 
 - Show CPU, GPU, liquid temperature, and other CoolerControl sensor values.
-- Choose Split, Dual, Circle, [TTY (Terminal)](docs/display-modes.md#tty-terminal), or your own [custom layouts](docs/display-modes.md#custom-layout).
+- Choose Split, Dual, Circle (Bars), [Circle (Rings)](docs/display-modes.md#circle-rings), [TTY (Terminal)](docs/display-modes.md#tty-terminal), or your own [custom layouts](docs/display-modes.md#custom-layout).
 - Build LCD layouts with drag-and-drop widgets, save them in the Layout Bank, and share them as JSON files.
 - Adjust the layout and sensor values in the CoolerDash interface inside CoolerControl.
 - Play GIFs through CoolerControl on compatible LCDs with all sensor slots
@@ -247,7 +247,7 @@ liquidctl --list
 
 - **[Configuration Guide](https://github.com/damachine/coolerdash/blob/master/docs/config-guide.md)** - All configuration options
 - **[Supported Devices](https://github.com/damachine/coolerdash/blob/master/docs/devices.md)** - Confirmed working hardware
-- **[Display Modes Guide](docs/display-modes.md)** - Dual, Split, Circle, and Custom Layout reference
+- **[Display Modes Guide](docs/display-modes.md)** - Built-in display modes and Custom Layout reference
 - **[Developer Guide](https://github.com/damachine/coolerdash/blob/master/docs/developer-guide.md)** - Architecture and API integration
 - **[Display Detection](https://github.com/damachine/coolerdash/blob/master/docs/display-detection.md)** - Display shape detection
 - **[CoolerControl API Guide](https://github.com/damachine/coolerdash/blob/master/docs/coolercontrol-api.md)** - API module documentation

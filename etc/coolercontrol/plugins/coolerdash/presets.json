@@ -91,13 +91,13 @@
         "y": 800
       }
     ],
-    "name": "Circle",
+    "name": "Circle (Bars)",
     "version": 1
   },
   "circle-rings": {
     "background": "#000000",
     "fit_clock": true,
-    "name": "Circle Rings",
+    "name": "Circle (Rings)",
     "screens": [
       {
         "elements": [

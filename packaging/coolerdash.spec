@@ -32,7 +32,7 @@ via the CoolerControl REST API.
 
 Features:
  * Dual mode: CPU+GPU simultaneously
- * Circle mode: Alternating display
+ * Circle (Bars) alternates between sensor readings with optional bars
  * Real-time temperature monitoring
  * Automatic scaling and color-coded warnings
  * CoolerControl plugin integration
