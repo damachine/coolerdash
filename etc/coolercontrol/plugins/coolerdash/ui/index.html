@@ -4796,8 +4796,12 @@
                     const layout = await loadPreset(id);
                     const screen = layout.screens[0];
                     const elements = [];
-                    for (let i = 0; i < screen.elements.length; i += 3) {
-                        const [label, value, bar] = screen.elements.slice(i, i + 3);
+                    for (let i = 0; i < screen.elements.length;) {
+                        const label = screen.elements[i++];
+                        const value = screen.elements[i++];
+                        const bar = screen.elements[i]?.type === 'bar' ? screen.elements[i++] : null;
+                        if (label.type !== 'text' || value?.type !== 'value' || (bar && bar.source !== value.source))
+                            throw new Error('Invalid row in the Dual layout preset.');
                         const slot = slots ? slots[value.source] : value.source;
                         if (!slot || slot === 'none') continue;
                         const sensor = sensors[slot] || (copyCurrent ? getDefaultSensorConfig(slot) : null);
@@ -4807,7 +4811,7 @@
                         value.color = valueColor;
                         value.source = slot;
                         elements.push(label, value);
-                        if (bars) elements.push(copySensorBar(bar, slot, sensor));
+                        if (bars && bar) elements.push(copySensorBar(bar, slot, sensor));
                     }
                     screen.elements = elements;
                     layout.background = background;
