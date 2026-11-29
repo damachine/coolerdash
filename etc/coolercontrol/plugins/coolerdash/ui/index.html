@@ -618,15 +618,6 @@
         }
 
         /* Buttons */
-        #image_authorization {
-            width: min(420px, calc(100% - 32px));
-            padding: 20px;
-            background: rgb(var(--bg-one));
-            color: rgb(var(--text-color));
-            border: 1px solid rgb(var(--border-one));
-            border-radius: var(--radius-sm);
-        }
-
         .btn-group {
             display: flex;
             gap: 14px;
@@ -1716,15 +1707,6 @@
     </div>
 
     <div id="setting_help" role="tooltip" hidden></div>
-    <dialog id="image_authorization" aria-labelledby="image_authorization_label">
-        <label class="form-label" id="image_authorization_label" for="image_authorization_token">CoolerControl access token</label>
-        <span class="form-hint">Use the same token you saved under Setup.</span>
-        <input id="image_authorization_token" class="form-control" type="password" autocomplete="off" spellcheck="false" autofocus>
-        <div class="btn-group">
-            <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
-            <button type="button" class="btn btn-primary" onclick="this.closest('dialog').close('authorize')">Continue</button>
-        </div>
-    </dialog>
 
     <script>
         // ===== FACTORY DEFAULT CONFIGURATION =====
@@ -4102,30 +4084,22 @@
                 document.getElementById(kind + '_image_status').textContent = message;
         }
 
-        async function imageActionToken() {
-            if (typeof pluginFetch !== 'function') throw new Error('CoolerControl plugin proxy is unavailable');
-            var dialog = document.getElementById('image_authorization');
-            var input = document.getElementById('image_authorization_token');
-            dialog.returnValue = '';
-            dialog.showModal();
-            return new Promise(function (resolve, reject) {
-                dialog.addEventListener('close', function () {
-                    var token = input.value.trim();
-                    input.value = '';
-                    if (dialog.returnValue === 'authorize' && token && token !== '***') resolve(token);
-                    else if (dialog.returnValue === 'authorize') reject(new Error('Enter your CoolerControl access token'));
-                    else reject(new Error('Cancelled'));
-                }, { once: true });
-            });
+        async function imageActionKey() {
+            if (!isInCoolerControl || typeof pluginFetch !== 'function')
+                throw new Error('Open CoolerDash in CoolerControl to use image actions.');
+            var config = await ccGetPluginConfig(true);
+            if (typeof config.image_action_key !== 'string' || !/^[0-9a-f]{32}$/.test(config.image_action_key))
+                throw new Error('Image authorization is unavailable. Check that CoolerDash is running.');
+            return config.image_action_key;
         }
 
-        async function imagePost(path, token, data) {
+        async function imagePost(path, key, data) {
             var result = await pluginFetch(path, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
+                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
                 body: JSON.stringify(data)
             });
-            if (!result || result.error) throw new Error(result && result.error || 'Check your CoolerControl access token and that CoolerDash is running.');
+            if (!result || result.error) throw new Error(result && result.error || 'Image action failed. Check that CoolerDash is running.');
             return result;
         }
 
@@ -4154,21 +4128,21 @@
                 return;
             }
             setImageActionBusy(kind, true, 'Importing image…');
-            var token, id;
+            var key, id;
             var endpoint = kind === 'background' ? '/background-import' : '/shutdown-import';
             try {
-                token = await imageActionToken();
-                var begin = await imagePost(endpoint, token, { op: 'begin', size: file.size });
+                key = await imageActionKey();
+                var begin = await imagePost(endpoint, key, { op: 'begin', size: file.size });
                 if (typeof begin.id !== 'string') throw new Error('Could not start image import');
                 id = begin.id;
                 var chunkSize = 256 * 1024;
                 for (var offset = 0; offset < file.size; offset += chunkSize) {
                     var bytes = new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer());
-                    await imagePost(endpoint, token, {
+                    await imagePost(endpoint, key, {
                         op: 'chunk', id: id, data: imageChunkBase64(bytes)
                     });
                 }
-                var result = await imagePost(endpoint, token, { op: 'finish', id: id });
+                var result = await imagePost(endpoint, key, { op: 'finish', id: id });
                 if (typeof result.path !== 'string') throw new Error('Image import did not finish');
                 document.getElementById(kind + '_image_path').value = result.path;
                 updateSelectedImagePreview(kind);
@@ -4177,8 +4151,8 @@
                     'Image imported. Save settings to use it ' +
                     (kind === 'background' ? 'as the background.' : 'at shutdown.'));
             } catch (error) {
-                if (token && id) {
-                    try { await imagePost(endpoint, token, { op: 'cancel', id: id }); }
+                if (key && id) {
+                    try { await imagePost(endpoint, key, { op: 'cancel', id: id }); }
                     catch (_) { /* The old image remains installed. */ }
                 }
                 setImageActionBusy(kind, false, 'Import failed: ' + error.message);
@@ -4203,9 +4177,9 @@
             }
             setImageActionBusy('shutdown', true, 'Sending image to LCD…');
             try {
-                var token = await imageActionToken();
+                var key = await imageActionKey();
                 var rotation = Number(document.getElementById('display_orientation').value);
-                var result = await imagePost('/shutdown-test', token, { path: path, rotation: rotation });
+                var result = await imagePost('/shutdown-test', key, { path: path, rotation: rotation });
                 if (!result.shown) throw new Error('LCD did not accept the image');
                 document.getElementById('shutdown_image_status').textContent = 'Showing on LCD for 5 seconds…';
                 await new Promise(function (resolve) { setTimeout(resolve, 5200); });

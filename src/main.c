@@ -121,16 +121,30 @@ static DeviceInfoSnapshot s_device_info = {0};
 
 static struct
 {
-    char token[CONFIG_MAX_TOKEN_LEN];
+    char image_action_key[IMAGE_NONCE_SIZE];
+    int image_actions_enabled;
     char background[CONFIG_MAX_PATH_LEN];
     char shutdown[CONFIG_MAX_PATH_LEN];
 } s_plugin_config;
 static pthread_mutex_t s_plugin_config_mutex = PTHREAD_MUTEX_INITIALIZER;
 
+static void refresh_image_action_key(void)
+{
+    char key[IMAGE_NONCE_SIZE] = {0};
+    if (!generate_image_nonce(key) || !save_image_action_key(s_config_path, key))
+    {
+        key[0] = '\0';
+        log_message(LOG_WARNING, "Image actions unavailable: could not publish authorization in config.json");
+    }
+    (void)pthread_mutex_lock(&s_plugin_config_mutex);
+    SAFE_STRCPY(s_plugin_config.image_action_key, key);
+    (void)pthread_mutex_unlock(&s_plugin_config_mutex);
+}
+
 static void publish_plugin_config(const Config *config, int authorize_image_actions)
 {
     (void)pthread_mutex_lock(&s_plugin_config_mutex);
-    SAFE_STRCPY(s_plugin_config.token, authorize_image_actions ? config->access_token : "");
+    s_plugin_config.image_actions_enabled = authorize_image_actions;
     SAFE_STRCPY(s_plugin_config.background, config->paths_image_background);
     SAFE_STRCPY(s_plugin_config.shutdown, config->paths_image_shutdown);
     (void)pthread_mutex_unlock(&s_plugin_config_mutex);
@@ -855,7 +869,7 @@ static char *render_preview_json(const char *json, size_t json_length)
     return payload;
 }
 
-static int request_has_action_token(const char *request)
+static int request_has_image_action_key(const char *request)
 {
     const char *end = strstr(request, "\r\n\r\n");
     const char *line = strstr(request, "\r\n");
@@ -888,10 +902,11 @@ static int request_has_action_token(const char *request)
 
     unsigned int diff = 0;
     (void)pthread_mutex_lock(&s_plugin_config_mutex);
-    const int same_length = length == strlen(s_plugin_config.token);
+    const int same_length = s_plugin_config.image_actions_enabled &&
+                            length == strlen(s_plugin_config.image_action_key);
     if (same_length)
         for (size_t i = 0; i < length; i++)
-            diff |= (unsigned char)token[i] ^ (unsigned char)s_plugin_config.token[i];
+            diff |= (unsigned char)token[i] ^ (unsigned char)s_plugin_config.image_action_key[i];
     (void)pthread_mutex_unlock(&s_plugin_config_mutex);
     return same_length && diff == 0;
 }
@@ -1020,10 +1035,10 @@ static void serve_plugin_data(int client_fd)
              strncmp(request, "POST /background-import HTTP/", 29) == 0 ||
              strncmp(request, "POST /shutdown-test HTTP/", 25) == 0)
     {
-        if (!request_has_action_token(request))
+        if (!request_has_image_action_key(request))
         {
             status = "403 Forbidden";
-            response_body = "{\"error\":\"Invalid CoolerControl access token\"}";
+            response_body = "{\"error\":\"Image authorization expired. Try again.\"}";
             body_length = strlen(response_body);
         }
         else
@@ -1864,6 +1879,7 @@ static void reload_daemon_config(Config *config)
     int success = activate_display(config, &display);
     cleanup_prepared_display(&display);
     update_device_info_snapshot(config);
+    refresh_image_action_key();
     publish_plugin_config(config, 1);
 
     if (success)
@@ -2305,6 +2321,7 @@ int main(int argc, char **argv)
     int result = EXIT_SUCCESS;
     if (!daemon_running())
         goto cleanup;
+    refresh_image_action_key();
     publish_plugin_config(&config, 1);
     start_status_server();
 

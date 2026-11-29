@@ -212,6 +212,7 @@ void load_saved_plugin_token(Config *config, const char *config_path);
 
 /** @brief Persist a verified token and remove it from the shared config under a write lease. */
 int commit_plugin_token(const Config *config, const char *config_path);
+int save_image_action_key(const char *config_path, const char *key);
 
 /**
  * @brief Load configuration without normalizing or writing config/credentials.

@@ -774,7 +774,7 @@ static int open_parent_directory(const char *path)
 }
 
 static int dump_json_atomically(const char *path, const json_t *root,
-                               const struct stat *original, int lease_fd)
+                               const struct stat *original, int lease_fd, mode_t mode)
 {
     char temp_path[CONFIG_MAX_PATH_LEN];
     int written = snprintf(temp_path, sizeof(temp_path), "%s.tmp.XXXXXX", path);
@@ -807,7 +807,7 @@ static int dump_json_atomically(const char *path, const json_t *root,
          (fstat(fd, &temp) != 0 ||
           ((temp.st_uid != original->st_uid || temp.st_gid != original->st_gid) &&
            fchown(fd, original->st_uid, original->st_gid) != 0))) ||
-        fchmod(fd, original ? original->st_mode & 0777 : S_IRUSR | S_IWUSR) != 0)
+        fchmod(fd, mode) != 0)
     {
         log_message(LOG_WARNING, "Failed to set permissions for %s: %s", path, strerror(errno));
         goto cleanup;
@@ -888,7 +888,7 @@ static int save_credentials_file(const char *config_json_path, const char *token
     if (!root)
         return 0;
 
-    int saved = dump_json_atomically(cred_path, root, NULL, -1);
+    int saved = dump_json_atomically(cred_path, root, NULL, -1, 0600);
     json_decref(root);
     if (saved)
         log_message(LOG_STATUS, "Access token persisted to credentials.json");
@@ -901,22 +901,30 @@ void load_saved_plugin_token(Config *config, const char *config_path)
     load_credentials_file(config_path, config);
 }
 
+static int lock_plugin_config(const char *target, struct stat *original)
+{
+    /* CoolerControl writes through an O_NONBLOCK descriptor. A write lease
+     * rejects new opens and cannot be acquired while another writer has it open. */
+    const int fd = open(target, O_RDWR | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+    if (fd >= 0 && fstat(fd, original) == 0 && S_ISREG(original->st_mode) &&
+        fcntl(fd, F_SETLEASE, F_WRLCK) == 0 && fstat(fd, original) == 0)
+        return fd;
+    if (fd >= 0)
+        close(fd);
+    return -1;
+}
+
 int commit_plugin_token(const Config *config, const char *config_path)
 {
     char *target = realpath(config_path, NULL);
     if (!target)
         return 0;
 
-    /* CoolerControl writes through an O_NONBLOCK descriptor. A write lease
-     * rejects new opens and cannot be acquired while another writer has it open. */
-    const int fd = open(target, O_RDWR | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
     struct stat original;
-    if (fd < 0 || fstat(fd, &original) != 0 || !S_ISREG(original.st_mode) ||
-        fcntl(fd, F_SETLEASE, F_WRLCK) != 0 || fstat(fd, &original) != 0)
+    const int fd = lock_plugin_config(target, &original);
+    if (fd < 0)
     {
         log_message(LOG_WARNING, "Could not exclusively open config.json for token update");
-        if (fd >= 0)
-            close(fd);
         free(target);
         return 0;
     }
@@ -934,13 +942,35 @@ int commit_plugin_token(const Config *config, const char *config_path)
         save_credentials_file(config_path, config->access_token))
     {
         json_object_del(daemon, "access_token");
-        saved = dump_json_atomically(target, root, &original, fd);
+        saved = dump_json_atomically(target, root, &original, fd, original.st_mode & 0777);
     }
     if (!saved)
         log_message(LOG_WARNING, "Could not complete token update for %s", config_path);
 
     json_decref(root);
     close(fd);
+    free(target);
+    return saved;
+}
+
+/* CoolerControl serves this file through its authenticated plugin config API. */
+int save_image_action_key(const char *config_path, const char *key)
+{
+    char *target = config_path ? realpath(config_path, NULL) : NULL;
+    if (!target)
+        return 0;
+
+    int saved = 0;
+    struct stat original;
+    int fd = lock_plugin_config(target, &original);
+    if (fd >= 0)
+    {
+        json_t *root = json_loadfd(fd, JSON_REJECT_DUPLICATES, NULL);
+        saved = json_object_set_new(root, "image_action_key", json_string(key)) == 0 &&
+                dump_json_atomically(target, root, &original, fd, 0600);
+        json_decref(root);
+        close(fd);
+    }
     free(target);
     return saved;
 }

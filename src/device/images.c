@@ -34,14 +34,14 @@ typedef struct
     size_t expected;
     size_t received;
     int background;
-    char id[33];
+    char id[IMAGE_NONCE_SIZE];
 } ImportState;
 
 static ImportState s_import = {.fd = -1};
 
-static int random_hex(char output[33])
+int generate_image_nonce(char output[IMAGE_NONCE_SIZE])
 {
-    unsigned char bytes[16];
+    unsigned char bytes[(IMAGE_NONCE_SIZE - 1) / 2];
     int fd = open("/dev/urandom", O_RDONLY | O_CLOEXEC);
     if (fd < 0)
         return 0;
@@ -65,7 +65,7 @@ static int random_hex(char output[33])
         output[i * 2] = digits[bytes[i] >> 4];
         output[i * 2 + 1] = digits[bytes[i] & 15];
     }
-    output[32] = '\0';
+    output[sizeof(bytes) * 2] = '\0';
     return 1;
 }
 
@@ -131,7 +131,7 @@ static char *image_import_json(const char *body, size_t length, int *status,
         }
         image_import_cleanup();
         s_import.background = background;
-        if (!random_hex(s_import.id))
+        if (!generate_image_nonce(s_import.id))
         {
             result = response_error(status, 500, "Cannot start image import");
             goto done;

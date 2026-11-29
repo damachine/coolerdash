@@ -112,8 +112,10 @@ The UI debounces path edits, ignores stale responses and applies background fit,
 zoom, color and overlay settings locally. Clearing the path restores the solid
 background color. The plugin executable must be running for thumbnail requests.
 
-When prompted for an image import or live LCD test, enter the same
-CoolerControl access token you saved under Setup.
+Image imports and the live LCD test use your signed-in CoolerControl session.
+CoolerDash publishes a key for these actions through the authenticated plugin
+configuration API. The daemon uses the access token you saved in Setup for
+its own CoolerControl API requests.
 
 ## Display Preview
 
