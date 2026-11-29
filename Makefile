@@ -81,6 +81,7 @@ INSTALL_DATA ?= $(INSTALL) -m 644
 
 # Plugin directory (canonical path per CoolerControl cc-plugins spec)
 PLUGINDIR = /var/lib/coolercontrol/plugins/coolerdash
+PLUGIN_FILES_TOOL = $(OBJDIR)/plugin-files
 COOLERCONTROL_SERVICE ?= coolercontrold
 
 # Colors for terminal output
@@ -105,6 +106,9 @@ $(PROGRAM): $(OBJECTS) $(MAIN_SOURCE) VERSION | $(BINDIR)
 	@printf "$(BLUE)LDLIBS:$(RESET) $(LDLIBS)\n"
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_SOURCE) $(OBJECTS) $(LDLIBS)
 	@printf "$(GREEN)Build successful: $@$(RESET)\n"
+
+$(PLUGIN_FILES_TOOL): packaging/plugin-files.c | $(OBJDIR)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $<
 
 # Create build directory
 $(OBJDIR):
@@ -268,41 +272,27 @@ install:
 	@if [ -z "$(DESTDIR)" ] && [ "$(REALOS)" = "yes" ]; then \
 		$(MAKE) install-deps; \
 	fi
-	@$(MAKE) $(PROGRAM)
+	@$(MAKE) $(PROGRAM) $(PLUGIN_FILES_TOOL)
 	@printf "$(CYAN)Installing plugin files...$(RESET)\n"
-	@$(INSTALL) -d "$(DESTDIR)$(PLUGINDIR)"
 	@$(INSTALL_PROGRAM) -D $(BINDIR)/$(TARGET) "$(DESTDIR)$(INSTALLED_PROGRAM)"
 	@$(INSTALL) -d "$(DESTDIR)$(bindir)"
 	@ln -sfnr "$(DESTDIR)$(INSTALLED_PROGRAM)" "$(DESTDIR)$(bindir)/coolerdash"
-	@$(INSTALL_DATA) $(README) "$(DESTDIR)$(PLUGINDIR)/README.md"
-	@$(INSTALL_DATA) CHANGELOG.md "$(DESTDIR)$(PLUGINDIR)/CHANGELOG.md"
-	@$(INSTALL_DATA) VERSION "$(DESTDIR)$(PLUGINDIR)/VERSION"
-	@if [ -f "$(DESTDIR)$(PLUGINDIR)/config.json" ]; then \
-		$(INSTALL) -m 600 etc/coolercontrol/plugins/coolerdash/config.json "$(DESTDIR)$(PLUGINDIR)/config.json.new"; \
-		chmod 600 "$(DESTDIR)$(PLUGINDIR)/config.json"; \
-		printf "  $(YELLOW)Config:$(RESET) Existing config.json preserved (permissions updated to 600). New defaults saved as config.json.new\n"; \
-	else \
-		$(INSTALL) -m 600 etc/coolercontrol/plugins/coolerdash/config.json "$(DESTDIR)$(PLUGINDIR)/config.json"; \
-	fi
-	@if [ -f "$(DESTDIR)$(PLUGINDIR)/credentials.json" ]; then \
-		chmod 600 "$(DESTDIR)$(PLUGINDIR)/credentials.json"; \
-		printf "  $(GREEN)Credentials:$(RESET) Existing credentials.json preserved (chmod 600)\n"; \
-	fi
-	@$(INSTALL) -d "$(DESTDIR)$(PLUGINDIR)/ui"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/ui/update-status.js"
-	@$(INSTALL_DATA) etc/coolercontrol/plugins/coolerdash/ui/index.html "$(DESTDIR)$(PLUGINDIR)/ui/index.html"
-	@$(INSTALL_DATA) images/shutdown.png "$(DESTDIR)$(PLUGINDIR)/shutdown.png"
-	@$(INSTALL_DATA) $(MANIFEST) "$(DESTDIR)$(PLUGINDIR)/manifest.toml"
-	@executable="$$(printf '%s' "$(INSTALLED_PROGRAM)" | \
+	@work=$$(mktemp -d /tmp/coolerdash-install.XXXXXXXX) && \
+		trap 'rm -rf -- "$$work"' EXIT && \
+		$(INSTALL_DATA) "$(README)" "$$work/README.md" && \
+		$(INSTALL_DATA) CHANGELOG.md VERSION images/shutdown.png "$$work" && \
+		$(INSTALL) -m 600 etc/coolercontrol/plugins/coolerdash/config.json "$$work" && \
+		executable="$$(printf '%s' "$(INSTALLED_PROGRAM)" | \
 		sed -e 's/[\\"]/\\&/g' -e 's/[\\&|]/\\&/g')" && \
-		sed -i -e 's/{{VERSION}}/$(VERSION)/g' \
+		sed -e 's/{{VERSION}}/$(VERSION)/g' \
 			-e "s|^executable = .*|executable = \"$$executable\"|" \
-			"$(DESTDIR)$(PLUGINDIR)/manifest.toml"
-	@sed -i 's/{{VERSION}}/$(VERSION)/g' "$(DESTDIR)$(PLUGINDIR)/ui/index.html"
+			"$(MANIFEST)" > "$$work/manifest.toml" && \
+		sed 's/{{VERSION}}/$(VERSION)/g' \
+			etc/coolercontrol/plugins/coolerdash/ui/index.html > "$$work/index.html" && \
+		"$(PLUGIN_FILES_TOOL)" install "$(DESTDIR)$(PLUGINDIR)" "$$work"
 	@printf "  $(GREEN)Binary:$(RESET)       $(DESTDIR)$(INSTALLED_PROGRAM)\n"
 	@printf "  $(GREEN)CLI:$(RESET)          $(DESTDIR)$(bindir)/coolerdash\n"
-	@printf "  $(GREEN)Config JSON:$(RESET)  $(DESTDIR)$(PLUGINDIR)/config.json (chmod 600)\n"
-	@printf "  $(GREEN)Credentials:$(RESET) Runtime file preserved with chmod 600 when present\n"
+	@printf "  $(GREEN)Config JSON:$(RESET)  $(DESTDIR)$(PLUGINDIR)/config.json\n"
 	@printf "  $(GREEN)Web UI:$(RESET)       $(DESTDIR)$(PLUGINDIR)/ui/index.html\n"
 	@printf "  $(GREEN)Plugin Lib:$(RESET)   Served by CoolerControl at /plugins/lib/cc-plugin-lib.js\n"
 	@printf "  $(GREEN)Plugin:$(RESET)       $(DESTDIR)$(PLUGINDIR)/manifest.toml\n"
@@ -352,21 +342,8 @@ uninstall:
 		printf "$(YELLOW)Run: sudo make uninstall$(RESET)\n"; \
 		exit 1; \
 	fi
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/README.md"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/CHANGELOG.md"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/VERSION"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/manifest.toml"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/update-status.json"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/shutdown.png"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/ui/index.html"
-	@rm -f "$(DESTDIR)$(PLUGINDIR)/ui/update-status.js"
-	@rmdir "$(DESTDIR)$(PLUGINDIR)/ui" 2>/dev/null || true
-	@if [ -f "$(DESTDIR)$(PLUGINDIR)/config.json" ]; then \
-		backup="$(DESTDIR)$(PLUGINDIR)/config.json.manual-save"; \
-		while [ -e "$$backup" ]; do backup="$$backup.old"; done; \
-		mv "$(DESTDIR)$(PLUGINDIR)/config.json" "$$backup"; \
-		printf "$(YELLOW)Configuration preserved as $$backup$(RESET)\n"; \
-	fi
+	@$(MAKE) $(PLUGIN_FILES_TOOL)
+	@"$(PLUGIN_FILES_TOOL)" uninstall "$(DESTDIR)$(PLUGINDIR)"
 	@rm -f "$(DESTDIR)$(INSTALLED_PROGRAM)"
 	@rmdir "$(DESTDIR)$(libexecdir)/coolerdash" 2>/dev/null || true
 	@rm -f "$(DESTDIR)$(bindir)/coolerdash"

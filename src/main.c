@@ -1021,7 +1021,11 @@ static void serve_plugin_data(int client_fd)
              strncmp(request, "POST /shutdown-test HTTP/", 25) == 0)
     {
         if (!request_has_action_token(request))
+        {
             status = "403 Forbidden";
+            response_body = "{\"error\":\"Invalid CoolerControl access token\"}";
+            body_length = strlen(response_body);
+        }
         else
         {
             int code = 422;

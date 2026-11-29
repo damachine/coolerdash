@@ -47,16 +47,6 @@ make SUDO="" REALOS=no %{?_smp_mflags}
 make install DESTDIR=%{buildroot} SUDO="" REALOS=no
 
 %post
-if [ ! -f /var/lib/coolercontrol/plugins/coolerdash/credentials.json ]; then
-    mkdir -p /var/lib/coolercontrol/plugins/coolerdash
-    printf '{\n  "access_token": ""\n}\n' > /var/lib/coolercontrol/plugins/coolerdash/credentials.json
-fi
-if [ -f /var/lib/coolercontrol/plugins/coolerdash/config.json ]; then
-    chmod 600 /var/lib/coolercontrol/plugins/coolerdash/config.json
-fi
-if [ -f /var/lib/coolercontrol/plugins/coolerdash/credentials.json ]; then
-    chmod 600 /var/lib/coolercontrol/plugins/coolerdash/credentials.json
-fi
 if command -v systemctl >/dev/null 2>&1; then
     if systemctl is-active --quiet coolercontrold.service; then
         systemctl restart coolercontrold.service || echo "Note: CoolerControl restart failed."

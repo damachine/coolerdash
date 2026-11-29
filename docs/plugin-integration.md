@@ -6,7 +6,7 @@ service lifecycle automatically; no separate service setup is needed.
 ## Authentication
 
 Create a token with Write Access under CoolerControl's Access Protection, then
-save it under Plugins > CoolerDash > Connection. CoolerDash checks the token
+save it under Plugins > CoolerDash > Setup. CoolerDash checks the token
 with CoolerControl, saves it with restricted permissions in `credentials.json`
 and removes it from `config.json`. The stars in the token field are a visual
 placeholder.
@@ -112,8 +112,8 @@ The UI debounces path edits, ignores stale responses and applies background fit,
 zoom, color and overlay settings locally. Clearing the path restores the solid
 background color. The plugin executable must be running for thumbnail requests.
 
-Image imports and the live LCD test require the configured CoolerDash access
-token as a bearer token. The UI prompts for it when the user starts an action.
+When prompted for an image import or live LCD test, enter the same
+CoolerControl access token you saved under Setup.
 
 ## Display Preview
 

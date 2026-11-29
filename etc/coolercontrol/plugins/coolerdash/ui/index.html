@@ -1717,7 +1717,8 @@
 
     <div id="setting_help" role="tooltip" hidden></div>
     <dialog id="image_authorization" aria-labelledby="image_authorization_label">
-        <label class="form-label" id="image_authorization_label" for="image_authorization_token">CoolerDash Access Token</label>
+        <label class="form-label" id="image_authorization_label" for="image_authorization_token">CoolerControl access token</label>
+        <span class="form-hint">Use the same token you saved under Setup.</span>
         <input id="image_authorization_token" class="form-control" type="password" autocomplete="off" spellcheck="false" autofocus>
         <div class="btn-group">
             <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()">Cancel</button>
@@ -4112,7 +4113,7 @@
                     var token = input.value.trim();
                     input.value = '';
                     if (dialog.returnValue === 'authorize' && token && token !== '***') resolve(token);
-                    else if (dialog.returnValue === 'authorize') reject(new Error('Enter the saved CoolerDash token'));
+                    else if (dialog.returnValue === 'authorize') reject(new Error('Enter your CoolerControl access token'));
                     else reject(new Error('Cancelled'));
                 }, { once: true });
             });
@@ -4124,7 +4125,7 @@
                 headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + token },
                 body: JSON.stringify(data)
             });
-            if (!result || result.error) throw new Error(result && result.error || 'CoolerDash rejected the request. Check the token and that the plugin is running.');
+            if (!result || result.error) throw new Error(result && result.error || 'Check your CoolerControl access token and that CoolerDash is running.');
             return result;
         }
 

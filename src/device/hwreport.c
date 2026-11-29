@@ -1920,13 +1920,6 @@ static json_t *run_optional_lcd_test(
     json_object_set_new(test, "image_width", json_integer(device->width));
     json_object_set_new(test, "image_height", json_integer(device->height));
     json_object_set_new(test, "applied_orientation", json_integer(0));
-    if (access(context->config->paths_images, W_OK) != 0)
-    {
-        set_test_status(test, "skipped",
-                        "CoolerDash image directory is not writable");
-        return test;
-    }
-
     json_t *snapshot = get_current_lcd_settings(context, device);
     if (!snapshot)
     {
@@ -1954,13 +1947,20 @@ static json_t *run_optional_lcd_test(
         return test;
     }
 
-    char image_path[HARDWARE_REPORT_PATH_SIZE];
-    int written = snprintf(image_path, sizeof(image_path),
-                           "%s/hardware-report-test-%ld.png",
-                           context->config->paths_images, (long)getpid());
-    if (written < 0 || (size_t)written >= sizeof(image_path) ||
-        !create_lcd_test_image(image_path, device->width, device->height))
+    char image_dir[] = "/tmp/coolerdash-hardware-report-XXXXXX";
+    if (!mkdtemp(image_dir))
     {
+        json_decref(snapshot);
+        set_test_status(test, "failed", "test image directory could not be created");
+        return test;
+    }
+    char image_path[sizeof(image_dir) + sizeof("/test.png") - 1];
+    snprintf(image_path, sizeof(image_path), "%s/test.png", image_dir);
+    if (!create_lcd_test_image(image_path, device->width, device->height) ||
+        chmod(image_dir, 0755) != 0)
+    {
+        unlink(image_path);
+        rmdir(image_dir);
         json_decref(snapshot);
         set_test_status(test, "failed", "test image could not be created");
         return test;
@@ -2026,6 +2026,7 @@ static json_t *run_optional_lcd_test(
     int restored = put_lcd_settings(context, device, snapshot);
     json_decref(snapshot);
     unlink(image_path);
+    rmdir(image_dir);
     sigaction(SIGINT, &old_int, NULL);
     sigaction(SIGTERM, &old_term, NULL);
 
