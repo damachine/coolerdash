@@ -3544,7 +3544,7 @@
             var sensorGrid = document.getElementById('sensor_grid');
             document.querySelector('.mode-layout').classList.toggle('custom-mode', isCustom);
             document.getElementById('custom_layout_editor').hidden = !isCustom;
-            document.getElementById('preset_actions').hidden = !['dual', 'split', 'circle-rings'].includes(mode);
+            document.getElementById('preset_actions').hidden = !['dual', 'split', 'circle', 'terminal', 'circle-rings'].includes(mode);
             document.querySelector('.mode-preview').hidden = isCustom;
             document.getElementById('display_elements_group').hidden = !usesSlots;
             document.getElementById('legacy_sensor_ring_group').hidden = !usesSlots;
