@@ -196,22 +196,22 @@ void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams 
             const double duty_y = value_layout.baseline_y;
             cairo_set_font_size(cr, duty_layout.font_size);
             set_cairo_color(cr, value_color);
-            cairo_move_to(cr, row_x - duty_layout.number_ext.x_bearing,
-                          duty_y);
-            cairo_show_text(cr, duty_layout.number);
+            render_text_line(cr, duty_layout.number, &duty_layout.number_ext,
+                             row_x, duty_y, duty_layout.number_width,
+                             CUSTOM_TEXT_ALIGN_LEFT);
 
             const double number_top =
                 duty_y + duty_layout.number_ext.y_bearing;
             const double percent_top =
                 number_top + duty_layout.number_ext.height * 0.08;
-            const double percent_x = row_x + duty_layout.number_width +
-                                     duty_layout.spacing -
-                                     duty_layout.percent_ext.x_bearing;
+            const double percent_left = row_x + duty_layout.number_width +
+                                        duty_layout.spacing;
             const double percent_y =
                 percent_top - duty_layout.percent_ext.y_bearing;
             cairo_set_font_size(cr, duty_layout.percent_font_size);
-            cairo_move_to(cr, percent_x, percent_y);
-            cairo_show_text(cr, "%");
+            render_text_line(cr, "%", &duty_layout.percent_ext, percent_left,
+                             percent_y, duty_layout.percent_width,
+                             CUSTOM_TEXT_ALIGN_LEFT);
         }
     }
 

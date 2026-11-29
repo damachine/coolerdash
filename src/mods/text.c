@@ -262,20 +262,18 @@ void layout_and_render_slot_value(cairo_t *cr,
     if (draw_output)
     {
         log_layout_box(cr, config, "value", block_left, block_top, metrics.width, metrics.height);
-        cairo_move_to(cr, block_left - metrics.number.x_bearing, baseline_y);
-        cairo_show_text(cr, value_text);
+        render_text_line(cr, value_text, &metrics.number, block_left, baseline_y,
+                         metrics.number_width, CUSTOM_TEXT_ALIGN_LEFT);
 
         if (is_temp)
         {
             const double degree_top = block_top + metrics.number.height * 0.08;
-            const double degree_x =
-                block_left + metrics.number_width + degree_spacing -
-                metrics.degree.x_bearing;
+            const double degree_left = block_left + metrics.number_width + degree_spacing;
             const double degree_y = degree_top - metrics.degree.y_bearing;
 
             cairo_set_font_size(cr, font_size / 2.05);
-            cairo_move_to(cr, degree_x, degree_y);
-            cairo_show_text(cr, "\xC2\xB0");
+            render_text_line(cr, "\xC2\xB0", &metrics.degree, degree_left, degree_y,
+                             metrics.degree.width, CUSTOM_TEXT_ALIGN_LEFT);
             cairo_set_font_size(cr, font_size);
         }
     }
@@ -372,13 +370,12 @@ void render_centered_value_with_small_unit(
 
     set_cairo_color(cr, color);
     cairo_set_font_size(cr, number_size);
-    cairo_move_to(cr, block_left - number_ext.x_bearing, number_baseline);
-    cairo_show_text(cr, number);
+    render_text_line(cr, number, &number_ext, block_left, number_baseline,
+                     number_width, CUSTOM_TEXT_ALIGN_LEFT);
 
     cairo_set_font_size(cr, unit_size);
-    cairo_move_to(cr, block_left + number_width + unit_gap - unit_ext.x_bearing,
-                  unit_top - unit_ext.y_bearing);
-    cairo_show_text(cr, unit_text);
+    render_text_line(cr, unit_text, &unit_ext, block_left + number_width + unit_gap,
+                     unit_top - unit_ext.y_bearing, unit_ext.width, CUSTOM_TEXT_ALIGN_LEFT);
 }
 
 double render_centered_temperature(cairo_t *cr, const char *number,
@@ -424,17 +421,16 @@ double render_centered_temperature(cairo_t *cr, const char *number,
     const double block_left = center_x - total_width / 2.0;
     const double number_baseline =
         center_y - (number_ext.height / 2.0 + number_ext.y_bearing);
+    const double degree_baseline = number_baseline + number_ext.y_bearing +
+                                   number_ext.height * 0.08 - degree_ext.y_bearing;
 
     set_cairo_color(cr, color);
     cairo_set_font_size(cr, number_size);
-    cairo_move_to(cr, block_left - number_ext.x_bearing, number_baseline);
-    cairo_show_text(cr, number);
+    render_text_line(cr, number, &number_ext, block_left, number_baseline,
+                     number_width, CUSTOM_TEXT_ALIGN_LEFT);
 
     cairo_set_font_size(cr, degree_size);
-    cairo_move_to(cr, block_left + number_width + degree_gap -
-                          degree_ext.x_bearing,
-                  number_baseline + number_ext.y_bearing +
-                      number_ext.height * 0.08 - degree_ext.y_bearing);
-    cairo_show_text(cr, "\xC2\xB0");
+    render_text_line(cr, "\xC2\xB0", &degree_ext, block_left + number_width + degree_gap,
+                     degree_baseline, degree_ext.width, CUSTOM_TEXT_ALIGN_LEFT);
     return number_size;
 }
