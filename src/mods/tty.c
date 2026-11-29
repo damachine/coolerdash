@@ -142,20 +142,20 @@ static void draw_row(cairo_t *cr, const Config *config, const TerminalRow *row, 
     set_cairo_color(cr, &config->font_color_temp);
     const double value_end = row->value_right - text.unit_width;
     cairo_set_font_size(cr, font_size);
-    cairo_move_to(cr, value_end - text.value_width - text.value.x_bearing, row->baseline);
-    cairo_show_text(cr, value);
+    render_text_line(cr, value, &text.value, value_end - text.value_width,
+                     row->baseline, text.value.width, CUSTOM_TEXT_ALIGN_LEFT);
     if (*fraction)
     {
         cairo_set_font_size(cr, font_size * fraction_scale);
-        cairo_move_to(cr, value_end - text.fraction.width - text.fraction.x_bearing, row->baseline);
-        cairo_show_text(cr, fraction);
+        render_text_line(cr, fraction, &text.fraction, value_end - text.fraction.width,
+                         row->baseline, text.fraction.width, CUSTOM_TEXT_ALIGN_LEFT);
     }
     if (*unit)
     {
         const double unit_baseline = temperature ? value_top - text.unit.y_bearing : row->baseline;
         cairo_set_font_size(cr, unit_size);
-        cairo_move_to(cr, row->value_right - text.unit.x_bearing - text.unit.width, unit_baseline);
-        cairo_show_text(cr, unit);
+        render_text_line(cr, unit, &text.unit, row->value_right - text.unit.width,
+                         unit_baseline, text.unit.width, CUSTOM_TEXT_ALIGN_LEFT);
     }
 
     if (bar)
