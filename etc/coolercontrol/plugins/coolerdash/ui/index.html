@@ -4825,34 +4825,54 @@
                     const sensors = copyCurrent ? collectSensorConfigsFromDOM() : {};
                     const layout = await loadPreset(id);
                     const screen = layout.screens[0];
-                    const [divider, ...widgets] = screen.elements;
-                    const columns = [widgets.slice(0, 5), widgets.slice(5)];
-                    const presetLabels = Object.fromEntries(columns.map(([label, value]) => [value.source, label.text]));
-                    const cpuRpmSource = columns[0].find(widget => widget.channel === 'rpm').source;
-                    divider.color = labelColor;
-                    screen.elements = slots?.length === 0 ? [] : [divider];
-                    columns.forEach(([label, temperature, ...secondary], index) => {
-                        const slot = slots ? slots[index] : temperature.source;
-                        if (!slot) return;
-                        const sensor = sensors[slot];
-                        const discovered = discoveredSensors.find(item => item.id === slot);
-                        const name = sensor?.label || presetLabels[slot] ||
-                            (slot === 'liquid' ? 'LIQ' : discovered?.device || slot.split(':').slice(1).join(':'));
-                        if (name && string(name, 96)) label.text = name;
-                        label.font = temperature.font = font;
-                        label.color = labelColor;
-                        temperature.color = splitRing ? '#ffffff' :
-                            rgbToHex((sensor || getDefaultSensorConfig(slot)).threshold_1_color);
-                        temperature.source = slot;
-                        screen.elements.push(label, temperature);
-                        for (const widget of secondary) {
-                            if (!visible[widget.channel]) continue;
-                            widget.source = widget.channel === 'rpm' && slot === 'cpu' ? cpuRpmSource : slot;
+                    const columns = [0, 1].map(column => {
+                        const widgets = screen.elements.filter(widget => (widget.column ?? 0) === column);
+                        return {
+                            label: widgets.find(widget => widget.type === 'text'),
+                            temperature: widgets.find(widget => widget.type === 'value' && !widget.channel),
+                            speed: widgets.find(widget => widget.type === 'value' && widget.channel === 'rpm')
+                        };
+                    });
+                    const presetLabels = Object.fromEntries(columns
+                        .filter(({ label, temperature }) => label && temperature)
+                        .map(({ label, temperature }) => [temperature.source, label.text]));
+                    const cpuRpmSource = columns.find(({ temperature }) => temperature?.source === 'cpu')?.speed?.source;
+                    const elements = [];
+                    for (const widget of screen.elements) {
+                        const column = widget.column ?? 0;
+                        if (column === -1) {
+                            if (slots?.length === 0) continue;
+                            widget.color = labelColor;
+                            elements.push(widget);
+                            continue;
+                        }
+                        const { label, temperature } = columns[column];
+                        const slot = slots ? slots[column] : temperature?.source;
+                        if (slots && !slot) continue;
+                        if (widget === label) {
+                            if (slot) {
+                                const discovered = discoveredSensors.find(item => item.id === slot);
+                                const name = sensors[slot]?.label || presetLabels[slot] ||
+                                    (slot === 'liquid' ? 'LIQ' : discovered?.device || slot.split(':').slice(1).join(':'));
+                                if (name && string(name, 96)) widget.text = name;
+                            }
                             widget.font = font;
                             widget.color = labelColor;
-                            screen.elements.push(widget);
+                        } else if (widget === temperature && slot) {
+                            widget.font = font;
+                            widget.color = splitRing ? '#ffffff' :
+                                rgbToHex((sensors[slot] || getDefaultSensorConfig(slot)).threshold_1_color);
+                            widget.source = slot;
+                        } else if (widget.type === 'value' && Object.hasOwn(visible, widget.channel)) {
+                            if (!visible[widget.channel]) continue;
+                            if (slot)
+                                widget.source = widget.channel === 'rpm' && slot === 'cpu' ? (cpuRpmSource ?? slot) : slot;
+                            widget.font = font;
+                            widget.color = labelColor;
                         }
-                    });
+                        elements.push(widget);
+                    }
+                    screen.elements = elements;
                     layout.background = background;
                     return layout;
                 }
