@@ -248,8 +248,8 @@ static void draw_dual_label(cairo_t *cr, const Config *config,
     else
         baseline = fmax(baseline + offset, baseline);
     log_layout_box(cr, config, "label", row->label_x, baseline + ext.y_bearing, ext.width, ext.height);
-    cairo_move_to(cr, row->label_x - ext.x_bearing, baseline);
-    cairo_show_text(cr, row->label);
+    render_text_line(cr, row->label, &ext, row->label_x, baseline, ext.width,
+                     CUSTOM_TEXT_ALIGN_LEFT);
 }
 
 static void draw_dual_bar(cairo_t *cr, const Config *config,

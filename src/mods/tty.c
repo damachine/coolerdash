@@ -7,6 +7,7 @@
 #include "tty.h"
 #include "bar.h"
 #include "readings.h"
+#include "text.h"
 
 static const Color terminal_accent = {149, 185, 251, 1};
 static const double label_scale = 0.68;
@@ -135,8 +136,8 @@ static void draw_row(cairo_t *cr, const Config *config, const TerminalRow *row, 
     }
     set_cairo_color(cr, &config->font_color_label);
     cairo_set_font_size(cr, label_size);
-    cairo_move_to(cr, row->left - text.label.x_bearing, value_top - text.label.y_bearing);
-    cairo_show_text(cr, label);
+    render_text_line(cr, label, &text.label, row->left, value_top - text.label.y_bearing,
+                     text.label.width, CUSTOM_TEXT_ALIGN_LEFT);
 
     set_cairo_color(cr, &config->font_color_temp);
     const double value_end = row->value_right - text.unit_width;

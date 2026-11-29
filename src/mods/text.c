@@ -52,6 +52,18 @@ double fit_text_font_size(cairo_t *cr, const char *text,
     return fmax(1.0, size);
 }
 
+void render_text_line(cairo_t *cr, const char *text, const cairo_text_extents_t *ink,
+                      double left, double baseline, double width, CustomTextAlignment align)
+{
+    double x = left - ink->x_bearing;
+    if (align == CUSTOM_TEXT_ALIGN_CENTER)
+        x += (width - ink->width) / 2.0;
+    else if (align == CUSTOM_TEXT_ALIGN_RIGHT)
+        x += width - ink->width;
+    cairo_move_to(cr, x, baseline);
+    cairo_show_text(cr, text);
+}
+
 /**
  * @brief Get effective degree symbol spacing for the current display.
  */
@@ -291,9 +303,9 @@ void render_centered_text(cairo_t *cr, const char *text,
     cairo_set_font_size(cr, font_size);
     cairo_text_extents(cr, text, &ext);
     set_cairo_color(cr, color);
-    cairo_move_to(cr, center_x - (ext.width / 2.0 + ext.x_bearing),
-                  center_y - (ext.height / 2.0 + ext.y_bearing));
-    cairo_show_text(cr, text);
+    render_text_line(cr, text, &ext, center_x - ext.width / 2.0,
+                     center_y - (ext.height / 2.0 + ext.y_bearing),
+                     ext.width, CUSTOM_TEXT_ALIGN_LEFT);
 }
 
 void render_centered_value_with_small_unit(

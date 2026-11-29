@@ -23,6 +23,10 @@ double fit_text_font_size(cairo_t *cr, const char *text,
                           double preferred_size, double max_width,
                           double max_height, double minimum_size);
 
+/** Draw measured text at a baseline with the current font and color. */
+void render_text_line(cairo_t *cr, const char *text, const cairo_text_extents_t *ink,
+                      double left, double baseline, double width, CustomTextAlignment align);
+
 /**
  * @brief Format a sensor value using the configured decimal mode.
  */

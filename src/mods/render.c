@@ -11,6 +11,7 @@
 #include "bar.h"
 #include "readings.h"
 #include "ring.h"
+#include "text.h"
 
 int render_frame(const Config *config, const monitor_sensor_data_t *data,
                  const ScalingParams *params, OverlayPainter paint, const FrameRing *ring)
@@ -101,13 +102,8 @@ static void paint_element_text(cairo_t *cr, const Config *config,
     if (align == CUSTOM_TEXT_ALIGN_AUTO)
         align = element->type == CUSTOM_CLOCK || !element->text[0]
                     ? CUSTOM_TEXT_ALIGN_CENTER : CUSTOM_TEXT_ALIGN_LEFT;
-    double left = -ink.x_bearing;
-    if (align == CUSTOM_TEXT_ALIGN_CENTER)
-        left += (width - ink.width) / 2.0;
-    else if (align == CUSTOM_TEXT_ALIGN_RIGHT)
-        left += width - ink.width;
-    cairo_move_to(cr, left, (height - ink.height) / 2.0 - ink.y_bearing);
-    cairo_show_text(cr, text);
+    render_text_line(cr, text, &ink, 0.0, (height - ink.height) / 2.0 - ink.y_bearing,
+                     width, align);
 }
 
 void render_divider(cairo_t *cr, const Config *config, const LayoutBox *box, const Color *color)

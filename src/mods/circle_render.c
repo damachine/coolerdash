@@ -279,11 +279,12 @@ void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams 
                      label_text_ext.x_bearing);
         label_x = fmin(fmax(label_x, minimum_label_x), maximum_label_x);
 
-        log_layout_box(cr, config, "label", label_x + label_text_ext.x_bearing,
+        const double label_left = label_x + label_text_ext.x_bearing;
+        log_layout_box(cr, config, "label", label_left,
                        final_label_y + label_text_ext.y_bearing,
                        label_text_ext.width, label_text_ext.height);
-        cairo_move_to(cr, label_x, final_label_y);
-        cairo_show_text(cr, label_text);
+        render_text_line(cr, label_text, &label_text_ext, label_left, final_label_y,
+                         available_label_width, CUSTOM_TEXT_ALIGN_LEFT);
         label_ink_bottom = final_label_y + label_text_ext.y_bearing +
                            label_text_ext.height;
     }
