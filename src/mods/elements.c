@@ -173,11 +173,15 @@ static int load_custom_element(json_t *object, CustomElement *element)
     if (element_uses_font(element->type))
     {
         const char *font = config_json_string(object, "font", sizeof(element->font_face));
+        const json_t *weight = json_object_get(object, "weight");
+        const char *weight_name = weight ? json_string_value(weight) : "normal";
         if (!font || font[strspn(font, " ")] == '\0' ||
+            !weight_name || (strcmp(weight_name, "normal") != 0 && strcmp(weight_name, "bold") != 0) ||
             !custom_integer(object, "size", 8, 120, &element->font_size) ||
             !load_text_alignment(object, &element->align))
             return 0;
         SAFE_STRCPY(element->font_face, layout_font_family(font));
+        element->bold = strcmp(weight_name, "bold") == 0;
         if (element->type != CUSTOM_CLOCK)
         {
             const char *label = config_json_string(object, "text", sizeof(element->text));

@@ -75,7 +75,7 @@ typedef struct
     CustomElementType type;
     int x, y, width, height;
     int column, grow;
-    int font_size, segments;
+    int font_size, bold, segments;
     CustomTextAlignment align;
     sensor_category_t channel;
     int ring_thickness, ring_start, ring_sweep;

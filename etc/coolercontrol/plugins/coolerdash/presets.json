@@ -133,6 +133,7 @@
             "text": "LIQ",
             "type": "text",
             "w": 220,
+            "weight": "bold",
             "x": 390,
             "y": 240
           },
@@ -145,6 +146,7 @@
             "text": "",
             "type": "value",
             "w": 650,
+            "weight": "bold",
             "x": 175,
             "y": 350
           },
@@ -158,6 +160,7 @@
             "text": "Pump",
             "type": "value",
             "w": 540,
+            "weight": "bold",
             "x": 230,
             "y": 620
           }
@@ -197,6 +200,7 @@
             "text": "CPU",
             "type": "text",
             "w": 220,
+            "weight": "bold",
             "x": 390,
             "y": 240
           },
@@ -209,6 +213,7 @@
             "text": "",
             "type": "value",
             "w": 650,
+            "weight": "bold",
             "x": 175,
             "y": 350
           },
@@ -222,6 +227,7 @@
             "text": "Load",
             "type": "value",
             "w": 540,
+            "weight": "bold",
             "x": 230,
             "y": 620
           }
@@ -261,6 +267,7 @@
             "text": "GPU",
             "type": "text",
             "w": 220,
+            "weight": "bold",
             "x": 390,
             "y": 240
           },
@@ -273,6 +280,7 @@
             "text": "",
             "type": "value",
             "w": 650,
+            "weight": "bold",
             "x": 175,
             "y": 350
           },
@@ -286,6 +294,7 @@
             "text": "Load",
             "type": "value",
             "w": 540,
+            "weight": "bold",
             "x": 230,
             "y": 620
           }

@@ -150,7 +150,6 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
     }
 
     const int circle_rings = strcmp(config->display_mode, "circle-rings") == 0;
-    const cairo_font_weight_t font_weight = circle_rings ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL;
     WidgetReadings readings = {0};
     for (int i = 0; i < screen->count; i++)
     {
@@ -173,7 +172,8 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         if (element_uses_font(element->type))
         {
             const char *face = font_override && *font_override ? font_override : element->font_face;
-            cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL, font_weight);
+            cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL,
+                                   element->bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
             paint_element_text(cr, config, element, sensor, params->scale_uniform, width, height);
         }
         else if (element->type == CUSTOM_FRAME)

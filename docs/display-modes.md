@@ -98,7 +98,8 @@ readings. Use **1:1 pixels** to check readability and **LCD orientation** to
 preview the configured rotation.
 
 Use **Text Alignment** to place a text, value, or clock widget's content at
-the left, center, or right of its box.
+the left, center, or right of its box. **Font Weight** offers **Normal** or
+**Bold**. Circle (Rings) copies start with **Bold**.
 
 For a bar or ring, use **Add Threshold** to set up to three values and colors.
 The highest value reached sets the widget color. **Base Color** applies
