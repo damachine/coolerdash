@@ -104,7 +104,8 @@ Use **Text Alignment** to place a text, value, or clock widget's content at
 the left, center, or right of its box. **Font Weight** offers **Normal** or
 **Bold**. Circle (Rings) copies start with **Bold**.
 
-For a bar or ring, use **Add Threshold** to set up to three values and colors.
+Use **Add Threshold** on a sensor value, bar, or ring to set up to three
+values and colors.
 The highest value reached sets the widget color. **Base Color** applies
 below the first threshold. Thresholds use the selected reading's units.
 
@@ -241,7 +242,8 @@ the columns to the LCD. The preset defines their default labels, font-size
 ratios, and secondary readings.
 
 Select **Edit as Custom Layout** to copy the active sensors, labels, font,
-and enabled load, power, and speed rows. The copy starts with **Automatic
+and enabled load, power, and speed rows. The temperature values copy their
+sensors' threshold colors. The copy starts with **Automatic
 Columns** and uses the same spacing as Split. Remove a reading to give the
 remaining widgets more space. The **Channel** field selects a reading from
 the bound device. CPU speed follows the cooler's RPM channel.

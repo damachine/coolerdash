@@ -175,6 +175,15 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
             continue;
         }
         const sensor_entry_t *sensor = get_widget_reading(config, data, element, &readings);
+        Color color = element->color;
+        if (circle_rings && element->type == CUSTOM_RING && element->channel == SENSOR_CATEGORY_TEMP &&
+            is_legacy_sensor_slot(element->source))
+            color = get_slot_bar_color(config, element->source, sensor ? sensor->value : -INFINITY);
+        else if (sensor)
+            for (int j = 0; j < element->threshold_count &&
+                 sensor->value >= (float)element->thresholds[j].value; j++)
+                color = element->thresholds[j].color;
+
         const double width = box->width, height = box->height;
         cairo_save(cr);
         cairo_translate(cr, box->x, box->y);
@@ -183,7 +192,7 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         cairo_clip(cr);
         if (element_uses_font(element->type))
         {
-            set_cairo_color(cr, &element->color);
+            set_cairo_color(cr, &color);
             const char *face = font_override && *font_override ? font_override : element->font_face;
             cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL,
                                    element->bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
@@ -197,15 +206,6 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         else
         {
             const double progress = sensor ? widget_progress(element, sensor->value) : 0;
-            Color color = element->color;
-            if (circle_rings && element->type == CUSTOM_RING && element->channel == SENSOR_CATEGORY_TEMP &&
-                is_legacy_sensor_slot(element->source))
-                color = get_slot_bar_color(config, element->source, sensor ? sensor->value : -INFINITY);
-            else if (sensor)
-                for (int j = 0; j < element->threshold_count &&
-                     sensor->value >= (float)element->thresholds[j].value; j++)
-                    color = element->thresholds[j].color;
-
             if (element->type == CUSTOM_BAR)
                 draw_segment_bar(cr, 0, 0, width, height, element->segments,
                                  progress, &color);

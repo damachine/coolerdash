@@ -4387,7 +4387,7 @@
             const grid = 1000;
             const elementLimit = 24;
             const screenLimit = 5;
-            const gaugeThresholdLimit = 3;
+            const thresholdLimit = 3;
             const readingLimit = 1000000;
             const defaultDuration = 6;
             const fileLimit = screenLimit * 32 * 1024;
@@ -4473,9 +4473,9 @@
             const dynamic = source => /^[^:]+:.+$/.test(source);
             const channelSource = source => !source || Object.hasOwn(standard, source) || dynamic(source);
 
-            function cleanGaugeThresholds(input) {
-                if (!Array.isArray(input) || input.length > gaugeThresholdLimit)
-                    throw new Error('A bar or ring can have up to three thresholds.');
+            function cleanThresholds(input) {
+                if (!Array.isArray(input) || input.length > thresholdLimit)
+                    throw new Error('A widget can have up to three color thresholds.');
                 let previous = -Infinity;
                 return input.map(threshold => {
                     const value = threshold?.value;
@@ -4544,10 +4544,10 @@
                         input.min < -1000000 || input.max > 1000000 || input.min >= input.max)
                         throw new Error('Set a maximum greater than the minimum.');
                     Object.assign(result, { min: input.min, max: input.max });
-                    if (input.thresholds !== undefined) {
-                        const thresholds = cleanGaugeThresholds(input.thresholds);
-                        if (thresholds.length) result.thresholds = thresholds;
-                    }
+                }
+                if (bound(type) && input.thresholds !== undefined) {
+                    const thresholds = cleanThresholds(input.thresholds);
+                    if (thresholds.length) result.thresholds = thresholds;
                 }
                 if (type === 'bar') {
                     if (!integer(input.segments, 1, 24)) throw new Error('Invalid number of bar segments.');
@@ -4650,7 +4650,7 @@
 
                 const thresholds = [];
                 let boundary = -Infinity;
-                for (let i = 1; i <= gaugeThresholdLimit; i++) {
+                for (let i = 1; i <= thresholdLimit; i++) {
                     const key = 'threshold_' + i;
                     const value = sensor?.[key];
                     const useDefault = !Number.isFinite(value) || (value === 0 && Object.hasOwn(standard, slot));
@@ -4834,8 +4834,7 @@
                         copyCurrent ? document.getElementById('split_show_' + key).checked :
                             FACTORY_DEFAULTS.display['split_show_' + key]);
                     const visible = { duty: flags[0], watts: flags[1], rpm: flags[2] };
-                    const splitRing = !copyCurrent || document.getElementById('split_ring_by_sensor').checked;
-                    const sensors = copyCurrent ? collectSensorConfigsFromDOM() : {};
+                    const sensors = collectSensorConfigsFromDOM();
                     const layout = await loadPreset(id);
                     const screen = layout.screens[0];
                     const columns = [0, 1].map(column => {
@@ -4865,7 +4864,7 @@
                         if (widget === label) {
                             if (slot) {
                                 const discovered = discoveredSensors.find(item => item.id === slot);
-                                const name = sensors[slot]?.label || presetLabels[slot] ||
+                                const name = (copyCurrent && sensors[slot]?.label) || presetLabels[slot] ||
                                     (slot === 'liquid' ? 'LIQ' : discovered?.device || slot.split(':').slice(1).join(':'));
                                 if (name && string(name, 96)) widget.text = name;
                             }
@@ -4873,9 +4872,8 @@
                             widget.color = labelColor;
                         } else if (widget === temperature && slot) {
                             widget.font = font;
-                            widget.color = splitRing ? '#ffffff' :
-                                rgbToHex((sensors[slot] || getDefaultSensorConfig(slot)).threshold_1_color);
                             widget.source = slot;
+                            applySensorThresholds(widget, slot, sensors[slot]);
                         } else if (widget.type === 'value' && Object.hasOwn(visible, widget.channel)) {
                             if (!visible[widget.channel]) continue;
                             if (slot)
@@ -5068,7 +5066,7 @@
                 }));
             }
 
-            function renderGaugeThresholds(element) {
+            function renderThresholds(element) {
                 const section = document.createElement('fieldset');
                 section.className = 'display-elements';
                 const title = document.createElement('legend');
@@ -5077,7 +5075,7 @@
 
                 function apply(thresholds) {
                     try {
-                        const next = cleanGaugeThresholds(thresholds.sort((a, b) => a.value - b.value));
+                        const next = cleanThresholds(thresholds.sort((a, b) => a.value - b.value));
                         if (next.length) element.thresholds = next;
                         else delete element.thresholds;
                         say('');
@@ -5127,11 +5125,14 @@
                     });
                     const add = document.createElement('button');
                     Object.assign(add, { type: 'button', className: 'btn btn-secondary', textContent: 'Add Threshold',
-                        disabled: thresholds.length >= gaugeThresholdLimit });
+                        disabled: thresholds.length >= thresholdLimit });
                     add.dataset.help = 'Change the widget color when the sensor reaches a threshold.';
                     add.addEventListener('click', () => {
                         const current = element.thresholds || [];
-                        const value = [(element.min + element.max) / 2, element.max, element.min, 0, 1, -1]
+                        const candidates = gauge(element.type)
+                            ? [(element.min + element.max) / 2, element.max, element.min, 0, 1, -1]
+                            : [0, 1, -1];
+                        const value = candidates
                             .find(candidate => !current.some(threshold => threshold.value === candidate));
                         if (apply([...current, { value, color: element.color }])) {
                             const index = element.thresholds.findIndex(threshold => threshold.value === value);
@@ -5270,8 +5271,8 @@
                         input(properties, title, key, 'number', { min, max });
                 if (element.type === 'frame' && (!automatic() || element.column !== -1))
                     input(properties, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
-                input(properties, gauge(element.type) ? 'Base Color' : 'Color', 'color', 'color');
-                if (gauge(element.type)) properties.append(renderGaugeThresholds(element));
+                input(properties, bound(element.type) ? 'Base Color' : 'Color', 'color', 'color');
+                if (bound(element.type)) properties.append(renderThresholds(element));
                 if (automatic()) {
                     const column = document.createElement('select');
                     column.add(new Option('Left', '0'));

@@ -157,10 +157,11 @@ An existing `switch_interval` supplies the duration for any screen without
 its own value. Single-screen layouts with the default duration can use
 version 1 and the top-level `elements` array shown above.
 
-Bar and ring widgets accept an optional `thresholds` array with up to three entries
-in ascending order. Each entry contains a numeric `value` in the source's
-units and a hex `color`. At or above a threshold, the highest reached entry
-sets the widget color. The widget's base `color` applies below the first threshold.
+Sensor value, bar, and ring widgets accept an optional `thresholds` array
+with up to three entries in ascending order. Each entry contains a numeric
+`value` in the source's units and a hex `color`. At or above a threshold,
+the highest reached entry sets the widget color. The widget's base `color`
+applies below the first threshold.
 
 ```json
 {
