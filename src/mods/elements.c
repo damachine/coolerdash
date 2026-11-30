@@ -240,6 +240,13 @@ static int load_custom_element(json_t *object, CustomElement *element)
                custom_optional_integer(object, "ring_thickness", 0, 120, &element->ring_thickness) &&
                custom_optional_integer(object, "ring_start", 0, 359, &element->ring_start) &&
                custom_optional_integer(object, "ring_sweep", 1, 360, &element->ring_sweep);
+    if (element->type == CUSTOM_FRAME)
+    {
+        const json_t *opacity = json_object_get(object, "fill_opacity");
+        element->fill_opacity = json_number_value(opacity);
+        return !opacity || (json_is_number(opacity) &&
+                            element->fill_opacity >= 0 && element->fill_opacity <= 1);
+    }
     return 1;
 }
 

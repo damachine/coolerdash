@@ -4450,6 +4450,7 @@
                 ring_thickness: 'Set the stroke width in pixels on a 240-pixel display. Use 0 for automatic sizing.',
                 ring_start: 'Set where the ring begins. Use 0° for the top and 90° for the right.',
                 ring_sweep: 'Set the arc length. Use 360° for a full circle.',
+                fill_opacity: 'Set the opacity of the fill from 0 to 1. Use 0 for an outline.',
                 color: 'Set the color of this widget.',
                 x: 'Set the distance from the left edge. The screen width is 1000 units.',
                 y: 'Set the distance from the top edge. The screen height is 1000 units.',
@@ -4518,6 +4519,11 @@
                 if (input.grow !== undefined) {
                     if (typeof input.grow !== 'boolean') throw new Error('Invalid widget height setting.');
                     if (input.grow) result.grow = true;
+                }
+                if (type === 'frame' && input.fill_opacity !== undefined) {
+                    if (!Number.isFinite(input.fill_opacity) || input.fill_opacity < 0 || input.fill_opacity > 1)
+                        throw new Error('Fill opacity must be a number from 0 to 1.');
+                    if (input.fill_opacity > 0) result.fill_opacity = input.fill_opacity;
                 }
                 if (typing(type)) {
                     if (!integer(input.size, 8, 120) || !isFontFamily(input.font))
@@ -4907,6 +4913,8 @@
                 const screen = layout.screens[0];
                 if (id === 'terminal') {
                     const icon = document.getElementById('tty_icon').value;
+                    if (icon !== 'large' && screen.elements[0]?.type === 'frame')
+                        screen.elements.shift();
                     if (icon === 'off')
                         screen.elements = screen.elements.filter(element =>
                             element.text !== '>_' && element.text !== 'LOAD');
@@ -5161,7 +5169,7 @@
                         if (key === 'grow') return String(Boolean(element.grow));
                         if (key === 'align') return element.align ?? 'auto';
                         if (key === 'weight') return element.weight ?? 'normal';
-                        return element[key] ?? (key === 'column' ? 0 : '');
+                        return element[key] ?? (key === 'column' || key === 'fill_opacity' ? 0 : '');
                     };
                     control.value = fieldValue();
                     control.dataset.property = key;
@@ -5188,6 +5196,7 @@
                             if (!cleaned.grow) delete element.grow;
                             if (!cleaned.align) delete element.align;
                             if (!cleaned.weight) delete element.weight;
+                            if (!cleaned.fill_opacity) delete element.fill_opacity;
                             Object.assign(element, cleaned);
                             control.value = fieldValue();
                             if (key === 'source' && gauge(element.type)) {
@@ -5267,6 +5276,8 @@
                 if (element.type === 'ring')
                     for (const { key, title, min, max } of ringFields)
                         input(properties, title, key, 'number', { min, max });
+                if (element.type === 'frame' && (!automatic() || element.column !== -1))
+                    input(properties, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
                 input(properties, gauge(element.type) ? 'Base Color' : 'Color', 'color', 'color');
                 if (gauge(element.type)) properties.append(renderGaugeThresholds(element));
                 if (automatic()) {

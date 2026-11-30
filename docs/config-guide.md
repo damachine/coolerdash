@@ -145,6 +145,10 @@ and `h` for their widget coordinates.
 Set `arrangement` to `square` to place those coordinates inside a centered
 square whose side matches the shorter LCD dimension.
 
+Set a frame widget's `fill_opacity` to a number greater than 0 and up to 1
+to fill it with its color. Omit the field or use 0 for an outline. Column
+dividers keep their own appearance.
+
 A layout with several screens uses `version: 2` and a `screens` array of one
 to five objects. Each screen has its own `elements` array with up to 24
 widgets and its own `duration` from 1 to 60 seconds. It defaults to 6 seconds.

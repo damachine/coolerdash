@@ -106,6 +106,25 @@ static void paint_element_text(cairo_t *cr, const Config *config,
                      width, align);
 }
 
+void paint_widget_frame(cairo_t *cr, const CustomElement *element, const LayoutBox *box,
+                        double scale)
+{
+    if (element->fill_opacity > 0.0)
+    {
+        set_cairo_color_alpha(cr, &element->color, element->fill_opacity);
+        cairo_rectangle(cr, box->x, box->y, box->width, box->height);
+        cairo_fill(cr);
+        return;
+    }
+
+    const double line = fmin(1.5 * scale, fmin(box->width, box->height) / 4.0);
+    set_cairo_color(cr, &element->color);
+    cairo_set_line_width(cr, line);
+    cairo_rectangle(cr, box->x + line / 2.0, box->y + line / 2.0,
+                    box->width - line, box->height - line);
+    cairo_stroke(cr);
+}
+
 void render_divider(cairo_t *cr, const Config *config, const LayoutBox *box, const Color *color)
 {
     if (box->width <= 0.0 || box->height <= 0.0)
@@ -167,10 +186,9 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         log_layout_box(cr, config, element_log_name(element->type), 0, 0, width, height);
         cairo_rectangle(cr, 0, 0, width, height);
         cairo_clip(cr);
-        set_cairo_color(cr, &element->color);
-
         if (element_uses_font(element->type))
         {
+            set_cairo_color(cr, &element->color);
             const char *face = font_override && *font_override ? font_override : element->font_face;
             cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL,
                                    element->bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
@@ -178,10 +196,8 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         }
         else if (element->type == CUSTOM_FRAME)
         {
-            const double line = fmin(1.5 * params->scale_uniform, fmin(width, height) / 4.0);
-            cairo_set_line_width(cr, line);
-            cairo_rectangle(cr, line / 2.0, line / 2.0, width - line, height - line);
-            cairo_stroke(cr);
+            const LayoutBox local = {0, 0, width, height};
+            paint_widget_frame(cr, element, &local, params->scale_uniform);
         }
         else
         {

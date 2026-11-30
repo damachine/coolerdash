@@ -80,6 +80,7 @@ typedef struct
     sensor_category_t channel;
     int ring_thickness, ring_start, ring_sweep;
     double minimum, maximum;
+    double fill_opacity;
     Color color;
     int threshold_count;
     GaugeThreshold thresholds[CUSTOM_GAUGE_MAX_THRESHOLDS];

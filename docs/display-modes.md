@@ -35,6 +35,8 @@ and unavailable load bars show an empty track. The mode uses the standard
 CoolerControl sensors and uses the configured LCD background color, image or GIF.
 **TTY Icon** offers a large prompt tile or a small, left-aligned prompt.
 **Off** hides both the prompt and the LOAD heading.
+A Custom copy made with **Large** includes the prompt tile as a separate
+frame widget. You can move or resize it and edit its color and **Fill Opacity**.
 
 ## Circle (Rings)
 

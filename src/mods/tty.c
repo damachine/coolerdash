@@ -7,9 +7,9 @@
 #include "tty.h"
 #include "bar.h"
 #include "readings.h"
+#include "render.h"
 #include "text.h"
 
-static const Color terminal_accent = {149, 185, 251, 1};
 static const double label_scale = 0.68;
 static const double fraction_scale = 0.62;
 static const double unit_scale = 0.64;
@@ -20,7 +20,7 @@ typedef struct
 } TerminalWidgets;
 
 static pthread_once_t tty_preset_once = PTHREAD_ONCE_INIT;
-static const CustomElement *tty_prompt, *tty_heading;
+static const CustomElement *tty_tile, *tty_prompt, *tty_heading;
 static TerminalWidgets tty_widgets[CUSTOM_LAYOUT_MAX_ELEMENTS / 2];
 static int tty_row_count;
 
@@ -30,15 +30,17 @@ static void load_terminal_preset(void)
     if (!load_layout_preset("terminal", &preset))
         return;
     const CustomScreen *screen = &preset.screens[0];
-    if (preset.screen_count != 1 || screen->count < 4 ||
-        screen->elements[0].type != CUSTOM_TEXT || screen->elements[1].type != CUSTOM_TEXT)
+    const int prompt_index = screen->count > 0 && screen->elements[0].type == CUSTOM_FRAME;
+    if (preset.screen_count != 1 || screen->count < prompt_index + 4 ||
+        screen->elements[prompt_index].type != CUSTOM_TEXT ||
+        screen->elements[prompt_index + 1].type != CUSTOM_TEXT)
     {
         log_message(LOG_ERROR, "Invalid header in the TTY layout preset");
         return;
     }
 
     int count = 0;
-    for (int i = 2; i < screen->count;)
+    for (int i = prompt_index + 2; i < screen->count;)
     {
         const CustomElement *label = &screen->elements[i++];
         if (i == screen->count || label->type != CUSTOM_TEXT ||
@@ -53,8 +55,9 @@ static void load_terminal_preset(void)
             bar = &screen->elements[i++];
         tty_widgets[count++] = (TerminalWidgets){label, value, bar};
     }
-    tty_prompt = &screen->elements[0];
-    tty_heading = &screen->elements[1];
+    tty_tile = prompt_index ? &screen->elements[0] : NULL;
+    tty_prompt = &screen->elements[prompt_index];
+    tty_heading = &screen->elements[prompt_index + 1];
     tty_row_count = count;
 }
 
@@ -249,12 +252,14 @@ static void draw_prompt(cairo_t *cr, const Config *config, const ScalingParams *
     const int large = config->tty_icon == TTY_ICON_LARGE;
     const double center_x = params->circle_center_x;
     const double tile_y = top + height * 0.175;
-    if (large)
+    if (large && tty_tile)
     {
-        set_cairo_color_alpha(cr, &terminal_accent, 0.2);
-        cairo_rectangle(cr, center_x - 24 * scale, tile_y - 16 * scale,
-                        48 * scale, 32 * scale);
-        cairo_fill(cr);
+        const double to_pixels = 240.0 / CUSTOM_LAYOUT_GRID;
+        const double tile_width = round(tty_tile->width * to_pixels) * scale;
+        const double tile_height = round(tty_tile->height * to_pixels) * scale;
+        const LayoutBox box = {center_x - tile_width / 2.0, tile_y - tile_height / 2.0,
+                               tile_width, tile_height};
+        paint_widget_frame(cr, tty_tile, &box, scale);
     }
 
     set_cairo_color(cr, &config->font_color_label);

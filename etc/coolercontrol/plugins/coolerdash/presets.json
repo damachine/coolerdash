@@ -538,6 +538,15 @@
     "background": "#000000",
     "elements": [
       {
+        "color": "#95b9fb",
+        "fill_opacity": 0.2,
+        "h": 133,
+        "type": "frame",
+        "w": 200,
+        "x": 400,
+        "y": 108
+      },
+      {
         "color": "#c8c8c8",
         "font": "Roboto Black",
         "h": 91,
