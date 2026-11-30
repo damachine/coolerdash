@@ -258,7 +258,8 @@ static void draw_prompt(cairo_t *cr, const Config *config, const ScalingParams *
     }
 
     set_cairo_color(cr, &config->font_color_label);
-    cairo_select_font_face(cr, config->tty_font_face, CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    cairo_select_font_face(cr, config->tty_font_face, CAIRO_FONT_SLANT_NORMAL,
+                           tty_prompt->bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, (large ? tty_prompt->font_size : 16) * scale);
     if (large)
     {
