@@ -4913,14 +4913,25 @@
                 const screen = layout.screens[0];
                 if (id === 'terminal') {
                     const icon = document.getElementById('tty_icon').value;
-                    if (icon !== 'large' && screen.elements[0]?.type === 'frame')
-                        screen.elements.shift();
-                    if (icon === 'off')
-                        screen.elements = screen.elements.filter(element =>
-                            element.text !== '>_' && element.text !== 'LOAD');
-                    else if (icon === 'small') {
+                    if (icon === 'small' || icon === 'off') {
+                        if (screen.elements[0]?.type === 'frame') screen.elements.shift();
                         const prompt = screen.elements.find(element => element.text === '>_');
-                        Object.assign(prompt, { x: 154, y: 140, size: 16 });
+                        const heading = screen.elements.find(element => element.text === 'LOAD');
+                        const rowWidgets = screen.elements.filter(element => element !== prompt && element !== heading);
+                        const centers = rowWidgets.map(element => element.y + element.h / 2);
+                        const firstCenter = Math.min(...centers);
+                        const span = (Math.max(...centers) - firstCenter) || 1;
+                        const lift = Math.min(icon === 'small' ? 50 : 100, ...rowWidgets.map(element => element.y));
+                        // Keep the last row in place and move widgets in each row together.
+                        rowWidgets.forEach((element, index) => {
+                            element.y -= Math.round(lift * (1 - (centers[index] - firstCenter) / span));
+                        });
+                        if (icon === 'off') {
+                            screen.elements = rowWidgets;
+                        } else {
+                            if (prompt) Object.assign(prompt, { x: 154, y: 120, size: 16 });
+                            if (heading) heading.y = Math.max(0, heading.y - lift);
+                        }
                     }
                 }
                 for (const element of screen.elements) {
