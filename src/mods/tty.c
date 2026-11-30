@@ -305,9 +305,7 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
     else if (config->tty_icon == TTY_ICON_OFF)
         first_row = params->is_circular ? 0.26 : 0.22;
     const double earliest = top + height * first_row;
-    double last = top + height * (params->is_circular ? 0.84 : 0.90);
-    if (config->display_show_clock)
-        last = fmin(last, config->display_height * 0.90 - 15 * params->scale_uniform);
+    const double last = top + height * (params->is_circular ? 0.84 : 0.90);
     const int intervals = tty_row_count - 1;
     const double step = fmin((last - earliest) / (intervals > 0 ? intervals : 1),
                              config->display_width / 6.0);

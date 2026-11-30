@@ -108,7 +108,6 @@ typedef struct
 {
     int screen_count;
     int needs_sensors;
-    int fit_clock;
     CustomScreen screens[CUSTOM_LAYOUT_MAX_SCREENS];
 } CustomLayout;
 

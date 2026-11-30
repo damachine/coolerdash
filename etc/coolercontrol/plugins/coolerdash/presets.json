@@ -96,7 +96,6 @@
   },
   "circle-rings": {
     "background": "#000000",
-    "fit_clock": true,
     "name": "Circle (Rings)",
     "screens": [
       {

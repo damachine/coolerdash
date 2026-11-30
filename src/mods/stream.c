@@ -234,14 +234,10 @@ static int update_overlay(gint64 now)
             success = paint_display_overlay(cr, &layout, &sensors,
                                              &animation.scaling);
     }
-    if (success)
-    {
-        paint_display_clock(cr, &animation.config);
-        success = cairo_status(cr) == CAIRO_STATUS_SUCCESS;
-    }
     const int64_t screen_deadline = layout_screen_deadline_us(&animation.config);
     if (screen_deadline > 0 && screen_deadline < animation.next_overlay)
         animation.next_overlay = screen_deadline;
+    success = success && cairo_status(cr) == CAIRO_STATUS_SUCCESS;
     cairo_destroy(cr);
     return success;
 }
@@ -286,9 +282,8 @@ static gint64 retry_stream_later(void)
 StreamSource stream_prepare(const Config *config)
 {
     StreamSource source = {0};
-    if ((display_uses_sensor_slots(config) && !display_needs_sensor_data(config) &&
-         !config->display_show_clock) ||
-        !config->paths_image_background[0])
+    if (!config->paths_image_background[0] ||
+        (display_uses_sensor_slots(config) && !display_needs_sensor_data(config)))
         return source;
 
     source.gif = open_gif(config->paths_image_background);

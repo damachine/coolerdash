@@ -424,7 +424,7 @@ void draw_background_only_image(const struct Config *config)
 
     if (cc_is_stopping())
         return;
-    if (device_available && native_gif == NATIVE_GIF_PENDING && !config->display_show_clock)
+    if (device_available && native_gif == NATIVE_GIF_PENDING)
     {
         native_gif = try_native_background_gif(config, device_uid)
                          ? NATIVE_GIF_ACTIVE

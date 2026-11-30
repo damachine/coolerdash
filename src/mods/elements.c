@@ -291,11 +291,9 @@ int load_custom_layout(json_t *item, CustomLayout *layout, Color *background)
     int version;
     Color color;
     const char *name = config_json_string(item, "name", CUSTOM_LAYOUT_NAME_SIZE);
-    const json_t *fit_clock = json_object_get(item, "fit_clock");
     if (!name || name[strspn(name, " ")] == '\0' ||
         !custom_integer(item, "version", 1, 2, &version) ||
-        !custom_color(item, "background", &color) ||
-        (fit_clock && !json_is_boolean(fit_clock)))
+        !custom_color(item, "background", &color))
         return 0;
 
     if (version == 1)
@@ -323,7 +321,6 @@ int load_custom_layout(json_t *item, CustomLayout *layout, Color *background)
         }
         layout->screen_count = (int)count;
     }
-    layout->fit_clock = json_is_true(fit_clock);
     if (background)
         *background = color;
     return 1;

@@ -861,9 +861,6 @@
                             <button type="button" class="btn btn-secondary" id="edit_preset">Edit as Custom Layout</button>
                             <p class="form-hint" id="edit_preset_status" role="status"></p>
                         </div>
-                        <label class="display-option">
-                            <input data-help="Show the local time at the bottom of the LCD." type="checkbox" name="display.show_clock" id="show_clock" value="1">Show Clock
-                        </label>
                         <div class="form-group" id="tty_icon_group" style="display: none;">
                             <label class="form-label" for="tty_icon">TTY Icon</label>
                             <select data-help="Choose a large or small prompt. Off also hides the LOAD label." name="display.tty_icon" id="tty_icon" class="form-control">
@@ -956,10 +953,6 @@
                                 <path class="mode-preview-ring-path" d="M40 200 A104 104 0 1 1 200 200" pathLength="100" stroke="#343434" stroke-width="8"/>
                                 <path class="mode-preview-ring-path" id="mode_preview_ring_value" d="M40 200 A104 104 0 1 1 200 200" pathLength="100" stroke="#00ff00" stroke-width="8" stroke-dasharray="0 100"/>
                                 <path class="mode-preview-ring-path" id="mode_preview_ring_value_secondary" d="M40 200 A104 104 0 1 1 200 200" pathLength="100" stroke="#ff8c00" stroke-width="8" style="display: none;"/>
-                            </g>
-                            <g id="mode_preview_clock" style="display: none;">
-                                <rect x="94" y="206" width="52" height="20" rx="6" fill="#0a0d14" opacity=".82"/>
-                                <text x="120" y="221" text-anchor="middle" font-family="monospace" font-size="13" font-weight="bold" fill="#f5f7ff">12:34</text>
                             </g>
                             </g>
                             <image id="mode_preview_rendered" x="7" y="7" width="226" height="226" preserveAspectRatio="xMidYMid meet" clip-path="url(#preview_screen_clip)" style="display: none;"/>
@@ -1748,7 +1741,6 @@
                 refresh_interval: 3.5,
                 brightness: 80,
                 orientation: 0,
-                show_clock: false,
                 tty_icon: 'large',
                 background_image_fit: "cover",
                 background_image_scale_factor: 0.0,
@@ -3391,7 +3383,6 @@
                 element.setAttribute('fill', rgbToHex(color));
             });
             var mode = document.getElementById('display_mode').value;
-            var showClock = document.getElementById('show_clock').checked;
             var previewFace = selectedFontSetting(mode).value.trim() || defaultFontFace(mode);
             var fontFallback = mode === 'terminal' ? 'monospace' : 'sans-serif';
             var previewFamily = ['monospace', 'sans-serif'].includes(previewFace.toLowerCase())
@@ -3431,7 +3422,6 @@
             var modeName = { circle: 'Circle (Bars)', terminal: 'TTY (Terminal)', 'circle-rings': 'Circle (Rings)' }[mode] || mode;
             document.getElementById('mode_preview_title').textContent = modeName + ' layout preview: ' + descriptions[mode];
             document.getElementById('mode_preview_description').textContent = descriptions[mode];
-            document.getElementById('mode_preview_clock').style.display = showClock ? '' : 'none';
             var ring = document.getElementById('mode_preview_ring');
             var splitRingEnabled = (mode === 'split' || mode === 'dual') &&
                 document.getElementById('split_ring_by_sensor').checked;
@@ -3512,7 +3502,6 @@
             var mode = document.getElementById('display_mode').value;
             var defaults = FACTORY_DEFAULTS.display;
             var slots = DISPLAY_MODE_SLOTS.get(mode);
-            document.getElementById('show_clock').checked = defaults.show_clock;
             document.getElementById('sensor_ring_enabled').checked = defaults.sensor_ring_enabled;
             document.getElementById('sensor_ring_sensor').value = defaults.sensor_ring_sensor;
             document.querySelectorAll('[data-element-mode~="' + mode + '"] input').forEach(function (input) {
@@ -3893,7 +3882,6 @@
             config.sensors = collectSensorConfigsFromDOM();
 
             // Checkbox fields (not included in FormData when unchecked)
-            config.display.show_clock = document.getElementById('show_clock').checked;
             config.layout.ring_rounded_corners =
                 document.getElementById('ring_rounded_corners').checked;
             document.querySelectorAll('[data-element-mode] input').forEach(function (element) {
@@ -3955,9 +3943,6 @@
             }
 
             // Checkbox fields
-            var showClock = config.display.show_clock;
-            document.getElementById('show_clock').checked =
-                showClock === true || (typeof showClock === 'number' && showClock !== 0);
             document.getElementById('ring_rounded_corners').checked =
                 config.layout.ring_rounded_corners !== false &&
                 config.layout.ring_rounded_corners !== 0;
@@ -4342,6 +4327,7 @@
                 merged.display[key] = typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : fallback;
             });
             delete merged.display.circle_show_extra_info;
+            delete merged.display.show_clock;
             var ringEnabled = displayInput.sensor_ring_enabled;
             var sensorRingRequested = typeof ringEnabled === 'boolean'
                 ? ringEnabled
@@ -4582,8 +4568,6 @@
                 if (!input || ![1, 2].includes(input.version) || !string(input.name, 64) ||
                     !input.name.trim() || !color(input.background))
                     throw new Error('Expected a layout with version 1 or 2, a name and a background color.');
-                if (input.fit_clock !== undefined && typeof input.fit_clock !== 'boolean')
-                    throw new Error('Invalid clock spacing setting.');
                 const screens = input.version === 1 ? [{
                     elements: input.elements, duration: input.duration, arrangement: input.arrangement
                 }] : input.screens;
@@ -4595,7 +4579,6 @@
                     throw new Error('Set the screen duration to 1–60 seconds.');
                 return {
                     version: 2, name: input.name.trim(), background: input.background,
-                    ...(input.fit_clock ? { fit_clock: true } : {}),
                     screens: screens.map(screen => {
                         if (!Array.isArray(screen?.elements) || screen.elements.length > elementLimit)
                             throw new Error('Each screen can contain up to 24 widgets.');
@@ -4759,8 +4742,6 @@
                 try {
                     const preset = await loadPreset('circle-rings');
                     if (mode.value !== 'circle-rings') return;
-                    const fitClock = preset.fit_clock && document.getElementById('show_clock').checked;
-                    preview.setAttribute('transform', fitClock ? 'translate(18 6) scale(.85)' : '');
                     const readings = { liquid: { value: 32.5, text: '32.5°' },
                         'liquid-pump-duty': { value: 54, text: '54 %' } };
                     const screen = preset.screens[0];
@@ -5439,13 +5420,9 @@
                 const { width, height } = nativeSize;
                 const square = currentScreen()?.arrangement === 'square';
                 const side = Math.min(width, height);
-                const fitClock = current()?.fit_clock && document.getElementById('show_clock').checked;
-                const scale = fitClock ? 85 : 100;
-                const x = square ? (width - side) * scale / (2 * width) : 0;
-                const y = square ? (height - side) * scale / (2 * height) : 0;
-                const horizontal = x + (fitClock ? 7.5 : 0);
-                byId('targets').style.inset = (y + (fitClock ? 2.5 : 0)) + '% ' + horizontal + '% ' +
-                    (y + (fitClock ? 12.5 : 0)) + '%';
+                const x = square ? (width - side) * 50 / width : 0;
+                const y = square ? (height - side) * 50 / height : 0;
+                byId('targets').style.inset = y + '% ' + x + '%';
             }
 
             function setNativeSize(width, height, shape) {
@@ -5491,7 +5468,7 @@
                             const count = part.elements.length;
                             const useColumns = part.arrangement === 'columns';
                             const item = { id: 'preview', version: 1, name: 'Preview',
-                                background: layout.background, fit_clock: layout.fit_clock,
+                                background: layout.background,
                                 arrangement: part.arrangement, elements: part.elements };
                             const body = JSON.stringify({
                                 display: config.display,

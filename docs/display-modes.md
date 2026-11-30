@@ -14,9 +14,6 @@ for backwards-compatible output.
 Choose a mode in the plugin or set `display.mode` in `config.json`. The CLI
 supports `--split`, `--dual`, `--circle`, `--terminal`, and `--circle-rings`.
 
-Enable **Show Clock** to display the local time at the bottom of any mode.
-The option is off by default.
-
 When you switch modes in the menu, the selected mode starts with its default
 display elements and sensor assignments. Opening the plugin loads your saved
 settings. You can change the options after selecting a mode and save them
@@ -76,6 +73,10 @@ widgets. A screen copy includes the widgets and duration.
 The LCD cycles through the screens in order. Set **Screen Duration** for
 each screen from 1 to 60 seconds. New screens start at 6 seconds. The layout
 background applies to all its screens.
+
+Add a **Clock** widget to any screen to show the local time in HH:MM.
+Move and style it like a text widget. To add a clock to a built-in design,
+choose **Edit as Custom Layout** and add the widget to the copy.
 
 Under **Arrangement**, choose **Automatic Columns** to let the LCD place
 widgets in two columns. Move a widget by changing its column or using
@@ -186,7 +187,7 @@ Dual stacks two sensor rows vertically. The built-in renderer fits the text
 and bars to the LCD and applies the sensor thresholds.
 
 Selecting **Dual** in the mode menu starts with **Temperature Bars** enabled.
-**Show Clock**, **Split Sensor Ring**, and **Sensor Ring** start off.
+**Split Sensor Ring** and **Sensor Ring** start off.
 
 Select **Edit as Custom Layout** to copy the rows from `presets.json` with
 their configured sensors, labels, font, and text colors. The copy uses

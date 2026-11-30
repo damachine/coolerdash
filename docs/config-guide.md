@@ -64,7 +64,6 @@ With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdow
     "refresh_interval": 3.5,
     "brightness": 80,
     "orientation": 0,
-    "show_clock": false,
     "circle_switch_interval": 8,
     "content_scale_factor": 0.98,
     "dual_show_bars": true,
@@ -84,7 +83,6 @@ With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdow
 | `refresh_interval` | `3.5` | Display update interval in seconds (0.01–60.0) |
 | `brightness` | `80` | LCD brightness 0–100% |
 | `orientation` | `0` | Clockwise software rotation, whole degrees `0`–`359`. CoolerControl receives `0`. The complete frame, including background images, rotates and fits the LCD; uncovered corners use the background color. Existing quarter-turn values remain valid. |
-| `show_clock` | `false` | Show local time (HH:MM) below the layout in any display mode. |
 | `tty_icon` | `large` | Prompt icon in TTY mode. Choose `large`, `small`, or `off`. |
 | `circle_switch_interval` | `8` | Screen rotation interval in Circle (Bars) and Circle (Rings) (1–60s) |
 | `content_scale_factor` | `0.98` | Safe area percentage (0.5–1.0) |
@@ -129,6 +127,9 @@ Set `weight` to `bold` for bold text. Omit it or use `normal` for regular text.
 Set `align` to `left`, `center`, or `right` to position text within the widget.
 Omit it or use `auto` for the default alignment. Clocks and values without
 labels are centered. Labels and values with labels are left aligned.
+Use `"type": "clock"` to show the local time in HH:MM. The former
+`display.show_clock` and `fit_clock` settings are ignored when loading
+older configurations and layouts.
 For a sensor widget, the optional `channel` field selects `duty`, `freq`,
 `watts`, or `rpm` from the same device as its `source`. This works with
 `cpu`, `gpu`, `liquid`, and device-specific sensor IDs. Use the

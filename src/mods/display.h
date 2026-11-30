@@ -105,7 +105,6 @@ int paint_display_overlay(cairo_t *cr, const struct Config *config,
 /** The built-in sensor-slot modes can switch to background-only playback. */
 int display_uses_sensor_slots(const Config *config);
 int display_needs_sensor_data(const Config *config);
-void paint_display_clock(cairo_t *cr, const Config *config);
 
 /** @brief Reset display state on config reload (SIGHUP); delegates to active mode. */
 void reset_display_state(void);
