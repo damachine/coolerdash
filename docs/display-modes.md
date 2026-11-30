@@ -61,8 +61,10 @@ The **Circle (Bars)** template creates one screen per active sensor slot in
 slot order. It copies the switch interval, sensor labels, and
 temperature bar setting, including sensor thresholds and colors. Enabled
 load, frequency, power, and fan or pump speed readings become separate
-value widgets. The copy uses the text
-alignment from **Classic** or **Centered**. An empty slot is skipped.
+value widgets. If **Sensor Ring** is enabled, **Edit as Custom Layout** adds
+an editable 270-degree arc to each screen. The arc uses that screen's sensor,
+scale, and color thresholds. The copy uses the text alignment from **Classic**
+or **Centered**. An empty slot is skipped.
 With no active slots, the copy contains one blank screen.
 
 Use **Add Screen** to create up to five screens in a layout. Select a numbered

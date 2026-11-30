@@ -4631,13 +4631,13 @@
                 }).filter(slot => slot && slot !== 'none');
             }
 
-            function copySensorBar(element, slot, sensor) {
-                const bar = { ...element, source: slot };
-                if (!sensor) return bar;
-                if (Number.isFinite(sensor.max_scale) && sensor.max_scale > bar.min && sensor.max_scale <= readingLimit)
-                    bar.max = sensor.max_scale;
-                applySensorThresholds(bar, slot, sensor);
-                return bar;
+            function copySensorGauge(element, slot, sensor) {
+                const widget = { ...element, source: slot };
+                if (!sensor) return widget;
+                if (Number.isFinite(sensor.max_scale) && sensor.max_scale > widget.min && sensor.max_scale <= readingLimit)
+                    widget.max = sensor.max_scale;
+                applySensorThresholds(widget, slot, sensor);
+                return widget;
             }
 
             function applySensorThresholds(widget, slot, sensor) {
@@ -4703,6 +4703,7 @@
                     return copyCurrent ? document.getElementById(key).checked : FACTORY_DEFAULTS.display[key];
                 };
                 const bars = shows('bar');
+                const sensorRing = copyCurrent && document.getElementById('sensor_ring_enabled').checked;
                 const channels = Object.entries({ duty: 'load', freq: 'frequency', watts: 'watts', rpm: 'rpm' })
                     .filter(([, option]) => shows(option)).map(([channel]) => channel);
                 const centered = (copyCurrent ? document.getElementById('circle_layout').value :
@@ -4714,7 +4715,8 @@
                 const layout = await loadPreset('circle');
                 const screen = layout.screens[0];
                 const details = screen.elements.filter(element => element.channel);
-                const primary = screen.elements.filter(element => !element.channel);
+                const primary = screen.elements.filter(element => !element.channel &&
+                    (bars || element.type !== 'bar') && (sensorRing || element.type !== 'ring'));
                 const duration = integer(interval, 1, 60) ? interval : screen.duration;
                 const names = { cpu: 'CPU', gpu: 'GPU', liquid: 'LIQ' };
                 layout.screens = slots.map(slot => {
@@ -4722,13 +4724,12 @@
                     const discovered = discoveredSensors.find(item => item.id === slot);
                     const label = [sensor?.label, names[slot], discovered?.device, slot.slice(slot.indexOf(':') + 1)]
                         .find(name => name && string(name, 96)) || 'Sensor';
-                    const elements = primary.filter(element => bars || element.type !== 'bar')
-                        .map(element => {
-                            if (element.type === 'text')
-                                return { ...element, ...labelStyle, text: label };
-                            if (element.type === 'bar') return copySensorBar(element, slot, sensor);
-                            return { ...element, ...valueStyle, source: slot };
-                        });
+                    const elements = primary.map(element => {
+                        if (element.type === 'text')
+                            return { ...element, ...labelStyle, text: label };
+                        if (gauge(element.type)) return copySensorGauge(element, slot, sensor);
+                        return { ...element, ...valueStyle, source: slot };
+                    });
                     elements.push(...circleDetails(details, channels, slot, labelStyle));
                     return { duration, elements };
                 });
@@ -4821,7 +4822,7 @@
                         value.color = valueColor;
                         value.source = slot;
                         elements.push(label, value);
-                        if (bars && bar) elements.push(copySensorBar(bar, slot, sensor));
+                        if (bars && bar) elements.push(copySensorGauge(bar, slot, sensor));
                     }
                     screen.elements = elements;
                     layout.background = background;
