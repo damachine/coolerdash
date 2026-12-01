@@ -42,6 +42,7 @@ typedef struct
     const CustomElement *values[SPLIT_VALUE_COUNT];
     const CustomElement *widgets[SPLIT_WIDGETS_PER_COLUMN];
     int count;
+    int temperature_index;
 } SplitColumn;
 
 static SplitColumn split_columns[SPLIT_COLUMN_COUNT];
@@ -79,7 +80,11 @@ static void load_split_preset(void)
         if (widget->type == CUSTOM_TEXT)
             role = &column->label;
         else if (widget->type == CUSTOM_VALUE && (unsigned)widget->channel < SPLIT_VALUE_COUNT)
+        {
             role = &column->values[widget->channel];
+            if (widget->channel == SENSOR_CATEGORY_TEMP)
+                column->temperature_index = column->count;
+        }
         else
             goto invalid_widget;
         if (*role)
@@ -165,31 +170,13 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
     char temperature_text[16] = {0};
     format_slot_value_text(temperature_text, sizeof(temperature_text), data,
                            slot_value, temperature);
-    const int visible[SPLIT_VALUE_COUNT] = {
-        [SENSOR_CATEGORY_TEMP] = 1,
-        [SENSOR_CATEGORY_DUTY] = config->split_show_load,
-        [SENSOR_CATEGORY_WATTS] = config->split_show_watts,
-        [SENSOR_CATEGORY_RPM] = config->split_show_rpm,
-    };
     static const char *const units[SPLIT_VALUE_COUNT] = {
         [SENSOR_CATEGORY_DUTY] = "%",
         [SENSOR_CATEGORY_WATTS] = "W",
         [SENSOR_CATEGORY_RPM] = "RPM",
     };
-    const CustomElement *visible_widgets[SPLIT_WIDGETS_PER_COLUMN];
-    int count = 0, temperature_index = 0;
-    for (int i = 0; i < column->count; i++)
-    {
-        const CustomElement *widget = column->widgets[i];
-        if (widget->type == CUSTOM_VALUE && !visible[widget->channel])
-            continue;
-        if (widget == temperature_widget)
-            temperature_index = count;
-        visible_widgets[count++] = widget;
-    }
-
     LayoutBox boxes[SPLIT_WIDGETS_PER_COLUMN];
-    layout_stack(pane, visible_widgets, count, boxes);
+    layout_stack(pane, column->widgets, column->count, boxes);
     const Color temperature_color = config->split_ring_by_sensor
                                         ? (Color){255, 255, 255, 1}
                                         : get_slot_bar_color(config, slot_value,
@@ -199,7 +186,7 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
     const double offset_y = scale_value_y(
         params, (double)get_slot_offset_y(config, slot_value));
     const double center_x = pane->x + pane->width / 2.0 + offset_x;
-    const LayoutBox *temp = &boxes[temperature_index];
+    const LayoutBox *temp = &boxes[column->temperature_index];
     const char *face = config->font_face[0] ? config->font_face : temperature_widget->font_face;
     cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL,
                            CAIRO_FONT_WEIGHT_BOLD);
@@ -218,11 +205,11 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
                                       ? scale_value_avg(params,
                                                         config->font_size_watts)
                                       : rendered_temp_size * secondary_ratio;
-    for (int i = 0; i < count; i++)
+    for (int i = 0; i < column->count; i++)
     {
-        if (i == temperature_index)
+        if (i == column->temperature_index)
             continue;
-        const CustomElement *widget = visible_widgets[i];
+        const CustomElement *widget = column->widgets[i];
         const LayoutBox *row = &boxes[i];
         const double center_y = row->y + row->height * 0.5 + offset_y;
         if (widget->type == CUSTOM_TEXT)

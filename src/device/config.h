@@ -113,9 +113,6 @@ typedef struct Config
     int circle_show_watts;
     int circle_show_frequency;
     int circle_show_bar;
-    int split_show_load;
-    int split_show_watts;
-    int split_show_rpm;
     int split_ring_by_sensor;
     int sensor_ring_enabled;
     char sensor_ring_sensor[CONFIG_MAX_SENSOR_SLOT_LEN];

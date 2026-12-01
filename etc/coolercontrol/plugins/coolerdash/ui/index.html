@@ -3167,10 +3167,10 @@
             dual += text(6, dualBars ? 181 : 170, 30, 'GPU', 'start', '#bfbfbf') + text(78, bottomY, 96, '56') + text(215, bottomY - 42, 28, '°');
             document.getElementById('mode_preview_dual').innerHTML = dual;
 
-            var splitRows = [];
-            if (shown('split_show_load')) splitRows.push({ values: ['28%', '76%'], size: 13.2 });
-            if (shown('split_show_watts')) splitRows.push({ values: ['65 W', '180 W'], size: 20 });
-            if (shown('split_show_rpm')) splitRows.push({ values: ['1759 RPM', '1200 RPM'], size: 11 });
+            var splitRows = [
+                { values: ['28%', '76%'], size: 13.2 },
+                { values: ['65 W', '180 W'], size: 20 }
+            ];
             var tempHeight = 110 - splitRows.length * 24;
             var splitLabelColor = document.getElementById('color_font_label').value || '#c8c8c8';
             var split = '<path d="M120 51 V189" stroke="#657181" stroke-width="2"/>';
@@ -4694,8 +4694,6 @@
                 if (id === 'split') {
                     const copyCurrent = mode.value === 'split';
                     const slots = copyCurrent ? activeTemplateSlots(true).slice(0, 2) : null;
-                    const flags = ['load', 'watts', 'rpm'].map(key => FACTORY_DEFAULTS.display['split_show_' + key]);
-                    const visible = { duty: flags[0], watts: flags[1], rpm: flags[2] };
                     const sensors = collectSensorConfigsFromDOM();
                     const layout = await loadPreset(id);
                     const screen = layout.screens[0];
@@ -4736,8 +4734,7 @@
                             widget.font = font;
                             widget.source = slot;
                             applySensorThresholds(widget, slot, sensors[slot]);
-                        } else if (widget.type === 'value' && Object.hasOwn(visible, widget.channel)) {
-                            if (!visible[widget.channel]) continue;
+                        } else if (widget.type === 'value' && widget.channel) {
                             if (slot)
                                 widget.source = widget.channel === 'rpm' && slot === 'cpu' ? (cpuRpmSource ?? slot) : slot;
                             widget.font = font;

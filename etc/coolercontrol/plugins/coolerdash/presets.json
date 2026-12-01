@@ -448,20 +448,6 @@
         "y": 631
       },
       {
-        "channel": "rpm",
-        "color": "#bfbfbf",
-        "column": 0,
-        "font": "Roboto Black",
-        "h": 160,
-        "size": 33,
-        "source": "liquid",
-        "text": "",
-        "type": "value",
-        "w": 324,
-        "x": 103,
-        "y": 759
-      },
-      {
         "color": "#bfbfbf",
         "column": 1,
         "font": "Roboto Black",
@@ -514,20 +500,6 @@
         "w": 324,
         "x": 573,
         "y": 631
-      },
-      {
-        "channel": "rpm",
-        "color": "#bfbfbf",
-        "column": 1,
-        "font": "Roboto Black",
-        "h": 160,
-        "size": 33,
-        "source": "gpu",
-        "text": "",
-        "type": "value",
-        "w": 324,
-        "x": 573,
-        "y": 759
       }
     ],
     "name": "Split",
