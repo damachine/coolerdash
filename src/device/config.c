@@ -129,6 +129,21 @@ static void set_device_detection_defaults(Config *config)
 /**
  * @brief Set display default values.
  */
+void config_set_builtin_elements(Config *config)
+{
+    config->circle_show_load = 1;
+    config->circle_show_rpm = 1;
+    config->circle_show_watts = 1;
+    config->circle_show_frequency = 1;
+    config->circle_show_bar = 1;
+    config->dual_show_bars = 1;
+    config->split_show_load = 1;
+    config->split_show_watts = 1;
+    config->split_show_rpm = 0;
+    config->split_ring_by_sensor = strcmp(config->display_mode, "split") == 0;
+    config->sensor_ring_enabled = 0;
+}
+
 static void set_display_defaults(Config *config)
 {
     if (config->display_refresh_interval == 0.0f)
@@ -144,33 +159,7 @@ static void set_display_defaults(Config *config)
         config->circle_switch_interval = 8;
     if (strcmp(config->circle_layout, "centered") != 0)
         cc_safe_strcpy(config->circle_layout, sizeof(config->circle_layout), "classic");
-    if (config->circle_show_extra_info < 0)
-        config->circle_show_extra_info = 1; // enabled by default
-    if (config->circle_show_load < 0)
-        config->circle_show_load = strcmp(config->circle_layout, "centered") != 0;
-    if (config->circle_show_bar < 0)
-        config->circle_show_bar = 1;
-    if (config->circle_show_rpm < 0)
-        config->circle_show_rpm = config->circle_show_extra_info;
-    if (config->circle_show_watts < 0)
-        config->circle_show_watts = config->circle_show_extra_info;
-    if (config->circle_show_frequency < 0)
-        config->circle_show_frequency = config->circle_show_extra_info;
-    if (config->dual_show_bars < 0)
-        config->dual_show_bars = 1;
-    if (config->split_show_load < 0)
-        config->split_show_load = 1;
-    if (config->split_show_watts < 0)
-        config->split_show_watts = 1;
-    if (config->split_show_rpm < 0)
-        config->split_show_rpm = 0;
-    if (config->split_ring_by_sensor < 0)
-        config->split_ring_by_sensor = strcmp(config->display_mode, "split") == 0 &&
-                                       config->sensor_ring_enabled != 1;
-    if (config->sensor_ring_enabled < 0)
-        config->sensor_ring_enabled = 0;
-    if (config->split_ring_by_sensor)
-        config->sensor_ring_enabled = 0;
+    config_set_builtin_elements(config);
     if (config->sensor_ring_sensor[0] == '\0' ||
         strcmp(config->sensor_ring_sensor, "none") == 0)
         cc_safe_strcpy(config->sensor_ring_sensor,
@@ -211,8 +200,7 @@ static void set_layout_defaults(Config *config)
     if (config->layout_ring_opacity < 0.0f ||
         config->layout_ring_opacity > 1.0f)
         config->layout_ring_opacity = 1.0f;
-    if (config->layout_ring_rounded_corners < 0)
-        config->layout_ring_rounded_corners = 1;
+    config->layout_ring_rounded_corners = 1;
     // bar_border_enabled: -1 = auto (enabled), 0 = disabled, 1 = enabled
     if (config->layout_bar_border_enabled < 0)
         config->layout_bar_border_enabled = 1; // Default: enabled
@@ -1073,37 +1061,6 @@ static void load_display_from_json(json_t *root, Config *config)
             config->circle_switch_interval = (uint16_t)val;
     }
 
-    json_t *extra_info = json_object_get(display, "circle_show_extra_info");
-    if (extra_info)
-    {
-        if (json_is_boolean(extra_info))
-            config->circle_show_extra_info = json_is_true(extra_info) ? 1 : 0;
-        else if (json_is_integer(extra_info))
-            config->circle_show_extra_info = json_integer_value(extra_info) ? 1 : 0;
-    }
-
-    const char *element_keys[] = {
-        "circle_show_load", "circle_show_rpm", "circle_show_watts",
-        "circle_show_frequency", "circle_show_bar",
-        "dual_show_bars", "split_show_load", "split_show_watts", "split_show_rpm",
-        "split_ring_by_sensor", "sensor_ring_enabled"
-    };
-    int *element_flags[] = {
-        &config->circle_show_load, &config->circle_show_rpm,
-        &config->circle_show_watts, &config->circle_show_frequency,
-        &config->circle_show_bar, &config->dual_show_bars,
-        &config->split_show_load, &config->split_show_watts, &config->split_show_rpm,
-        &config->split_ring_by_sensor, &config->sensor_ring_enabled
-    };
-    for (size_t i = 0; i < sizeof(element_keys) / sizeof(element_keys[0]); ++i)
-    {
-        json_t *flag = json_object_get(display, element_keys[i]);
-        if (json_is_boolean(flag))
-            *element_flags[i] = json_is_true(flag);
-        else if (json_is_integer(flag))
-            *element_flags[i] = json_integer_value(flag) != 0;
-    }
-
     json_t *ring_sensor = json_object_get(display, "sensor_ring_sensor");
     if (ring_sensor && json_is_string(ring_sensor))
     {
@@ -1272,11 +1229,6 @@ static void load_layout_from_json(json_t *root, Config *config)
             config->layout_ring_opacity = (float)val;
     }
 
-    json_t *ring_rounded_corners = json_object_get(layout, "ring_rounded_corners");
-    if (json_is_boolean(ring_rounded_corners))
-        config->layout_ring_rounded_corners = json_is_true(ring_rounded_corners);
-    else if (json_is_integer(ring_rounded_corners))
-        config->layout_ring_rounded_corners = json_integer_value(ring_rounded_corners) != 0;
 
     json_t *bar_border = json_object_get(layout, "bar_border");
     if (bar_border && json_is_number(bar_border))
@@ -1630,20 +1582,7 @@ static int load_plugin_config_internal(Config *config, const char *json_path,
     config->layout_bar_opacity = -1.0f;     // Sentinel for "use default"
     config->layout_ring_width = -1.0f;      // Sentinel for automatic width
     config->layout_ring_opacity = -1.0f;    // Sentinel for fully visible
-    config->layout_ring_rounded_corners = -1; // Sentinel for rounded corners
     config->layout_bar_border_enabled = -1; // Sentinel for "auto" (enabled)
-    config->circle_show_extra_info = -1;    // Sentinel for "auto" (enabled)
-    config->circle_show_load = -1;
-    config->circle_show_rpm = -1;
-    config->circle_show_watts = -1;
-    config->circle_show_frequency = -1;
-    config->circle_show_bar = -1;
-    config->dual_show_bars = -1;
-    config->split_show_load = -1;
-    config->split_show_watts = -1;
-    config->split_show_rpm = -1;
-    config->split_ring_by_sensor = -1;
-    config->sensor_ring_enabled = -1;
     config->display_degree_spacing = -1;
     // Note: All colors have is_set=0 after memset, so defaults will be applied
 

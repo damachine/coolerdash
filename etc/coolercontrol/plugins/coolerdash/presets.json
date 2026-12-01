@@ -4,21 +4,6 @@
     "duration": 8,
     "elements": [
       {
-        "color": "#64dacc",
-        "h": 940,
-        "max": 115,
-        "min": 0,
-        "ring_start": 225,
-        "ring_sweep": 270,
-        "ring_thickness": 4,
-        "segments": 1,
-        "source": "cpu",
-        "type": "ring",
-        "w": 940,
-        "x": 30,
-        "y": 30
-      },
-      {
         "color": "#ffffff",
         "font": "Roboto Black",
         "h": 260,

@@ -1810,6 +1810,7 @@ static void apply_display_mode_override(Config *config)
         }
     }
     cc_safe_strcpy(config->display_mode, sizeof(config->display_mode), mode);
+    config_set_builtin_elements(config);
     log_message(LOG_INFO, "Display mode overridden by CLI: %s", config->display_mode);
 }
 

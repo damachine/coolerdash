@@ -108,7 +108,6 @@ typedef struct Config
     char display_background_image_fit[16];
     uint16_t circle_switch_interval;
     char circle_layout[16]; // "classic" or "centered"
-    int circle_show_extra_info; // Legacy fallback for configs without individual flags
     int circle_show_load;
     int circle_show_rpm;
     int circle_show_watts;
@@ -220,6 +219,9 @@ int save_image_action_key(const char *config_path, const char *key);
  * @return 1 when config.json was loaded, 0 when defaults are used
  */
 int load_plugin_config_read_only(Config *config, const char *config_path);
+
+/** Apply the built-in element set for the selected display mode. */
+void config_set_builtin_elements(Config *config);
 
 /** @brief Find SensorConfig by sensor_id; returns NULL if not found. */
 const SensorConfig *get_sensor_config(const Config *config, const char *sensor_id);

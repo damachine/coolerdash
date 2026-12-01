@@ -66,10 +66,6 @@ With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdow
     "orientation": 0,
     "circle_switch_interval": 8,
     "content_scale_factor": 0.98,
-    "dual_show_bars": true,
-    "split_ring_by_sensor": false,
-    "sensor_ring_enabled": false,
-    "sensor_ring_sensor": "liquid",
     "sensor_slot_1": "cpu",
     "sensor_slot_2": "none",
     "sensor_slot_3": "gpu"
@@ -86,11 +82,12 @@ With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdow
 | `tty_icon` | `large` | Prompt icon in TTY mode. Choose `large`, `small`, or `off`. |
 | `circle_switch_interval` | `8` | Screen rotation interval in Circle (Bars) and Circle (Rings) (1–60s) |
 | `content_scale_factor` | `0.98` | Safe area percentage (0.5–1.0) |
-| `dual_show_bars` | `true` | Show the temperature bars in Dual mode |
-| `split_ring_by_sensor` | `true` in Split, `false` in Dual | Color both ring halves from the two visible layout sensors |
-| `sensor_ring_enabled` | `false` | Add the sensor-value ring in Split, Dual, or Circle (Bars) |
-| `sensor_ring_sensor` | `liquid` | Sensor that controls the ring in Split and Dual. Circle (Bars) follows its active sensor. |
 | `sensor_slot_1/2/3` | `cpu`/`none`/`gpu` in Dual | Sensor assignment per slot. Set all visible slots to `none` for a background-only display. |
+
+The built-in element sets follow the [display mode defaults](display-modes.md#display-elements).
+CoolerDash loads older files with element switches and uses the fixed element
+set for built-in rendering. Existing Custom Layout widgets load from their
+saved positions and settings.
 
 ---
 
@@ -193,7 +190,6 @@ Ring widgets accept these optional fields:
     "bar_border": 1.0,
     "ring_width": 0,
     "ring_opacity": 1.0,
-    "ring_rounded_corners": true,
     "bar_border_enabled": 1,
     "label_margin_left": 1,
     "label_margin_bar": 1,
@@ -211,7 +207,6 @@ Ring widgets accept these optional fields:
 | `bar_border` | `0.6` | Border thickness (px) |
 | `ring_width` | `0` | Ring thickness in scaled logical units; `0` selects automatic sizing |
 | `ring_opacity` | `1.0` | Opacity of the complete ring (`0.0`–`1.0`) |
-| `ring_rounded_corners` | `true` | Round the corners of rectangular sensor rings; `false` uses square corners |
 | `bar_border_enabled` | `1` | Border on/off (`1`/`0`) |
 | `label_margin_left` | `1` | Left label margin multiplier |
 | `label_margin_bar` | `1` | Label-to-bar margin multiplier |

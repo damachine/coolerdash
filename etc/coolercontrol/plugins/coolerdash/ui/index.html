@@ -132,7 +132,6 @@
         .mode-controls { display: flex; flex-direction: column; gap: 16px; }
         .mode-controls .form-group { height: auto; }
         .display-elements { border: 0; padding: 0; margin: 0; min-width: 0; }
-        .display-options { display: grid; gap: 10px; }
         .display-option {
             display: flex;
             align-items: center;
@@ -878,33 +877,6 @@
                                 <option value="centered">Mode 2 — Centered</option>
                             </select>
                         </div>
-                        <fieldset class="display-elements" id="display_elements_group">
-                            <legend class="form-label">Display Elements</legend>
-                            <span class="form-hint">Choose what to show. The layout adapts to the visible elements.</span>
-                            <div class="display-options">
-                                <label class="display-option" data-element-mode="dual"><input data-help="Show temperature bars below the two sensor values." type="checkbox" name="display.dual_show_bars" id="dual_show_bars" value="1">Temperature Bars</label>
-                                <label class="display-option" data-element-mode="split"><input data-help="Show processor load as a percentage in each column." type="checkbox" name="display.split_show_load" id="split_show_load" value="1">Load (%)</label>
-                                <label class="display-option" data-element-mode="split"><input data-help="Show power use in watts in each column." type="checkbox" name="display.split_show_watts" id="split_show_watts" value="1">Power (W)</label>
-                                <label class="display-option" data-element-mode="split"><input data-help="Show fan or pump speed. The CPU column uses the cooler speed." type="checkbox" name="display.split_show_rpm" id="split_show_rpm" value="1">Fan / Pump Speed (RPM)</label>
-                                <label class="display-option" data-element-mode="split dual"><input data-help="Color each half of the ring using one of the two displayed sensors." type="checkbox" name="display.split_ring_by_sensor" id="split_ring_by_sensor" value="1" onchange="selectRingMode('split')">Split Sensor Ring</label>
-                                <label class="display-option" data-element-mode="circle"><input data-help="Show processor load beside the temperature when the sensor reports it." type="checkbox" name="display.circle_show_load" id="circle_show_load" value="1">Load (%)</label>
-                                <label class="display-option" data-element-mode="circle"><input data-help="Show fan or pump speed when a reading is available." type="checkbox" name="display.circle_show_rpm" id="circle_show_rpm" value="1">Fan / Pump Speed (RPM)</label>
-                                <label class="display-option" data-element-mode="circle"><input data-help="Show power use when a reading is available." type="checkbox" name="display.circle_show_watts" id="circle_show_watts" value="1">Power (W)</label>
-                                <label class="display-option" data-element-mode="circle"><input data-help="Show clock speed in GHz or MHz when a reading is available." type="checkbox" name="display.circle_show_frequency" id="circle_show_frequency" value="1">Frequency (GHz / MHz)</label>
-                                <label class="display-option" data-element-mode="circle"><input data-help="Show a bar that fills as the temperature rises." type="checkbox" name="display.circle_show_bar" id="circle_show_bar" value="1">Temperature Bar</label>
-                            </div>
-                        </fieldset>
-                        <div class="form-group" id="legacy_sensor_ring_group">
-                            <label class="display-option"><input type="checkbox" name="display.sensor_ring_enabled" id="sensor_ring_enabled" value="1" onchange="selectRingMode('sensor')">Sensor Ring</label>
-                            <span class="form-hint" id="sensor_ring_hint">Draw a ring that changes color with the sensor reading.</span>
-                            <select data-help="Choose the sensor that controls the ring." name="display.sensor_ring_sensor" id="sensor_ring_sensor" class="form-control sensor-slot-select">
-                                <optgroup label="Standard">
-                                    <option value="liquid">Liquid</option>
-                                    <option value="cpu">CPU</option>
-                                    <option value="gpu">GPU</option>
-                                </optgroup>
-                            </select>
-                        </div>
                     </div>
                     <figure class="mode-preview">
                         <svg viewBox="0 0 240 240" role="img" aria-labelledby="mode_preview_title">
@@ -1177,7 +1149,7 @@
                     </div>
                     <div class="form-group" id="split_temperature_text_group" hidden>
                         <span class="form-label">Temperature Text</span>
-                        <span class="form-hint" id="split_temperature_text"></span>
+                        <span class="form-hint" id="split_temperature_text">White (Split Sensor Ring)</span>
                     </div>
 
                     <div class="form-group" id="label_text_group">
@@ -1389,7 +1361,7 @@
                 </details>
 
                 <details class="collapsible-details" id="layout_sensor_ring_settings" style="margin-top: 12px;">
-                    <summary data-help="Set the ring thickness, opacity, and corner shape.">Sensor Ring</summary>
+                    <summary data-help="Set the thickness and opacity of the Split sensor ring.">Sensor Ring</summary>
                     <div class="collapsible-details-content">
                         <div class="grid grid-2">
                             <div class="form-group">
@@ -1401,10 +1373,6 @@
                                 <label class="form-label">Ring Opacity</label>
                                 <span class="form-hint">0.0 = transparent, 1.0 = fully visible</span>
                                 <input data-help="Set ring opacity. Use 0 for transparent or 1 for fully visible." type="number" name="layout.ring_opacity" class="form-control" min="0" max="1" step="0.05">
-                            </div>
-                            <div class="form-group" style="grid-column: 1 / -1;">
-                                <label class="display-option"><input data-help="Round the corners of the sensor ring on rectangular LCDs." type="checkbox" name="layout.ring_rounded_corners" id="ring_rounded_corners" value="1" onchange="updateModePreview()">Rounded Ring Corners</label>
-                                <span class="form-hint">For rectangular displays. Enabled by default.</span>
                             </div>
                         </div>
                     </div>
@@ -3182,7 +3150,7 @@
         }
 
         function renderModePreviewLayout() {
-            function shown(key) { return document.getElementById(key).checked; }
+            function shown(key) { return FACTORY_DEFAULTS.display[key]; }
             function text(x, y, size, content, anchor, color) {
                 return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" text-anchor="' + (anchor || 'start') + '" fill="' + (color || '#fff') + '">' + content + '</text>';
             }
@@ -3388,11 +3356,6 @@
             var previewFamily = ['monospace', 'sans-serif'].includes(previewFace.toLowerCase())
                 ? previewFace : CSS.escape(previewFace) + ', ' + fontFallback;
             document.getElementById('mode_preview_static').style.fontFamily = previewFamily;
-            if (mode === 'split') {
-                document.getElementById('split_temperature_text').textContent =
-                    document.getElementById('split_ring_by_sensor').checked
-                        ? 'White (Split Sensor Ring)' : 'Sensor threshold colors';
-            }
             if (mode === 'terminal') {
                 var ttyIcon = document.getElementById('tty_icon').value;
                 document.getElementById('mode_preview_terminal').style.fontFamily = previewFamily;
@@ -3423,10 +3386,6 @@
             document.getElementById('mode_preview_title').textContent = modeName + ' layout preview: ' + descriptions[mode];
             document.getElementById('mode_preview_description').textContent = descriptions[mode];
             var ring = document.getElementById('mode_preview_ring');
-            var splitRingEnabled = (mode === 'split' || mode === 'dual') &&
-                document.getElementById('split_ring_by_sensor').checked;
-            var ringEnabled = mode !== 'terminal' && mode !== 'circle-rings' && (splitRingEnabled ||
-                document.getElementById('sensor_ring_enabled').checked);
             var ringValuePath = document.getElementById('mode_preview_ring_value');
             var secondaryRingPath = document.getElementById('mode_preview_ring_value_secondary');
             var ringWidthInput = document.querySelector('[name="layout.ring_width"]');
@@ -3439,19 +3398,16 @@
             document.querySelectorAll('.mode-preview-ring-path').forEach(function (path) {
                 path.setAttribute('stroke-width', previewRingWidth);
             });
-            ring.style.display = ringEnabled ? '' : 'none';
+            ring.style.display = mode === 'split' ? '' : 'none';
             secondaryRingPath.style.display = 'none';
             ringValuePath.removeAttribute('clip-path');
             secondaryRingPath.removeAttribute('clip-path');
-            if (splitRingEnabled) {
+            if (mode === 'split') {
                 document.querySelectorAll('[data-preview-split-temp]').forEach(function (element) {
                     element.setAttribute('fill', '#ffffff');
                 });
-                var splitRingSlots = mode === 'dual'
-                    ? [document.getElementById('sensor_slot_1').value || 'cpu',
-                       document.getElementById('sensor_slot_3').value || 'gpu']
-                    : [document.getElementById('sensor_slot_1').value || 'cpu',
-                       document.getElementById('sensor_slot_2').value || 'gpu'];
+                var splitRingSlots = [document.getElementById('sensor_slot_1').value || 'cpu',
+                                      document.getElementById('sensor_slot_2').value || 'gpu'];
                 var splitRingValues = splitRingSlots.map(function (slot) {
                     return slot === 'liquid' ? 32.5 : slot === 'gpu' ? 62 : 45;
                 });
@@ -3470,44 +3426,14 @@
                         : 'url(#preview_ring_right_clip)');
                 }
                 secondaryRingPath.style.display = '';
-            } else if (ringEnabled) {
-                // The static Circle fallback displays CPU; keep its ring in sync.
-                // The primary Cairo preview follows the actual rotating slot.
-                var ringSensorId = mode === 'circle'
-                    ? 'cpu'
-                    : document.getElementById('sensor_ring_sensor').value || 'liquid';
-                var ringDefaults = getDefaultSensorConfig(ringSensorId);
-                var ringSensor = Object.assign({}, ringDefaults, sensors[ringSensorId]);
-                var ringValue = ringSensorId === 'liquid' ? 32.5 : ringSensorId === 'gpu' ? 62 : 45;
-                var ringProgress = Math.max(0, Math.min(1, ringValue / Math.max(1, Number(ringSensor.max_scale) || 1)));
-                var ringBand = ringValue < ringSensor.threshold_1 ? 1 : ringValue < ringSensor.threshold_2 ? 2 : ringValue < ringSensor.threshold_3 ? 3 : 4;
-                var ringColor = ringSensor['threshold_' + ringBand + '_color'] || ringDefaults['threshold_' + ringBand + '_color'];
-                ringValuePath.setAttribute('stroke', rgbToHex(ringColor));
-                ringValuePath.setAttribute('stroke-dasharray', (100 * ringProgress) + ' 100');
             }
             scheduleRenderedPreview();
-        }
-
-        function selectRingMode(selectedMode) {
-            var splitRing = document.getElementById('split_ring_by_sensor');
-            var sensorRing = document.getElementById('sensor_ring_enabled');
-            if (selectedMode === 'split' && splitRing.checked) {
-                sensorRing.checked = false;
-            } else if (selectedMode === 'sensor' && sensorRing.checked) {
-                splitRing.checked = false;
-            }
         }
 
         function selectDisplayMode() {
             var mode = document.getElementById('display_mode').value;
             var defaults = FACTORY_DEFAULTS.display;
             var slots = DISPLAY_MODE_SLOTS.get(mode);
-            document.getElementById('sensor_ring_enabled').checked = defaults.sensor_ring_enabled;
-            document.getElementById('sensor_ring_sensor').value = defaults.sensor_ring_sensor;
-            document.querySelectorAll('[data-element-mode~="' + mode + '"] input').forEach(function (input) {
-                input.checked = defaults[input.id];
-            });
-            document.getElementById('split_ring_by_sensor').checked = mode === 'split';
             if (slots) {
                 slots.forEach(function (sensor, index) {
                     document.getElementById('sensor_slot_' + (index + 1)).value = sensor;
@@ -3535,13 +3461,11 @@
             document.getElementById('custom_layout_editor').hidden = !isCustom;
             document.getElementById('preset_actions').hidden = !['dual', 'split', 'circle', 'terminal', 'circle-rings'].includes(mode);
             document.querySelector('.mode-preview').hidden = isCustom;
-            document.getElementById('display_elements_group').hidden = !usesSlots;
-            document.getElementById('legacy_sensor_ring_group').hidden = !usesSlots;
             document.getElementById('legacy_sensor_help').hidden = !usesSlots;
             document.getElementById('legacy_display_background').hidden = isCustom;
             document.getElementById('tty_icon_group').style.display = isTerminal ? '' : 'none';
             document.getElementById('text_settings').hidden = isCustom;
-            document.getElementById('layout_sensor_ring_settings').hidden = isCircleRings;
+            document.getElementById('layout_sensor_ring_settings').hidden = !isSplit;
             document.getElementById('layout_font_size_settings').hidden = isCircleRings;
             document.getElementById('custom_text_settings').hidden = !isCustom;
             document.getElementById('value_text_group').hidden = isSplit || isCircleRings;
@@ -3560,26 +3484,16 @@
             }
             document.getElementById('circle_interval_group').style.display = isCircle || isCircleRings ? 'block' : 'none';
             document.getElementById('circle_layout_group').style.display = isCircle ? 'block' : 'none';
-            document.querySelectorAll('[data-element-mode]').forEach(function (element) {
-                var modes = element.getAttribute('data-element-mode').split(/\s+/);
-                element.style.display = modes.indexOf(mode) !== -1 ? 'flex' : 'none';
-            });
             sensorGrid.classList.toggle('grid-3', isCircle);
             sensorGrid.classList.toggle('grid-2', !isCircle);
             var slot1Group = document.getElementById('sensor_slot_1_group');
             var midSlotGroup = document.getElementById('sensor_slot_2_group');
             var slot3Group = document.getElementById('sensor_slot_3_group');
             var midBarHeightGroup = document.getElementById('bar_height_2_group');
-            var sensorRingHint = document.getElementById('sensor_ring_hint');
-            var sensorRingSelect = document.getElementById('sensor_ring_sensor');
             if (slot1Group) slot1Group.style.display = 'block';
             if (midSlotGroup) midSlotGroup.style.display = (isCircle || isSplit) ? 'block' : 'none';
             if (slot3Group) slot3Group.style.display = isSplit ? 'none' : 'block';
             if (midBarHeightGroup) midBarHeightGroup.style.display = isCircle ? 'block' : 'none';
-            if (sensorRingHint) sensorRingHint.textContent = isCircle
-                ? 'The ring follows the sensor currently shown.'
-                : 'Draw a ring that changes color with the sensor reading.';
-            if (sensorRingSelect) sensorRingSelect.style.display = isCircle ? 'none' : '';
             var barControls = document.querySelectorAll('.bar-mode-only');
             for (var b = 0; b < barControls.length; b++) {
                 barControls[b].style.display = (isSplit || !usesSlots) ? 'none' : '';
@@ -3858,7 +3772,7 @@
                 var parts = key.split('.');
                 if (parts.length === 2 && config[parts[0]] !== undefined) {
                     // Sensor IDs and font family names must stay strings.
-                    var isSlotField = (parts[1] === 'sensor_slot_1' || parts[1] === 'sensor_slot_2' || parts[1] === 'sensor_slot_3' || parts[1] === 'sensor_ring_sensor');
+                    var isSlotField = (parts[1] === 'sensor_slot_1' || parts[1] === 'sensor_slot_2' || parts[1] === 'sensor_slot_3');
                     var isFontFace = parts[0] === 'font' && ['face', 'tty_face', 'rings_face'].includes(parts[1]);
                     if (isSlotField || isFontFace) {
                         config[parts[0]][parts[1]] = value;
@@ -3880,18 +3794,6 @@
 
             // Sensor configs from dynamic form sections
             config.sensors = collectSensorConfigsFromDOM();
-
-            // Checkbox fields (not included in FormData when unchecked)
-            config.layout.ring_rounded_corners =
-                document.getElementById('ring_rounded_corners').checked;
-            document.querySelectorAll('[data-element-mode] input').forEach(function (element) {
-                config.display[element.id] = element.checked;
-            });
-            config.display.sensor_ring_enabled =
-                document.getElementById('sensor_ring_enabled').checked;
-            if (config.display.split_ring_by_sensor) {
-                config.display.sensor_ring_enabled = false;
-            }
 
             var merged = mergeConfigWithDefaults(config, DEFAULT_CONFIG || FACTORY_DEFAULTS);
             if (includeLayouts) {
@@ -3942,22 +3844,9 @@
                 }
             }
 
-            // Checkbox fields
-            document.getElementById('ring_rounded_corners').checked =
-                config.layout.ring_rounded_corners !== false &&
-                config.layout.ring_rounded_corners !== 0;
-            document.querySelectorAll('[data-element-mode] input').forEach(function (element) {
-                element.checked = !!config.display[element.id];
-            });
-            document.getElementById('sensor_ring_enabled').checked =
-                !!config.display.sensor_ring_enabled;
-            if (document.getElementById('split_ring_by_sensor').checked) {
-                document.getElementById('sensor_ring_enabled').checked = false;
-            }
-
             // Sensor slot selects: ensure custom values are available as options
-            var slotFields = ['sensor_slot_1', 'sensor_slot_2', 'sensor_slot_3', 'sensor_ring_sensor'];
-            var slotDefaults = { sensor_slot_1: 'cpu', sensor_slot_2: 'gpu', sensor_slot_3: 'none', sensor_ring_sensor: 'liquid' };
+            var slotFields = ['sensor_slot_1', 'sensor_slot_2', 'sensor_slot_3'];
+            var slotDefaults = { sensor_slot_1: 'cpu', sensor_slot_2: 'gpu', sensor_slot_3: 'none' };
             for (var sf = 0; sf < slotFields.length; sf++) {
                 var slotValue = config.display && config.display[slotFields[sf]];
                 if (slotValue) {
@@ -4316,36 +4205,19 @@
                 merged.display.tty_icon = 'large';
             }
 
-            // Migrate the old extra-info switch while honoring individual overrides.
+            // Keep the fixed element settings explicit for older daemons.
             var displayInput = config.display || {};
-            var oldExtra = displayInput.circle_show_extra_info;
-            oldExtra = typeof oldExtra === 'boolean' ? oldExtra : typeof oldExtra === 'number' ? oldExtra !== 0 : true;
-            ['load', 'rpm', 'watts', 'frequency', 'bar'].forEach(function (element) {
-                var key = 'circle_show_' + element;
-                var value = displayInput[key];
-                var fallback = element === 'bar' ? true : element === 'load' ? merged.display.circle_layout !== 'centered' : oldExtra;
-                merged.display[key] = typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : fallback;
+            ['dual_show_bars', 'split_show_load', 'split_show_watts', 'split_show_rpm',
+             'circle_show_load', 'circle_show_rpm', 'circle_show_watts',
+             'circle_show_frequency', 'circle_show_bar'].forEach(function (key) {
+                merged.display[key] = FACTORY_DEFAULTS.display[key];
             });
+            merged.display.split_ring_by_sensor = merged.display.mode === 'split';
+            merged.display.sensor_ring_enabled = false;
+            merged.display.sensor_ring_sensor = FACTORY_DEFAULTS.display.sensor_ring_sensor;
+            merged.layout.ring_rounded_corners = FACTORY_DEFAULTS.layout.ring_rounded_corners;
             delete merged.display.circle_show_extra_info;
             delete merged.display.show_clock;
-            var ringEnabled = displayInput.sensor_ring_enabled;
-            var sensorRingRequested = typeof ringEnabled === 'boolean'
-                ? ringEnabled
-                : typeof ringEnabled === 'number' ? ringEnabled !== 0 : false;
-            ['dual_show_bars', 'split_show_load', 'split_show_watts', 'split_show_rpm', 'split_ring_by_sensor'].forEach(function (key) {
-                var value = displayInput[key];
-                var defaultEnabled = key === 'split_ring_by_sensor'
-                    ? merged.display.mode === 'split' && !sensorRingRequested
-                    : key !== 'split_show_rpm';
-                merged.display[key] = typeof value === 'boolean' ? value : typeof value === 'number' ? value !== 0 : defaultEnabled;
-            });
-            merged.display.sensor_ring_enabled = sensorRingRequested;
-            if (merged.display.split_ring_by_sensor) {
-                merged.display.sensor_ring_enabled = false;
-            }
-            if (!merged.display.sensor_ring_sensor || merged.display.sensor_ring_sensor === 'none') {
-                merged.display.sensor_ring_sensor = 'liquid';
-            }
 
             var modeSlots = DISPLAY_MODE_SLOTS.get(merged.display.mode);
             (modeSlots || DISPLAY_MODE_SLOTS.get('dual')).forEach(function (fallback, index) {
@@ -4358,9 +4230,6 @@
                     merged.display[key] = String(value);
                 }
             });
-            if (/^\d+$/.test(merged.display.sensor_ring_sensor)) {
-                merged.display.sensor_ring_sensor = FACTORY_DEFAULTS.display.sensor_ring_sensor;
-            }
 
             // Clean up legacy positioning keys
             delete merged.positioning.temp_offset_x_cpu;
@@ -4631,7 +4500,7 @@
                 }).filter(slot => slot && slot !== 'none');
             }
 
-            function copySensorGauge(element, slot, sensor) {
+            function copySensorBar(element, slot, sensor) {
                 const widget = { ...element, source: slot };
                 if (!sensor) return widget;
                 if (Number.isFinite(sensor.max_scale) && sensor.max_scale > widget.min && sensor.max_scale <= readingLimit)
@@ -4698,12 +4567,8 @@
                 const interval = copyCurrent
                     ? document.querySelector('[name="display.circle_switch_interval"]').valueAsNumber
                     : undefined;
-                const shows = option => {
-                    const key = 'circle_show_' + option;
-                    return copyCurrent ? document.getElementById(key).checked : FACTORY_DEFAULTS.display[key];
-                };
+                const shows = option => FACTORY_DEFAULTS.display['circle_show_' + option];
                 const bars = shows('bar');
-                const sensorRing = copyCurrent && document.getElementById('sensor_ring_enabled').checked;
                 const channels = Object.entries({ duty: 'load', freq: 'frequency', watts: 'watts', rpm: 'rpm' })
                     .filter(([, option]) => shows(option)).map(([channel]) => channel);
                 const centered = (copyCurrent ? document.getElementById('circle_layout').value :
@@ -4715,8 +4580,7 @@
                 const layout = await loadPreset('circle');
                 const screen = layout.screens[0];
                 const details = screen.elements.filter(element => element.channel);
-                const primary = screen.elements.filter(element => !element.channel &&
-                    (bars || element.type !== 'bar') && (sensorRing || element.type !== 'ring'));
+                const primary = screen.elements.filter(element => !element.channel && (bars || element.type !== 'bar'));
                 const duration = integer(interval, 1, 60) ? interval : screen.duration;
                 const names = { cpu: 'CPU', gpu: 'GPU', liquid: 'LIQ' };
                 layout.screens = slots.map(slot => {
@@ -4727,7 +4591,7 @@
                     const elements = primary.map(element => {
                         if (element.type === 'text')
                             return { ...element, ...labelStyle, text: label };
-                        if (gauge(element.type)) return copySensorGauge(element, slot, sensor);
+                        if (gauge(element.type)) return copySensorBar(element, slot, sensor);
                         return { ...element, ...valueStyle, source: slot };
                     });
                     elements.push(...circleDetails(details, channels, slot, labelStyle));
@@ -4802,7 +4666,6 @@
                         cpu: document.getElementById('sensor_slot_1').value,
                         gpu: document.getElementById('sensor_slot_3').value
                     } : null;
-                    const bars = !copyCurrent || document.getElementById('dual_show_bars').checked;
                     const sensors = copyCurrent ? collectSensorConfigsFromDOM() : {};
                     const layout = await loadPreset(id);
                     const screen = layout.screens[0];
@@ -4822,7 +4685,7 @@
                         value.color = valueColor;
                         value.source = slot;
                         elements.push(label, value);
-                        if (bars && bar) elements.push(copySensorGauge(bar, slot, sensor));
+                        if (bar) elements.push(copySensorBar(bar, slot, sensor));
                     }
                     screen.elements = elements;
                     layout.background = background;
@@ -4831,9 +4694,7 @@
                 if (id === 'split') {
                     const copyCurrent = mode.value === 'split';
                     const slots = copyCurrent ? activeTemplateSlots(true).slice(0, 2) : null;
-                    const flags = ['load', 'watts', 'rpm'].map(key =>
-                        copyCurrent ? document.getElementById('split_show_' + key).checked :
-                            FACTORY_DEFAULTS.display['split_show_' + key]);
+                    const flags = ['load', 'watts', 'rpm'].map(key => FACTORY_DEFAULTS.display['split_show_' + key]);
                     const visible = { duty: flags[0], watts: flags[1], rpm: flags[2] };
                     const sensors = collectSensorConfigsFromDOM();
                     const layout = await loadPreset(id);
