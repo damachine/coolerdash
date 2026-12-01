@@ -120,7 +120,7 @@ static int calculate_dual_layout(const Config *config,
         row->align_bottom = i == DUAL_UP;
         row->bar_width = params->safe_bar_width;
         row->bar_x = (int)lround(params->safe_content_margin);
-        row->show_bar = config->dual_show_bars && dual_preset_rows[i].bar;
+        row->show_bar = dual_preset_rows[i].bar != NULL;
         row->bar_height = row->show_bar
                               ? (uint16_t)get_scaled_slot_bar_height(config, params, slot_numbers[i])
                               : 0;

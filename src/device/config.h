@@ -113,7 +113,6 @@ typedef struct Config
     int circle_show_watts;
     int circle_show_frequency;
     int circle_show_bar;
-    int dual_show_bars;
     int split_show_load;
     int split_show_watts;
     int split_show_rpm;

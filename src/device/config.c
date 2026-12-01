@@ -136,7 +136,6 @@ void config_set_builtin_elements(Config *config)
     config->circle_show_watts = 1;
     config->circle_show_frequency = 1;
     config->circle_show_bar = 1;
-    config->dual_show_bars = 1;
     config->split_show_load = 1;
     config->split_show_watts = 1;
     config->split_show_rpm = 0;
