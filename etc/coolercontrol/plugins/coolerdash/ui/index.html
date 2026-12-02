@@ -3251,7 +3251,7 @@
                         setModePreviewShape(result.shape);
                     image.setAttribute('href', result.image);
                     image.style.display = '';
-                    staticPreview.style.display = previewConfig.display.mode === 'circle-rings' ? 'none' : '';
+                    staticPreview.style.display = 'none';
                     status.textContent = 'Cairo renderer preview';
                 } catch (error) {
                     if (generation === renderPreviewGeneration) {
