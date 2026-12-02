@@ -117,9 +117,8 @@ setting. Resetting plugin settings keeps saved layouts and selects Dual.
 - **Circle (Bars)** shows the temperature bar and the available load, power,
   frequency, and fan or pump speed for the current sensor.
 
-The primary preview uses the same Cairo renderer as the LCD and supplies
-example readings. The embedded SVG provides a static preview when the
-Cairo preview is unavailable.
+The preview uses the same Cairo renderer as the LCD and supplies example
+readings. A status message appears while the preview loads or if it fails.
 
 ## Files
 

@@ -102,7 +102,7 @@ Displayed on the CoolerControl plugin page.
 
 ## Background Preview
 
-The Display tab loads a static background thumbnail through
+The image controls load a thumbnail through
 `pluginFetch('/background-preview?path=' + encodeURIComponent(path))` on the
 existing loopback plugin data server. The path must name a configured image, a
 managed import or the bundled shutdown image. Both preview endpoints accept
@@ -110,9 +110,9 @@ regular PNG, GIF, JPEG, BMP and TIFF files, with limits of 16 MiB and 32
 megapixels. Thumbnail output fits within 480 × 480 pixels. GIFs produce a still
 frame, independently of device animation.
 
-The UI debounces path edits, ignores stale responses and applies background fit,
-zoom, color and overlay settings locally. Clearing the path restores the solid
-background color. The plugin executable must be running for thumbnail requests.
+The preview renderer applies background fit, zoom, color and overlay settings
+to the full layout. Clearing the path restores the solid background color.
+The plugin executable must be running for thumbnail and layout preview requests.
 
 Image imports and the live LCD test use your signed-in CoolerControl session.
 CoolerDash publishes a key for these actions through the authenticated plugin

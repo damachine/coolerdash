@@ -884,55 +884,12 @@
                             <rect id="mode_preview_frame" x="4" y="4" width="232" height="232" rx="116" fill="#000" stroke="#414957" stroke-width="6"/>
                             <defs>
                                 <clipPath id="preview_screen_clip"><rect id="preview_screen_clip_rect" x="7" y="7" width="226" height="226" rx="113"/></clipPath>
-                                <clipPath id="preview_ring_left_clip"><rect x="0" y="0" width="120" height="240"/></clipPath>
-                                <clipPath id="preview_ring_right_clip"><rect x="120" y="0" width="120" height="240"/></clipPath>
                             </defs>
-                            <g id="mode_preview_static">
-                            <g clip-path="url(#preview_screen_clip)">
-                                <image id="mode_preview_background" x="7" y="7" width="226" height="226" preserveAspectRatio="xMidYMid slice"/>
-                                <rect id="mode_preview_overlay" x="7" y="7" width="226" height="226" fill="#000" opacity="0"/>
-                            </g>
-                            <g id="mode_preview_dual" transform="translate(36 36) scale(.70)" fill="#fff"></g>
-                            <g id="mode_preview_split" style="display: none;" fill="#fff"></g>
-                            <g id="mode_preview_circle" style="display: none;" transform="translate(36 36) scale(.70)" fill="#fff"></g>
-                            <g id="mode_preview_terminal" style="display: none;" font-family="monospace" transform="translate(17 17) scale(.86)">
-                                <g id="mode_preview_tty_large">
-                                    <rect x="96" y="26" width="48" height="32" fill="#95b9fb" opacity=".2"/>
-                                    <text x="120" y="48" text-anchor="middle" data-tty-label="" fill="#c8c8c8" font-size="23" font-weight="bold">&gt;_</text>
-                                </g>
-                                <text id="mode_preview_tty_small" x="12" y="52" data-tty-label="" fill="#c8c8c8" font-size="16" font-weight="bold" style="display: none;">&gt;_</text>
-                                <g id="mode_preview_tty_rows">
-                                    <text id="mode_preview_tty_load" x="204" y="54" text-anchor="middle" data-tty-label="" font-size="15" fill="#c8c8c8">LOAD</text>
-                                    <g data-tty-label="" font-size="22" fill="#c8c8c8">
-                                        <text x="12" y="73">CPU</text><text x="12" y="103">GPU</text>
-                                        <text x="12" y="133">LIQ</text><text x="12" y="163">PWR</text><text x="12" y="193">RAM</text>
-                                    </g>
-                                    <g id="mode_preview_tty_values" font-size="34" fill="#ffffff" text-anchor="end">
-                                        <text x="170" y="82">54<tspan dx="4" dy="1" font-size="37">°</tspan></text>
-                                        <text x="170" y="112">62<tspan dx="4" dy="1" font-size="37">°</tspan></text>
-                                        <text x="170" y="142">32<tspan font-size="21">.5</tspan><tspan dx="4" dy="1" font-size="37">°</tspan></text>
-                                        <text x="170" y="172">182<tspan dx="4" font-size="21">W</tspan></text>
-                                        <text x="170" y="198" font-size="28">18.6<tspan dx="4" font-size="21">GiB</tspan></text>
-                                    </g>
-                                    <g fill="none" stroke="#95b9fb" stroke-width="12" stroke-dasharray="4.6 1.4">
-                                        <path d="M180 74h48 M180 104h48 M180 194h48" opacity=".22"/>
-                                        <path d="M180 74h20 M180 104h32 M180 194h28"/>
-                                    </g>
-                                </g>
-                            </g>
-                            <g id="mode_preview_circle-rings" style="display: none;"></g>
-                            <g id="mode_preview_ring" style="display: none;" fill="none" stroke-linecap="round">
-                                <path class="mode-preview-ring-path" d="M40 200 A104 104 0 1 1 200 200" pathLength="100" stroke="#343434" stroke-width="8"/>
-                                <path class="mode-preview-ring-path" id="mode_preview_ring_value" d="M40 200 A104 104 0 1 1 200 200" pathLength="100" stroke="#00ff00" stroke-width="8" stroke-dasharray="0 100"/>
-                                <path class="mode-preview-ring-path" id="mode_preview_ring_value_secondary" d="M40 200 A104 104 0 1 1 200 200" pathLength="100" stroke="#ff8c00" stroke-width="8" style="display: none;"/>
-                            </g>
-                            </g>
                             <image id="mode_preview_rendered" x="7" y="7" width="226" height="226" preserveAspectRatio="xMidYMid meet" clip-path="url(#preview_screen_clip)" style="display: none;"/>
                         </svg>
                         <figcaption>
                             <span id="mode_preview_description" class="form-hint">Two sensors stacked vertically.</span>
                             <span id="render_preview_status" class="form-hint" role="status">Loading Cairo preview&hellip;</span>
-                            <span id="background_preview_status" class="form-hint" role="status"></span>
                         </figcaption>
                     </figure>
                 </div>
@@ -3126,15 +3083,6 @@
             var circular = shape === 'circular';
             document.getElementById('mode_preview_frame').setAttribute('rx', circular ? '116' : '10');
             document.getElementById('preview_screen_clip_rect').setAttribute('rx', circular ? '113' : '7');
-            document.getElementById('mode_preview_terminal').setAttribute(
-                'transform', circular ? 'translate(17 17) scale(.86)' : '');
-            document.getElementById('mode_preview_tty_small').setAttribute('y', circular ? '52' : '41');
-            var ringPath = circular
-                ? 'M40 200 A104 104 0 1 1 200 200'
-                : 'M218 16 Q224 16 224 22 V218 Q224 224 218 224 H22 Q16 224 16 218 V22 Q16 16 22 16 H218 Z';
-            document.querySelectorAll('.mode-preview-ring-path').forEach(function (path) {
-                path.setAttribute('d', ringPath);
-            });
         }
 
         function switchTab(index) {
@@ -3149,63 +3097,6 @@
             currentTab = index;
         }
 
-        function renderModePreviewLayout() {
-            function shown(key) { return FACTORY_DEFAULTS.display[key]; }
-            function text(x, y, size, content, anchor, color) {
-                return '<text x="' + x + '" y="' + y + '" font-size="' + size + '" text-anchor="' + (anchor || 'start') + '" fill="' + (color || '#fff') + '">' + content + '</text>';
-            }
-            function bar(y, sensor, value, width) {
-                return '<rect x="5" y="' + y + '" width="230" height="24" rx="8" fill="#333"/>' +
-                    '<rect data-preview-sensor="' + sensor + '" data-preview-value="' + value + '" x="5" y="' + y + '" width="' + width + '" height="24" rx="8" fill="#00ff00"/>' +
-                    '<rect x="5" y="' + y + '" width="230" height="24" rx="8" fill="none" stroke="#aaa"/>';
-            }
-            var dualBars = shown('dual_show_bars');
-            var topY = dualBars ? 80 : 100;
-            var bottomY = dualBars ? 231 : 216;
-            var dual = text(6, topY, 30, 'CPU', 'start', '#bfbfbf') + text(78, topY, 96, '43') + text(215, topY - 42, 28, '°');
-            if (dualBars) dual += bar(90, 'cpu', 43, 86) + bar(126, 'gpu', 56, 112);
-            dual += text(6, dualBars ? 181 : 170, 30, 'GPU', 'start', '#bfbfbf') + text(78, bottomY, 96, '56') + text(215, bottomY - 42, 28, '°');
-            document.getElementById('mode_preview_dual').innerHTML = dual;
-
-            var splitRows = [
-                { values: ['28%', '76%'], size: 13.2 },
-                { values: ['65 W', '180 W'], size: 20 }
-            ];
-            var tempHeight = 110 - splitRows.length * 24;
-            var splitLabelColor = document.getElementById('color_font_label').value || '#c8c8c8';
-            var split = '<path d="M120 51 V189" stroke="#657181" stroke-width="2"/>';
-            [70, 170].forEach(function (x, index) {
-                var sensor = index ? 'gpu' : 'cpu';
-                split += text(x, 70, 16, index ? 'GPU' : 'CPU', 'middle', splitLabelColor);
-                split += '<text data-preview-sensor="' + sensor + '" data-preview-split-temp="1" data-preview-value="' + (index ? 62 : 45) + '" x="' + x + '" y="' + (88 + tempHeight / 2) + '" font-size="' + Math.min(34, tempHeight * 0.72) + '" text-anchor="middle">' + (index ? '62°' : '45°') + '</text>';
-                splitRows.forEach(function (row, i) {
-                    split += text(x, 84 + tempHeight + i * 24, row.size, row.values[index], 'middle', splitLabelColor);
-                });
-            });
-            document.getElementById('mode_preview_split').innerHTML = split;
-
-            var centered = document.getElementById('circle_layout').value === 'centered';
-            var lines = [
-                '4.8<tspan font-size="17"> GHz</tspan>  164<tspan font-size="17"> W</tspan>',
-                '1759<tspan font-size="17"> RPM</tspan>'
-            ];
-            var barY = 108;
-            var valueY = barY - 12;
-            var labelY = barY + 24 + 31;
-            var circle = text(6, valueY, 42, '80<tspan font-size="22" dy="-13">%</tspan>');
-            circle += text(100, valueY, 78, '80');
-            circle += text(214, valueY - 78 * 0.44, 26, '°');
-            circle += bar(barY, 'cpu', 80, 160);
-            circle += text(centered ? 120 : 6, labelY, 22, 'Intel(R) Core(TM)', centered ? 'middle' : 'start', '#bfbfbf');
-            lines.forEach(function (line, i) {
-                circle += text(centered ? 120 : 6, labelY + 31 + i * 26, 26, line, centered ? 'middle' : 'start');
-            });
-            document.getElementById('mode_preview_circle').innerHTML = circle;
-        }
-
-        var backgroundPreviewPath = null;
-        var backgroundPreviewTimer = null;
-        var backgroundPreviewGeneration = 0;
         var renderPreviewTimer = null;
         var renderPreviewGeneration = 0;
 
@@ -3238,135 +3129,42 @@
         function scheduleRenderedPreview() {
             var generation = ++renderPreviewGeneration;
             clearTimeout(renderPreviewTimer);
+            var image = document.getElementById('mode_preview_rendered');
+            var status = document.getElementById('render_preview_status');
+            image.removeAttribute('href');
+            image.style.display = 'none';
+            status.textContent = 'Rendering Cairo preview…';
             renderPreviewTimer = setTimeout(async function () {
-                var image = document.getElementById('mode_preview_rendered');
-                var staticPreview = document.getElementById('mode_preview_static');
-                var status = document.getElementById('render_preview_status');
-                status.textContent = 'Rendering Cairo preview\u2026';
                 try {
-                    var previewConfig = buildConfig({ includeLayouts: false });
-                    var result = await requestCairoPreview(JSON.stringify(previewConfig));
+                    var config = buildConfig({ includeLayouts: false });
+                    var result = await requestCairoPreview(JSON.stringify(config));
                     if (generation !== renderPreviewGeneration) return;
                     if (result.shape)
                         setModePreviewShape(result.shape);
                     image.setAttribute('href', result.image);
                     image.style.display = '';
-                    staticPreview.style.display = 'none';
                     status.textContent = 'Cairo renderer preview';
                 } catch (error) {
-                    if (generation === renderPreviewGeneration) {
-                        image.removeAttribute('href');
-                        image.style.display = 'none';
-                        staticPreview.style.display = '';
-                        status.textContent = previewConfig?.display.mode === 'circle-rings' &&
-                            !document.getElementById('mode_preview_circle-rings').hasChildNodes()
-                            ? 'Preview unavailable' : 'Static preview fallback';
-                    }
+                    if (generation === renderPreviewGeneration)
+                        status.textContent = 'Cairo preview unavailable.';
                 }
             }, 400);
         }
 
         function refreshBackgroundPreview() {
-            backgroundPreviewPath = null;
-            updateBackgroundPreview();
             customLayouts.invalidatePreviews();
-        }
-
-        function updateBackgroundPreview() {
-            var image = document.getElementById('mode_preview_background');
-            var overlay = document.getElementById('mode_preview_overlay');
-            var color = document.getElementById('color_display_background').value || '#000000';
-            document.getElementById('mode_preview_frame').setAttribute('fill', color);
-            overlay.setAttribute('fill', color);
-            var opacity = Number(document.querySelector('[name="display.background_overlay_opacity"]').value) || 0;
-            overlay.setAttribute('opacity', Math.max(0, Math.min(1, opacity)));
-            var fit = document.querySelector('[name="display.background_image_fit"]').value;
-            image.setAttribute('preserveAspectRatio', fit === 'stretch' ? 'none' : fit === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice');
-            var zoom = Number(document.getElementById('background_image_scale').value) || 1;
-            zoom = Math.max(0.05, Math.min(2, zoom));
-            image.setAttribute('transform', 'translate(120 120) scale(' + zoom + ') translate(-120 -120)');
-
-            var path = document.querySelector('[name="paths.image_background"]').value.trim();
-            if (path === backgroundPreviewPath) return;
-            backgroundPreviewPath = path;
-            var generation = ++backgroundPreviewGeneration;
-            clearTimeout(backgroundPreviewTimer);
-            image.removeAttribute('href');
-            var status = document.getElementById('background_preview_status');
-            status.textContent = path ? 'Loading background preview…' : '';
-            if (!path) return;
-            backgroundPreviewTimer = setTimeout(async function () {
-                var timeout;
-                try {
-                    var result = await Promise.race([
-                        pluginFetch('/background-preview?path=' + encodeURIComponent(path)),
-                        new Promise(function (_, reject) {
-                            timeout = setTimeout(function () { reject(new Error('Preview timed out')); }, 6000);
-                        })
-                    ]);
-                    if (generation !== backgroundPreviewGeneration) return;
-                    if (!result || typeof result.image !== 'string' || result.image.length > 1500000 ||
-                        !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(result.image)) {
-                        throw new Error('No preview image');
-                    }
-                    image.setAttribute('href', result.image);
-                    status.textContent = 'Static background preview';
-                } catch (error) {
-                    if (generation === backgroundPreviewGeneration) {
-                        status.textContent = 'Background preview unavailable. Check the path, file permissions and that CoolerDash is running.';
-                    }
-                } finally {
-                    clearTimeout(timeout);
-                }
-            }, 350);
+            if (document.getElementById('display_mode').value !== 'custom')
+                updateModePreview();
         }
 
         function updateModePreview() {
-            if (document.getElementById('display_mode').value === 'custom') {
+            var mode = document.getElementById('display_mode').value;
+            if (mode === 'custom') {
                 customLayouts.schedulePreview();
                 return;
             }
-            updateBackgroundPreview();
-            var angle = Number(document.getElementById('display_orientation').value);
-            if (!Number.isInteger(angle) || angle < 0 || angle > 359) angle = 0;
-            var radians = angle * Math.PI / 180;
-            var fit = 1 / (Math.abs(Math.cos(radians)) + Math.abs(Math.sin(radians)));
-            document.getElementById('mode_preview_static').setAttribute('transform',
-                'translate(120 120) rotate(' + angle + ') scale(' + fit + ') translate(-120 -120)');
-            renderModePreviewLayout();
-            var sensors = collectSensorConfigsFromDOM();
-            document.querySelectorAll('[data-preview-sensor]').forEach(function (element) {
-                var sensorId = element.getAttribute('data-preview-sensor');
-                var defaults = getDefaultSensorConfig(sensorId);
-                var sensor = Object.assign({}, defaults, sensors[sensorId]);
-                var value = Number(element.getAttribute('data-preview-value'));
-                // Match the renderer: a value at the threshold enters the next band.
-                var band = value < sensor.threshold_1 ? 1 : value < sensor.threshold_2 ? 2 : value < sensor.threshold_3 ? 3 : 4;
-                var color = sensor['threshold_' + band + '_color'] || defaults['threshold_' + band + '_color'];
-                element.setAttribute('fill', rgbToHex(color));
-            });
-            var mode = document.getElementById('display_mode').value;
-            var previewFace = selectedFontSetting(mode).value.trim() || defaultFontFace(mode);
-            var fontFallback = mode === 'terminal' ? 'monospace' : 'sans-serif';
-            var previewFamily = ['monospace', 'sans-serif'].includes(previewFace.toLowerCase())
-                ? previewFace : CSS.escape(previewFace) + ', ' + fontFallback;
-            document.getElementById('mode_preview_static').style.fontFamily = previewFamily;
-            if (mode === 'terminal') {
-                var ttyIcon = document.getElementById('tty_icon').value;
-                document.getElementById('mode_preview_terminal').style.fontFamily = previewFamily;
-                var ttyLabelColor = document.getElementById('color_font_label').value || '#c8c8c8';
-                var ttyValueColor = document.getElementById('color_font_temp').value || '#ffffff';
-                document.querySelectorAll('[data-tty-label]').forEach(function (element) {
-                    element.setAttribute('fill', ttyLabelColor);
-                });
-                document.getElementById('mode_preview_tty_values').setAttribute('fill', ttyValueColor);
-                document.getElementById('mode_preview_tty_large').style.display = ttyIcon === 'large' ? '' : 'none';
-                document.getElementById('mode_preview_tty_small').style.display = ttyIcon === 'small' ? '' : 'none';
-                document.getElementById('mode_preview_tty_load').style.display = ttyIcon === 'off' ? 'none' : '';
-                document.getElementById('mode_preview_tty_rows').setAttribute(
-                    'transform', ttyIcon === 'off' ? 'translate(0 -14)' : ttyIcon === 'small' ? 'translate(0 2)' : 'translate(0 4)');
-            }
-            if (mode === 'circle-rings') customLayouts.renderCircleRingsPreview();
+            var color = document.getElementById('color_display_background').value || '#000000';
+            document.getElementById('mode_preview_frame').setAttribute('fill', color);
             var descriptions = {
                 dual: 'Two sensors stacked vertically.',
                 split: 'Two sensor columns; visible values share the available space.',
@@ -3374,54 +3172,9 @@
                 terminal: 'Temperatures, processor load, power and RAM.',
                 'circle-rings': 'Liquid, CPU and GPU alternate. The rings show temperature and pump duty or processor load.'
             };
-            Object.keys(descriptions).forEach(function (layout) {
-                document.getElementById('mode_preview_' + layout).style.display = layout === mode ? '' : 'none';
-            });
             var modeName = { circle: 'Circle (Bars)', terminal: 'TTY (Terminal)', 'circle-rings': 'Circle (Rings)' }[mode] || mode;
             document.getElementById('mode_preview_title').textContent = modeName + ' layout preview: ' + descriptions[mode];
             document.getElementById('mode_preview_description').textContent = descriptions[mode];
-            var ring = document.getElementById('mode_preview_ring');
-            var ringValuePath = document.getElementById('mode_preview_ring_value');
-            var secondaryRingPath = document.getElementById('mode_preview_ring_value_secondary');
-            var ringWidthInput = document.querySelector('[name="layout.ring_width"]');
-            var ringOpacityInput = document.querySelector('[name="layout.ring_opacity"]');
-            var previewRingWidth = Math.max(1, Number(ringWidthInput && ringWidthInput.value) || 4);
-            var previewRingOpacity = ringOpacityInput && ringOpacityInput.value !== ''
-                ? Number(ringOpacityInput.value) : 1;
-            if (!Number.isFinite(previewRingOpacity)) previewRingOpacity = 1;
-            ring.style.opacity = Math.max(0, Math.min(1, previewRingOpacity));
-            document.querySelectorAll('.mode-preview-ring-path').forEach(function (path) {
-                path.setAttribute('stroke-width', previewRingWidth);
-            });
-            ring.style.display = mode === 'split' ? '' : 'none';
-            secondaryRingPath.style.display = 'none';
-            ringValuePath.removeAttribute('clip-path');
-            secondaryRingPath.removeAttribute('clip-path');
-            if (mode === 'split') {
-                document.querySelectorAll('[data-preview-split-temp]').forEach(function (element) {
-                    element.setAttribute('fill', '#ffffff');
-                });
-                var splitRingSlots = [document.getElementById('sensor_slot_1').value || 'cpu',
-                                      document.getElementById('sensor_slot_2').value || 'gpu'];
-                var splitRingValues = splitRingSlots.map(function (slot) {
-                    return slot === 'liquid' ? 32.5 : slot === 'gpu' ? 62 : 45;
-                });
-                var splitRingPaths = [ringValuePath, secondaryRingPath];
-                for (var sri = 0; sri < 2; sri++) {
-                    var splitSensorId = splitRingSlots[sri];
-                    var splitDefaults = getDefaultSensorConfig(splitSensorId);
-                    var splitSensor = Object.assign({}, splitDefaults, sensors[splitSensorId]);
-                    var splitValue = splitRingValues[sri];
-                    var splitBand = splitValue < splitSensor.threshold_1 ? 1 : splitValue < splitSensor.threshold_2 ? 2 : splitValue < splitSensor.threshold_3 ? 3 : 4;
-                    var splitColor = splitSensor['threshold_' + splitBand + '_color'] || splitDefaults['threshold_' + splitBand + '_color'];
-                    splitRingPaths[sri].setAttribute('stroke', rgbToHex(splitColor));
-                    splitRingPaths[sri].removeAttribute('stroke-dasharray');
-                    splitRingPaths[sri].setAttribute('clip-path', sri === 0
-                        ? 'url(#preview_ring_left_clip)'
-                        : 'url(#preview_ring_right_clip)');
-                }
-                secondaryRingPath.style.display = '';
-            }
             scheduleRenderedPreview();
         }
 
@@ -4599,42 +4352,6 @@
                 return layout;
             }
 
-            async function renderCircleRingsPreview() {
-                const preview = document.getElementById('mode_preview_circle-rings');
-                try {
-                    const preset = await loadPreset('circle-rings');
-                    if (mode.value !== 'circle-rings') return;
-                    const readings = { liquid: { value: 32.5, text: '32.5°' },
-                        'liquid-pump-duty': { value: 54, text: '54 %' } };
-                    const screen = preset.screens[0];
-                    applyCircleRingThresholds(screen, collectSensorConfigsFromDOM());
-                    preview.innerHTML = screen.elements.map(widget => {
-                        const x = (widget.x + widget.w / 2) * 0.24;
-                        const y = (widget.y + widget.h / 2) * 0.24;
-                        const reading = readings[widget.source];
-                        if (widget.type === 'ring') {
-                            const radius = (Math.min(widget.w, widget.h) * 0.24 - 9) / 2;
-                            const progress = reading ? clamp((reading.value - widget.min) / (widget.max - widget.min), 0, 1) : 0;
-                            let color = widget.color;
-                            for (const threshold of widget.thresholds || [])
-                                if (reading && Math.fround(reading.value) >= Math.fround(threshold.value))
-                                    color = threshold.color;
-                            const track = '<circle cx="' + x + '" cy="' + y + '" r="' + radius +
-                                '" fill="none" stroke="' + color + '" stroke-width="9"';
-                            return track + ' opacity=".22"/>' + track +
-                                ' transform="rotate(-90 ' + x + ' ' + y + ')" pathLength="100" stroke-linecap="round" stroke-dasharray="' +
-                                (progress * 100) + ' 100"/>';
-                        }
-                        const value = [widget.text, widget.type === 'value' ? reading?.text || '—' : ''].filter(Boolean).join(' ');
-                        return '<text x="' + x + '" y="' + y + '" text-anchor="middle" dominant-baseline="middle" font-size="' +
-                            widget.size + '" font-weight="' + (widget.weight || 'normal') + '" fill="' + widget.color + '">' +
-                            escapeHtml(value) + '</text>';
-                    }).join('');
-                } catch (error) {
-                    console.warn('Circle (Rings) preset unavailable:', error.message);
-                }
-            }
-
             async function template(id) {
                 const background = document.getElementById('color_display_background').value || '#000000';
                 if (!id) return { version: 1, name: 'Untitled Layout', background, elements: [] };
@@ -5726,7 +5443,7 @@
                 editor.addEventListener(event, event => event.stopPropagation());
 
             return {
-                load, schedulePreview, invalidatePreviews, renderProperties, renderCircleRingsPreview, showStatus: say,
+                load, schedulePreview, invalidatePreviews, renderProperties, showStatus: say,
                 bank: () => cloneConfig({ active_id: bank.active_id, items: bank.items.map(serializeLayout) }),
                 savedItems: () => cloneConfig(savedBank.items.map(serializeLayout)),
                 canSave: () => {
