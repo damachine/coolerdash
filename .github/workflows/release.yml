@@ -163,6 +163,8 @@ jobs:
       - name: Install build dependencies (openSUSE)
         if: matrix.name == 'opensuse-tumbleweed'
         run: |
+          # Use the openSUSE origin so repo-oss metadata comes from one source.
+          sed -i 's|^baseurl=.*|baseurl=https://downloadcontent.opensuse.org/tumbleweed/repo/oss/|' /etc/zypp/repos.d/repo-oss.repo
           zypper --gpg-auto-import-keys refresh
           zypper --non-interactive dup
           zypper --non-interactive install \
