@@ -851,8 +851,8 @@
                                 <option value="dual">Dual (CPU + GPU simultaneously)</option>
                                 <option value="split">Split (CPU + GPU columns)</option>
                                 <option value="circle">Circle (Bars)</option>
-                                <option value="terminal">TTY (Terminal)</option>
                                 <option value="circle-rings">Circle (Rings)</option>
+                                <option value="terminal">TTY (Terminal)</option>
                                 <option value="custom">Custom Layout</option>
                             </select>
                         </div>
@@ -4264,8 +4264,8 @@
                 'liquid-pump-rpm': 'Liquid Pump Speed'
             };
             const templateNames = {
-                dual: 'Dual', split: 'Split', circle: 'Circle (Bars)', terminal: 'TTY (Terminal)',
-                'circle-rings': 'Circle (Rings)'
+                dual: 'Dual', split: 'Split', circle: 'Circle (Bars)',
+                'circle-rings': 'Circle (Rings)', terminal: 'TTY (Terminal)'
             };
             const reservedNames = new Set(Object.values(templateNames).map(name => name.toLowerCase()));
             const widgetTypes = {
@@ -4537,16 +4537,18 @@
                         applySensorThresholds(widget, widget.source, sensors[widget.source]);
             }
 
-            function circleDetails(widgets, slot, textStyle) {
+            function circleDetails(widgets, slot, textStyle, valueColor) {
                 return widgets.filter(({ channel }) => {
                     if (slot === 'liquid') return channel === 'rpm';
                     return channel !== 'duty' || slot === 'cpu' || slot === 'gpu';
-                }).map((element, index) => {
-                    const { x, y, w, h } = widgets[index];
-                    const widget = { ...element, ...textStyle, x, y, w, h, source: slot };
+                }).map(element => {
+                    const widget = { ...element, ...textStyle, source: slot };
+                    if (element.channel === 'duty') Object.assign(widget, { align: 'left', color: valueColor });
                     if (element.channel === 'rpm') {
                         if (slot === 'cpu') widget.source = 'liquid';
                         if (slot === 'liquid') {
+                            const firstRow = widgets.find(item => item.channel === 'freq' || item.channel === 'watts');
+                            if (firstRow) widget.y = firstRow.y;
                             widget.source = 'liquid-pump-rpm';
                             delete widget.channel;
                         }
@@ -4569,11 +4571,11 @@
                 const screen = layout.screens[0];
                 const details = screen.elements.filter(element => element.channel);
                 const primary = screen.elements.filter(element => !element.channel);
-                const hasDuty = details.some(element => element.channel === 'duty');
-                const valueStyle = { font, color: valueColor, align: centered || !hasDuty ? 'center' : 'right' };
+                const duty = details.find(element => element.channel === 'duty');
                 const duration = integer(interval, 1, 60) ? interval : screen.duration;
                 const names = { cpu: 'CPU', gpu: 'GPU', liquid: 'LIQ' };
                 layout.screens = slots.map(slot => {
+                    const hasDuty = duty && (slot === 'cpu' || slot === 'gpu');
                     const sensor = sensors[slot] || (copyCurrent ? getDefaultSensorConfig(slot) : null);
                     const discovered = discoveredSensors.find(item => item.id === slot);
                     const label = [sensor?.label, names[slot], discovered?.device, slot.slice(slot.indexOf(':') + 1)]
@@ -4582,9 +4584,14 @@
                         if (element.type === 'text')
                             return { ...element, ...labelStyle, text: label };
                         if (gauge(element.type)) return copySensorBar(element, slot, sensor);
-                        return { ...element, ...valueStyle, source: slot };
+                        const right = element.x + element.w;
+                        const sharesRow = hasDuty && duty.y < element.y + element.h &&
+                            element.y < duty.y + duty.h;
+                        const x = sharesRow ? clamp(duty.x + duty.w + 16, element.x, right - 20) : element.x;
+                        return { ...element, x, w: right - x, font, color: valueColor, source: slot,
+                            align: centered || !hasDuty ? 'center' : 'right' };
                     });
-                    elements.push(...circleDetails(details, slot, labelStyle));
+                    elements.push(...circleDetails(details, slot, labelStyle, valueColor));
                     return { duration, elements };
                 });
                 if (!layout.screens.length) layout.screens.push({ duration, elements: [] });
