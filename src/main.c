@@ -50,6 +50,7 @@
 #include "mods/layout.h"
 #include "mods/preview.h"
 #include "mods/shutdown.h"
+#include "mods/shutdown_test.h"
 #include "mods/stream.h"
 #include "srv/cc_conf.h"
 #include "srv/cc_main.h"
@@ -147,23 +148,6 @@ static int plugin_image_allowed(const char *path, int background)
     (void)pthread_mutex_unlock(&s_plugin_config_mutex);
     return allowed;
 }
-
-/* Only the render thread talks to the shared CoolerControl CURL session. */
-typedef struct
-{
-    pthread_mutex_t mutex;
-    pthread_cond_t changed;
-    char path[CONFIG_MAX_PATH_LEN];
-    struct timespec deadline;
-    int rotation;
-    int state; /* 0 idle, 1 pending, 2 showing */
-    int result; /* -1 pending, -2 unavailable during direct LCD streaming */
-} ShutdownTest;
-
-static ShutdownTest s_shutdown_test = {
-    .mutex = PTHREAD_MUTEX_INITIALIZER,
-    .result = -1,
-};
 
 int verbose_logging = 0;
 
@@ -424,43 +408,22 @@ static char *queue_shutdown_test_json(const char *body, size_t length,
         json_decref(root);
         return strdup("{\"error\":\"Image is missing, unreadable, or unsupported\"}");
     }
-    (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    if (!daemon_running() || plugin_http_time_left_ms(deadline) == 0)
+    const ShutdownTestResult result =
+        shutdown_test_submit(path, (int)json_integer_value(rotation_value), deadline);
+    json_decref(root);
+    if (result == SHUTDOWN_TEST_BUSY)
     {
-        (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-        json_decref(root);
-        return NULL;
-    }
-    if (s_shutdown_test.state != 0)
-    {
-        (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-        json_decref(root);
         *http_status = 409;
         return strdup("{\"error\":\"LCD test already running\"}");
     }
-    cc_safe_strcpy(s_shutdown_test.path, sizeof(s_shutdown_test.path), path);
-    s_shutdown_test.deadline = *deadline;
-    s_shutdown_test.rotation = (int)json_integer_value(rotation_value);
-    s_shutdown_test.result = -1;
-    s_shutdown_test.state = 1;
-    (void)pthread_cond_broadcast(&s_shutdown_test.changed);
-    int wait_result = 0;
-    while (daemon_running() && s_shutdown_test.result == -1 && wait_result == 0)
-        wait_result = pthread_cond_timedwait(&s_shutdown_test.changed,
-                                              &s_shutdown_test.mutex, deadline);
-    int result = s_shutdown_test.result;
-    if (result == -1 && s_shutdown_test.state == 1)
-        s_shutdown_test.state = 0;
-    (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-    json_decref(root);
-    if (!daemon_running() || wait_result != 0)
+    if (!daemon_running() || result == SHUTDOWN_TEST_UNAVAILABLE)
         return NULL;
-    if (result == -2)
+    if (result == SHUTDOWN_TEST_STREAMING)
     {
         *http_status = 409;
         return strdup("{\"error\":\"The shutdown image test is unavailable during direct LCD streaming\"}");
     }
-    int success = result == 1;
+    int success = result == SHUTDOWN_TEST_SHOWN;
     *http_status = success ? 200 : 502;
     return strdup(success ? "{\"shown\":true}" :
                   "{\"error\":\"LCD rejected the image\"}");
@@ -664,22 +627,6 @@ static void *run_plugin_data_server(void *unused)
     return NULL;
 }
 
-static int init_shutdown_test_condition(void)
-{
-    pthread_condattr_t attributes;
-    int result = pthread_condattr_init(&attributes);
-    if (result == 0)
-    {
-        result = pthread_condattr_setclock(&attributes, CLOCK_MONOTONIC);
-        if (result == 0)
-            result = pthread_cond_init(&s_shutdown_test.changed, &attributes);
-        pthread_condattr_destroy(&attributes);
-    }
-    if (result != 0)
-        log_message(LOG_ERROR, "Could not initialize LCD test condition: %s", strerror(result));
-    return result == 0;
-}
-
 static void start_status_server(void)
 {
     int result = pthread_create(&s_status_server_thread, NULL,
@@ -699,110 +646,6 @@ static void stop_status_server(void)
         return;
     (void)pthread_join(s_status_server_thread, NULL);
     s_status_server_started = 0;
-}
-
-/* A manual test uses the live LCD API; native shutdown registration stays intact. */
-static int show_shutdown_image_for_test(const Config *config, const char *path,
-                                        int rotation, char *temporary,
-                                        size_t temporary_size)
-{
-    char uid[CC_UID_SIZE] = {0};
-    char name[CONFIG_MAX_STRING_LEN] = {0};
-    int width = 0, height = 0;
-    if (!get_cached_lcd_device_data(config, uid, sizeof(uid), name,
-                                    sizeof(name), &width, &height) || !uid[0])
-        return 0;
-    if (!image_file_is_supported(path))
-        return 0;
-    if (width <= 0)
-        width = config->display_width;
-    if (height <= 0)
-        height = config->display_height;
-
-    const char *display_path = path;
-    if (rotation != 0)
-    {
-        if (width <= 0 || height <= 0 ||
-            temporary_size < sizeof("/tmp/coolerdash-shutdown-test-XXXXXX"))
-            return 0;
-        memcpy(temporary, "/tmp/coolerdash-shutdown-test-XXXXXX",
-               sizeof("/tmp/coolerdash-shutdown-test-XXXXXX"));
-        int fd = mkstemp(temporary);
-        if (fd < 0)
-            return 0;
-        close(fd);
-        Config rotated = *config;
-        rotated.display_rotation = rotation;
-        if (!render_rotated_image_to_png(path, &rotated, width, height,
-                                         temporary) || chmod(temporary, 0644) != 0)
-        {
-            unlink(temporary);
-            temporary[0] = '\0';
-            return 0;
-        }
-        display_path = temporary;
-    }
-    if (!send_image_to_lcd(config, display_path, uid))
-    {
-        if (temporary[0])
-            unlink(temporary);
-        temporary[0] = '\0';
-        return 0;
-    }
-    return 1;
-}
-
-static int process_shutdown_test(const Config *config)
-{
-    char path[CONFIG_MAX_PATH_LEN];
-    int rotation;
-    (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    if (s_shutdown_test.state != 1)
-    {
-        (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-        return 0;
-    }
-    if (!daemon_running() || plugin_http_time_left_ms(&s_shutdown_test.deadline) == 0)
-    {
-        s_shutdown_test.state = 0;
-        (void)pthread_cond_broadcast(&s_shutdown_test.changed);
-        (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-        return 0;
-    }
-    cc_safe_strcpy(path, sizeof(path), s_shutdown_test.path);
-    rotation = s_shutdown_test.rotation;
-    s_shutdown_test.state = 2;
-    (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-
-    char temporary[64] = {0};
-    const int streaming = stream_selected();
-    int success = !streaming &&
-                  show_shutdown_image_for_test(config, path, rotation,
-                                               temporary, sizeof(temporary));
-    (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    s_shutdown_test.result = streaming ? -2 : success;
-    (void)pthread_cond_broadcast(&s_shutdown_test.changed);
-    (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-
-    if (success)
-    {
-        struct timespec end;
-        if (clock_gettime(CLOCK_MONOTONIC, &end) == 0)
-        {
-            end.tv_sec += 5;
-            while (daemon_running() && clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME,
-                                               &end, NULL) == EINTR)
-            {
-            }
-        }
-    }
-    if (temporary[0])
-        unlink(temporary);
-    (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    s_shutdown_test.state = 0;
-    (void)pthread_cond_broadcast(&s_shutdown_test.changed);
-    (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-    return 1;
 }
 
 /**
@@ -1250,30 +1093,6 @@ static void set_render_interval(const Config *config, struct timespec *interval)
     interval->tv_nsec = (long)((seconds - interval->tv_sec) * 1000000000.0);
 }
 
-static void wait_for_render_deadline(const struct timespec *deadline)
-{
-    (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    while (daemon_running() && !reload_config && s_shutdown_test.state != 1)
-    {
-        struct timespec now;
-        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
-            break;
-        if (deadline->tv_sec < now.tv_sec ||
-            (deadline->tv_sec == now.tv_sec && deadline->tv_nsec <= now.tv_nsec))
-            break;
-        /* Poll signals at most once a second: condvar waits need not return on SIGHUP. */
-        struct timespec next = {now.tv_sec + 1, now.tv_nsec};
-        if (deadline->tv_sec < next.tv_sec ||
-            (deadline->tv_sec == next.tv_sec && deadline->tv_nsec < next.tv_nsec))
-            next = *deadline;
-        int result = pthread_cond_timedwait(&s_shutdown_test.changed,
-                                             &s_shutdown_test.mutex, &next);
-        if (result != 0 && result != ETIMEDOUT)
-            break;
-    }
-    (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
-}
-
 static void refresh_device_cache_if_needed(Config *config, time_t *retry_after)
 {
     struct timespec now;
@@ -1323,8 +1142,7 @@ static int run_daemon(Config *config)
 
         if (!stream_selected())
             refresh_device_cache_if_needed(config, &next_cache_refresh);
-        if (process_shutdown_test(config))
-            restore_native_gif_after_test();
+        shutdown_test_process(config);
         if (!daemon_running())
             break;
         if (stream_selected())
@@ -1337,7 +1155,7 @@ static int run_daemon(Config *config)
             {
                 next_time.tv_sec = deadline_us / 1000000;
                 next_time.tv_nsec = (deadline_us % 1000000) * 1000;
-                wait_for_render_deadline(&next_time);
+                shutdown_test_wait_for_render(&next_time, &reload_config);
                 continue;
             }
         }
@@ -1371,7 +1189,7 @@ static int run_daemon(Config *config)
                 next_time = switch_time;
         }
 
-        wait_for_render_deadline(&next_time);
+        shutdown_test_wait_for_render(&next_time, &reload_config);
     }
 
     return 0;
@@ -1601,11 +1419,9 @@ static void perform_cleanup(void)
 {
     log_message(LOG_INFO, "Daemon shutdown initiated");
     __atomic_store_n(&running, 0, __ATOMIC_RELAXED);
-    (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    (void)pthread_cond_broadcast(&s_shutdown_test.changed);
-    (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
+    shutdown_test_wake();
     stop_status_server();
-    pthread_cond_destroy(&s_shutdown_test.changed);
+    shutdown_test_destroy();
     stream_stop();
     image_import_cleanup();
     cleanup_daemon_curl();
@@ -1670,7 +1486,7 @@ int main(int argc, char **argv)
         return success ? EXIT_SUCCESS : EXIT_FAILURE;
     }
 
-    if (!init_shutdown_test_condition())
+    if (!shutdown_test_init())
     {
         cleanup_daemon_curl();
         release_single_instance();
@@ -1684,7 +1500,7 @@ int main(int argc, char **argv)
     log_message(LOG_STATUS, "Initializing CoolerControl session...");
     if (!initialize_coolercontrol_services(&config, pending_token))
     {
-        pthread_cond_destroy(&s_shutdown_test.changed);
+        shutdown_test_destroy();
         cleanup_daemon_curl();
         release_single_instance();
         return daemon_running() ? EXIT_FAILURE : EXIT_SUCCESS;
