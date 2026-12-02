@@ -53,6 +53,7 @@
 #include "srv/cc_conf.h"
 #include "srv/cc_main.h"
 #include "srv/cc_sensor.h"
+#include "srv/plugin_http.h"
 
 // Security and performance constants
 #define COOLERDASH_LOCK_NAME ".coolerdash.lock"
@@ -64,9 +65,7 @@
 #define UPDATE_RETRY_ATTEMPTS 4
 #define UPDATE_RETRY_DELAY_SECONDS 5
 #define UPDATE_PROXY_PORT 11989
-#define PLUGIN_REQUEST_TIMEOUT_SECONDS 5
 #define PREVIEW_REQUEST_LIMIT (64U * 1024U)
-#define IMPORT_REQUEST_LIMIT (512U * 1024U)
 #ifndef UPDATE_STATUS_PATH
 #define UPDATE_STATUS_PATH \
     DEFAULT_COOLERDASH_PLUGIN_DIR "/update-status.json"
@@ -508,58 +507,6 @@ static void write_update_status(const char *latest)
         unlink(temporary);
 }
 
-static int request_time_left_ms(const struct timespec *deadline)
-{
-    struct timespec now;
-    if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
-        return 0;
-
-    const int64_t nanoseconds =
-        ((int64_t)deadline->tv_sec - now.tv_sec) * 1000000000 + deadline->tv_nsec - now.tv_nsec;
-    return nanoseconds > 0 ? (int)((nanoseconds + 999999) / 1000000) : 0;
-}
-
-static int wait_for_client(int fd, short events, const struct timespec *deadline)
-{
-    struct pollfd client = {.fd = fd, .events = events};
-    while (daemon_running())
-    {
-        int remaining = request_time_left_ms(deadline);
-        if (remaining == 0)
-            break;
-        /* Recheck shutdown even if the signal reached a different thread. */
-        int ready = poll(&client, 1, remaining < 1000 ? remaining : 1000);
-        if (ready == 0 || (ready < 0 && errno == EINTR))
-            continue;
-        return ready > 0 && (client.revents & events) &&
-               daemon_running() && request_time_left_ms(deadline) > 0;
-    }
-    return 0;
-}
-
-static int send_all(int fd, const char *data, size_t length,
-                    const struct timespec *deadline)
-{
-    size_t offset = 0;
-    while (offset < length)
-    {
-        if (!wait_for_client(fd, POLLOUT, deadline))
-            return 0;
-        ssize_t sent = send(fd, data + offset, length - offset,
-                            MSG_DONTWAIT | MSG_NOSIGNAL);
-        if (sent < 0)
-        {
-            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
-                continue;
-            return 0;
-        }
-        if (sent == 0)
-            return 0;
-        offset += (size_t)sent;
-    }
-    return 1;
-}
-
 static void update_device_info_snapshot(const Config *config)
 {
     DeviceInfoSnapshot next = {0};
@@ -708,43 +655,6 @@ cleanup:
     return payload;
 }
 
-static size_t parse_content_length(const char *request, const char *header_end,
-                                   size_t limit)
-{
-    size_t length = 0;
-    int has_length = 0;
-    for (const char *line = request; line < header_end;)
-    {
-        const char *next = strstr(line, "\r\n");
-        if (!next || next > header_end)
-            return SIZE_MAX;
-        if (strncasecmp(line, "Transfer-Encoding:", 18) == 0)
-            return SIZE_MAX;
-
-        if (strncasecmp(line, "Content-Length:", 15) == 0)
-        {
-            if (has_length)
-                return SIZE_MAX;
-            const char *value = line + 15;
-            while (value < next && (*value == ' ' || *value == '\t'))
-                value++;
-            if (value == next || *value < '0' || *value > '9')
-                return SIZE_MAX;
-            errno = 0;
-            char *end = NULL;
-            unsigned long parsed = strtoul(value, &end, 10);
-            while (end < next && (*end == ' ' || *end == '\t'))
-                end++;
-            if (errno != 0 || end != next || parsed > limit)
-                return SIZE_MAX;
-            length = (size_t)parsed;
-            has_length = 1;
-        }
-        line = next + 2;
-    }
-    return length;
-}
-
 static char *render_plugin_preview(const char *json, size_t json_length)
 {
     if (!json || json_length == 0 || json_length > PREVIEW_REQUEST_LIMIT)
@@ -853,7 +763,7 @@ static char *queue_shutdown_test_json(const char *body, size_t length,
         return strdup("{\"error\":\"Image is missing, unreadable, or unsupported\"}");
     }
     (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    if (!daemon_running() || request_time_left_ms(deadline) == 0)
+    if (!daemon_running() || plugin_http_time_left_ms(deadline) == 0)
     {
         (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
         json_decref(root);
@@ -896,56 +806,17 @@ static char *queue_shutdown_test_json(const char *body, size_t length,
 
 static void serve_plugin_data(int client_fd)
 {
-    struct timespec deadline;
-    if (clock_gettime(CLOCK_MONOTONIC, &deadline) != 0)
+    PluginHttpConnection connection;
+    if (!plugin_http_begin_request(&connection, client_fd, daemon_running))
         return;
-    deadline.tv_sec += PLUGIN_REQUEST_TIMEOUT_SECONDS;
 
-    char *request = calloc(1, IMPORT_REQUEST_LIMIT + 4096);
+    size_t content_length;
+    const char *request_body;
+    char *request = plugin_http_read_request(&connection, &request_body, &content_length);
     if (!request)
         return;
-    const size_t request_capacity = IMPORT_REQUEST_LIMIT + 4096;
-    size_t request_length = 0;
-    size_t expected_length = 0;
-    size_t content_length = 0;
-    const char *request_body = NULL;
-    while (request_length < request_capacity - 1 &&
-           wait_for_client(client_fd, POLLIN, &deadline))
-    {
-        ssize_t received = recv(client_fd, request + request_length,
-                                request_capacity - 1 - request_length, MSG_DONTWAIT);
-        if (received < 0 && (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK))
-            continue;
-        if (received <= 0)
-            break;
-        request_length += (size_t)received;
-        request[request_length] = '\0';
-        if (!request_body)
-        {
-            const char *header_end = strstr(request, "\r\n\r\n");
-            if (!header_end)
-                continue;
-            content_length = parse_content_length(request, header_end,
-                                                  IMPORT_REQUEST_LIMIT);
-            if (content_length == SIZE_MAX)
-                break;
-            request_body = header_end + 4;
-            expected_length = (size_t)(request_body - request) + content_length;
-            if (expected_length >= request_capacity)
-                break;
-        }
-        if (request_length >= expected_length)
-            break;
-    }
-    if (expected_length == 0 || request_length < expected_length ||
-        !daemon_running() || request_time_left_ms(&deadline) == 0)
-    {
-        free(request);
-        return;
-    }
 
     const char *status = "200 OK";
-    const char *content_type = "application/json";
     char body[2048] = "{}\n";
     size_t body_length = strlen(body);
     const char *response_body = body;
@@ -974,7 +845,7 @@ static void serve_plugin_data(int client_fd)
                                                                 content_length, &code);
                 else if (content_length <= PREVIEW_REQUEST_LIMIT)
                     dynamic_body = queue_shutdown_test_json(request_body,
-                                                            content_length, &code, &deadline);
+                                                            content_length, &code, &connection.deadline);
             }
             if (code == 200)
                 status = "200 OK";
@@ -1065,19 +936,8 @@ static void serve_plugin_data(int client_fd)
         status = "404 Not Found";
     }
 
-    char header[256];
-    int header_length = snprintf(
-        header, sizeof(header),
-        "HTTP/1.1 %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n",
-        status, content_type, body_length);
-    if (header_length <= 0 || (size_t)header_length >= sizeof(header))
-    {
-        free(dynamic_body);
-        free(request);
-        return;
-    }
-    if (send_all(client_fd, header, (size_t)header_length, &deadline))
-        (void)send_all(client_fd, dynamic_body ? dynamic_body : response_body, body_length, &deadline);
+    plugin_http_send_response(&connection, status,
+                              dynamic_body ? dynamic_body : response_body, body_length);
     free(dynamic_body);
     free(request);
 }
@@ -1356,7 +1216,7 @@ static int process_shutdown_test(const Config *config)
         (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
         return 0;
     }
-    if (!daemon_running() || request_time_left_ms(&s_shutdown_test.deadline) == 0)
+    if (!daemon_running() || plugin_http_time_left_ms(&s_shutdown_test.deadline) == 0)
     {
         s_shutdown_test.state = 0;
         (void)pthread_cond_broadcast(&s_shutdown_test.changed);
