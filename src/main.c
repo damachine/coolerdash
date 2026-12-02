@@ -43,7 +43,6 @@
 // Include project headers
 #include "device/config.h"
 #include "device/hwreport.h"
-#include "device/profile.h"
 #include "file_io.h"
 #include "device/images.h"
 #include "mods/display.h"
@@ -55,6 +54,7 @@
 #include "srv/cc_conf.h"
 #include "srv/cc_main.h"
 #include "srv/cc_sensor.h"
+#include "srv/device_info.h"
 #include "srv/plugin_http.h"
 #include "srv/update.h"
 
@@ -88,21 +88,6 @@ typedef struct CliOptions
     int hardware_report;
     HardwareReportOptions report;
 } CliOptions;
-
-typedef struct
-{
-    char device_uid[128];
-    char device_name[CONFIG_MAX_STRING_LEN];
-    char firmware_version[CC_FIRMWARE_SIZE];
-    char lcd_channel[CONFIG_MAX_STRING_LEN];
-    char display_shape[32];
-    char display_profile[CONFIG_MAX_STRING_LEN];
-    int screen_width;
-    int screen_height;
-} DeviceInfoSnapshot;
-
-static pthread_mutex_t s_device_info_mutex = PTHREAD_MUTEX_INITIALIZER;
-static DeviceInfoSnapshot s_device_info = {0};
 
 static struct
 {
@@ -152,82 +137,6 @@ static int plugin_image_allowed(const char *path, int background)
 int verbose_logging = 0;
 
 const Config *g_config_ptr = NULL;
-
-static void update_device_info_snapshot(const Config *config)
-{
-    DeviceInfoSnapshot next = {0};
-    const DisplayProfile *stream_profile = stream_active_profile();
-    if (stream_profile)
-    {
-        next.screen_width = stream_profile->native_width;
-        next.screen_height = stream_profile->native_height;
-        cc_safe_strcpy(next.device_name, sizeof(next.device_name),
-                       stream_profile->name);
-        cc_safe_strcpy(next.display_profile, sizeof(next.display_profile),
-                       stream_profile->name);
-        cc_safe_strcpy(next.display_shape, sizeof(next.display_shape),
-                       display_shape_name(stream_profile->shape));
-    }
-    else if (!stream_selected() &&
-             get_cached_lcd_device_data(config, next.device_uid,
-                                   sizeof(next.device_uid), next.device_name,
-                                   sizeof(next.device_name),
-                                   &next.screen_width, &next.screen_height))
-    {
-        cc_safe_strcpy(next.firmware_version, sizeof(next.firmware_version),
-                       get_cached_lcd_firmware_version(config));
-        const char *channel = get_cached_lcd_channel(config);
-        cc_safe_strcpy(next.lcd_channel, sizeof(next.lcd_channel),
-                       channel ? channel : "lcd");
-        const DisplayProfile *profile = resolve_display_profile(
-            0, 0, next.device_name, next.screen_width, next.screen_height);
-        cc_safe_strcpy(next.display_profile, sizeof(next.display_profile),
-                       profile ? profile->name : "legacy fallback");
-        cc_safe_strcpy(next.display_shape, sizeof(next.display_shape),
-                       profile ? display_shape_name(profile->shape)
-                               : is_circular_display_device(
-                                     next.device_name, next.screen_width,
-                                     next.screen_height)
-                                     ? "circular"
-                                     : "rectangular");
-    }
-
-    (void)pthread_mutex_lock(&s_device_info_mutex);
-    s_device_info = next;
-    (void)pthread_mutex_unlock(&s_device_info_mutex);
-}
-
-static size_t write_device_info_json(char *body, size_t body_size)
-{
-    DeviceInfoSnapshot snapshot;
-    (void)pthread_mutex_lock(&s_device_info_mutex);
-    snapshot = s_device_info;
-    (void)pthread_mutex_unlock(&s_device_info_mutex);
-
-    json_t *root = json_pack(
-        "{s:s,s:s,s:s,s:s,s:s,s:s,s:i,s:i}",
-        "device_uid", snapshot.device_uid,
-        "device_name", snapshot.device_name,
-        "firmware_version", snapshot.firmware_version,
-        "lcd_channel", snapshot.lcd_channel,
-        "display_shape", snapshot.display_shape,
-        "display_profile", snapshot.display_profile,
-        "screen_width", snapshot.screen_width,
-        "screen_height", snapshot.screen_height);
-    if (!root)
-        return 0;
-
-    char *payload = json_dumps(root, JSON_COMPACT);
-    json_decref(root);
-    if (!payload)
-        return 0;
-
-    int length = snprintf(body, body_size, "%s\n", payload);
-    free(payload);
-    if (length < 0 || (size_t)length >= body_size)
-        return 0;
-    return (size_t)length;
-}
 
 static char *get_font_families_json(void)
 {
@@ -337,12 +246,10 @@ static char *render_plugin_preview(const char *json, size_t json_length)
         !plugin_image_allowed(preview.paths_image_background, 1))
         return NULL;
 
-    DeviceInfoSnapshot snapshot;
-    (void)pthread_mutex_lock(&s_device_info_mutex);
-    snapshot = s_device_info;
-    (void)pthread_mutex_unlock(&s_device_info_mutex);
-    return render_preview_json(&preview, snapshot.screen_width, snapshot.screen_height,
-                               snapshot.device_name);
+    int width, height;
+    char device_name[CONFIG_MAX_STRING_LEN];
+    device_info_get_display(&width, &height, device_name, sizeof(device_name));
+    return render_preview_json(&preview, width, height, device_name);
 }
 
 static int request_has_image_action_key(const char *request)
@@ -502,7 +409,7 @@ static void serve_plugin_data(int client_fd)
     }
     else if (strncmp(request, "GET /device-info HTTP/", 22) == 0)
     {
-        size_t json_length = write_device_info_json(body, sizeof(body));
+        size_t json_length = device_info_write_json(body, sizeof(body));
         if (json_length > 0)
             body_length = json_length;
     }
@@ -1075,7 +982,7 @@ static void reload_daemon_config(Config *config)
     *config = next;
     int success = activate_display(config, &display);
     cleanup_prepared_display(&display);
-    update_device_info_snapshot(config);
+    device_info_update(config);
     refresh_image_action_key();
     publish_plugin_config(config, 1);
 
@@ -1106,7 +1013,7 @@ static void refresh_device_cache_if_needed(Config *config, time_t *retry_after)
     cc_clear_cache_refresh();
     update_config_from_device(config);
     reset_display_state();
-    update_device_info_snapshot(config);
+    device_info_update(config);
     register_shutdown_image(config);
 }
 
@@ -1150,7 +1057,7 @@ static int run_daemon(Config *config)
             const int was_active = stream_active_profile() != NULL;
             const int64_t deadline_us = stream_draw(config);
             if (was_active != (stream_active_profile() != NULL))
-                update_device_info_snapshot(config);
+                device_info_update(config);
             if (deadline_us)
             {
                 next_time.tv_sec = deadline_us / 1000000;
@@ -1403,7 +1310,7 @@ static void initialize_device_info(Config *config)
     if (daemon_running())
     {
         show_system_diagnostics(config, api_screen_width, api_screen_height);
-        update_device_info_snapshot(config);
+        device_info_update(config);
     }
 }
 
@@ -1515,7 +1422,7 @@ int main(int argc, char **argv)
 
     if (stream_selected())
     {
-        update_device_info_snapshot(&config);
+        device_info_update(&config);
     }
     else
     {
@@ -1535,7 +1442,7 @@ int main(int argc, char **argv)
     if (stream_selected())
     {
         stream_draw(&config);
-        update_device_info_snapshot(&config);
+        device_info_update(&config);
     }
     else
     {
