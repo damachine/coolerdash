@@ -4750,9 +4750,7 @@
                     const icon = document.getElementById('tty_icon').value;
                     if (icon === 'small' || icon === 'off') {
                         if (screen.elements[0]?.type === 'frame') screen.elements.shift();
-                        const prompt = screen.elements.find(element => element.text === '>_');
-                        const heading = screen.elements.find(element => element.text === 'LOAD');
-                        const rowWidgets = screen.elements.filter(element => element !== prompt && element !== heading);
+                        const [prompt, heading, ...rowWidgets] = screen.elements;
                         const centers = rowWidgets.map(element => element.y + element.h / 2);
                         const firstCenter = Math.min(...centers);
                         const span = (Math.max(...centers) - firstCenter) || 1;
