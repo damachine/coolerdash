@@ -1,21 +1,35 @@
 /* SPDX-License-Identifier: MIT */
 #define _POSIX_C_SOURCE 200809L
 
+#include <arpa/inet.h>
 #include <errno.h>
+#include <netinet/in.h>
 #include <poll.h>
+#include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <sys/socket.h>
+#include <unistd.h>
 
+#include "../device/config.h"
 #include "plugin_http.h"
 
 #define PLUGIN_HTTP_TIMEOUT_SECONDS 5
 #define PLUGIN_HTTP_BODY_LIMIT (512U * 1024U)
 
-int plugin_http_begin_request(PluginHttpConnection *connection, int fd, int (*is_running)(void))
+static struct
+{
+    pthread_t thread;
+    int started;
+    uint16_t port;
+    int (*is_running)(void);
+    void (*handle_request)(const PluginHttpConnection *);
+} s_server;
+
+static int begin_request(PluginHttpConnection *connection, int fd, int (*is_running)(void))
 {
     if (clock_gettime(CLOCK_MONOTONIC, &connection->deadline) != 0)
         return 0;
@@ -177,4 +191,91 @@ void plugin_http_send_response(const PluginHttpConnection *connection,
         return;
     if (send_all(connection, header, (size_t)header_length))
         (void)send_all(connection, body, body_length);
+}
+
+static void *run_server(void *unused)
+{
+    (void)unused;
+    int server_fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
+    if (server_fd < 0)
+    {
+        log_message(LOG_WARNING, "Could not create plugin data server: %s",
+                    strerror(errno));
+        return NULL;
+    }
+
+    int reuse = 1;
+    (void)setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+    struct sockaddr_in address;
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_port = htons(s_server.port);
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    if (bind(server_fd, (struct sockaddr *)&address, sizeof(address)) != 0 ||
+        listen(server_fd, 4) != 0)
+    {
+        log_message(LOG_WARNING,
+                    "Could not listen for plugin data on 127.0.0.1:%d: %s",
+                    s_server.port, strerror(errno));
+        close(server_fd);
+        return NULL;
+    }
+
+    log_message(LOG_INFO, "Plugin data available on 127.0.0.1:%d",
+                s_server.port);
+    struct pollfd listener = {.fd = server_fd, .events = POLLIN};
+    while (s_server.is_running())
+    {
+        int ready = poll(&listener, 1, 1000);
+        if (ready < 0)
+        {
+            if (errno == EINTR)
+                continue;
+            break;
+        }
+        if (ready == 0)
+            continue;
+        if (!(listener.revents & POLLIN))
+            break;
+
+        int client_fd = accept(server_fd, NULL, NULL);
+        if (client_fd < 0)
+        {
+            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
+                continue;
+            break;
+        }
+        PluginHttpConnection connection;
+        if (begin_request(&connection, client_fd, s_server.is_running))
+            s_server.handle_request(&connection);
+        close(client_fd);
+    }
+
+    close(server_fd);
+    return NULL;
+}
+
+void plugin_http_server_start(uint16_t port, int (*is_running)(void),
+                              void (*handle_request)(const PluginHttpConnection *))
+{
+    s_server.port = port;
+    s_server.is_running = is_running;
+    s_server.handle_request = handle_request;
+    int result = pthread_create(&s_server.thread, NULL,
+                                run_server, NULL);
+    if (result != 0)
+    {
+        log_message(LOG_WARNING, "Could not start plugin data server: %s",
+                    strerror(result));
+        return;
+    }
+    s_server.started = 1;
+}
+
+void plugin_http_server_join(void)
+{
+    if (!s_server.started)
+        return;
+    (void)pthread_join(s_server.thread, NULL);
+    s_server.started = 0;
 }

@@ -3,6 +3,7 @@
 #define COOLERDASH_PLUGIN_HTTP_H
 
 #include <stddef.h>
+#include <stdint.h>
 #include <time.h>
 
 typedef struct
@@ -12,7 +13,11 @@ typedef struct
     int (*is_running)(void);
 } PluginHttpConnection;
 
-int plugin_http_begin_request(PluginHttpConnection *connection, int fd, int (*is_running)(void));
+/* The daemon starts the server once and joins it after is_running becomes false. */
+void plugin_http_server_start(uint16_t port, int (*is_running)(void),
+                              void (*handle_request)(const PluginHttpConnection *));
+void plugin_http_server_join(void);
+
 int plugin_http_time_left_ms(const struct timespec *deadline);
 
 /* The caller frees the returned buffer. The body points inside it. */

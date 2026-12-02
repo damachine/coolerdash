@@ -21,7 +21,6 @@
 #include <fontconfig/fontconfig.h>
 #include <jansson.h>
 #include <limits.h>
-#include <poll.h>
 #include <pthread.h>
 #include <signal.h>
 #include <stdarg.h>
@@ -30,10 +29,7 @@
 #include <stdlib.h>
 #include <strings.h>
 #include <string.h>
-#include <arpa/inet.h>
-#include <netinet/in.h>
 #include <sys/stat.h>
-#include <sys/socket.h>
 #include <sys/types.h>
 #include <curl/curl.h>
 #include <time.h>
@@ -61,7 +57,7 @@
 
 // Security and performance constants
 #define COOLERDASH_LOCK_NAME ".coolerdash.lock"
-#define UPDATE_PROXY_PORT 11989
+#define PLUGIN_HTTP_PORT 11989
 #define PREVIEW_REQUEST_LIMIT (64U * 1024U)
 #ifndef COOLERDASH_VERSION
 #define COOLERDASH_VERSION "unknown"
@@ -79,8 +75,6 @@ static const char *s_config_path = NULL;
 static char s_display_mode_override[16] = {0};
 static int s_instance_fd = -1;
 static char s_instance_lock_path[CONFIG_MAX_PATH_LEN] = {0};
-static pthread_t s_status_server_thread;
-static int s_status_server_started = 0;
 
 static struct
 {
@@ -329,15 +323,11 @@ static char *queue_shutdown_test_json(const char *body, size_t length,
                   "{\"error\":\"LCD rejected the image\"}");
 }
 
-static void serve_plugin_data(int client_fd)
+static void serve_plugin_data(const PluginHttpConnection *connection)
 {
-    PluginHttpConnection connection;
-    if (!plugin_http_begin_request(&connection, client_fd, daemon_running))
-        return;
-
     size_t content_length;
     const char *request_body;
-    char *request = plugin_http_read_request(&connection, &request_body, &content_length);
+    char *request = plugin_http_read_request(connection, &request_body, &content_length);
     if (!request)
         return;
 
@@ -370,7 +360,7 @@ static void serve_plugin_data(int client_fd)
                                                                 content_length, &code);
                 else if (content_length <= PREVIEW_REQUEST_LIMIT)
                     dynamic_body = queue_shutdown_test_json(request_body,
-                                                            content_length, &code, &connection.deadline);
+                                                            content_length, &code, &connection->deadline);
             }
             if (code == 200)
                 status = "200 OK";
@@ -461,91 +451,10 @@ static void serve_plugin_data(int client_fd)
         status = "404 Not Found";
     }
 
-    plugin_http_send_response(&connection, status,
+    plugin_http_send_response(connection, status,
                               dynamic_body ? dynamic_body : response_body, body_length);
     free(dynamic_body);
     free(request);
-}
-
-static void *run_plugin_data_server(void *unused)
-{
-    (void)unused;
-    int server_fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0);
-    if (server_fd < 0)
-    {
-        log_message(LOG_WARNING, "Could not create plugin data server: %s",
-                    strerror(errno));
-        return NULL;
-    }
-
-    int reuse = 1;
-    (void)setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
-    struct sockaddr_in address;
-    memset(&address, 0, sizeof(address));
-    address.sin_family = AF_INET;
-    address.sin_port = htons(UPDATE_PROXY_PORT);
-    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
-    if (bind(server_fd, (struct sockaddr *)&address, sizeof(address)) != 0 ||
-        listen(server_fd, 4) != 0)
-    {
-        log_message(LOG_WARNING,
-                    "Could not listen for plugin data on 127.0.0.1:%d: %s",
-                    UPDATE_PROXY_PORT, strerror(errno));
-        close(server_fd);
-        return NULL;
-    }
-
-    log_message(LOG_INFO, "Plugin data available on 127.0.0.1:%d",
-                UPDATE_PROXY_PORT);
-    struct pollfd listener = {.fd = server_fd, .events = POLLIN};
-    while (daemon_running())
-    {
-        int ready = poll(&listener, 1, 1000);
-        if (ready < 0)
-        {
-            if (errno == EINTR)
-                continue;
-            break;
-        }
-        if (ready == 0)
-            continue;
-        if (!(listener.revents & POLLIN))
-            break;
-
-        int client_fd = accept(server_fd, NULL, NULL);
-        if (client_fd < 0)
-        {
-            if (errno == EINTR || errno == EAGAIN || errno == EWOULDBLOCK)
-                continue;
-            break;
-        }
-        serve_plugin_data(client_fd);
-        close(client_fd);
-    }
-
-    close(server_fd);
-    return NULL;
-}
-
-static void start_status_server(void)
-{
-    int result = pthread_create(&s_status_server_thread, NULL,
-                                run_plugin_data_server, NULL);
-    if (result != 0)
-    {
-        log_message(LOG_WARNING, "Could not start plugin data server: %s",
-                    strerror(result));
-        return;
-    }
-    s_status_server_started = 1;
-}
-
-static void stop_status_server(void)
-{
-    if (!s_status_server_started)
-        return;
-    (void)pthread_join(s_status_server_thread, NULL);
-    s_status_server_started = 0;
 }
 
 /**
@@ -1142,7 +1051,7 @@ static void perform_cleanup(void)
     log_message(LOG_INFO, "Daemon shutdown initiated");
     __atomic_store_n(&running, 0, __ATOMIC_RELAXED);
     shutdown_test_wake();
-    stop_status_server();
+    plugin_http_server_join();
     shutdown_test_destroy();
     stream_stop();
     image_import_cleanup();
@@ -1234,7 +1143,7 @@ int main(int argc, char **argv)
         goto cleanup;
     refresh_image_action_key();
     publish_plugin_config(&config, 1);
-    start_status_server();
+    plugin_http_server_start(PLUGIN_HTTP_PORT, daemon_running, serve_plugin_data);
 
     if (stream_selected())
     {
