@@ -3247,7 +3247,7 @@
                     var previewConfig = buildConfig({ includeLayouts: false });
                     var result = await requestCairoPreview(JSON.stringify(previewConfig));
                     if (generation !== renderPreviewGeneration) return;
-                    if (['terminal', 'circle-rings'].includes(previewConfig.display.mode) && result.shape)
+                    if (result.shape)
                         setModePreviewShape(result.shape);
                     image.setAttribute('href', result.image);
                     image.style.display = '';

@@ -827,44 +827,32 @@ static char *render_preview_json(const char *json, size_t json_length)
     if (snapshot.screen_height > 0 && (use_device_size || preview.display_height == 0))
         preview.display_height = (uint16_t)snapshot.screen_height;
     preview.preview_render = 1;
-    const int native_preview = !display_uses_sensor_slots(&preview);
-    if (native_preview)
-    {
-        if (!preview.display_width)
-            preview.display_width = 240;
-        if (!preview.display_height)
-            preview.display_height = 240;
-    }
+    if (!preview.display_width)
+        preview.display_width = 240;
+    if (!preview.display_height)
+        preview.display_height = 240;
 
     char *image = NULL;
     if (render_display_preview(&preview, snapshot.device_name))
-        image = native_preview ? rendered_png_data_uri(image_path) : image_file_preview_data_uri(image_path);
+        image = rendered_png_data_uri(image_path);
     unlink(image_path);
     if (!image)
         return NULL;
 
-    json_t *root;
-    if (native_preview)
-    {
-        ScalingParams params = {0};
-        calculate_scaling_params(&preview, &params, snapshot.device_name);
-        root = json_pack("{s:s,s:i,s:i,s:s}", "image", image,
-                         "width", (int)preview.display_width, "height", (int)preview.display_height,
-                         "shape", display_shape_name(params.shape));
-        if (root && custom_mode && screen->arrangement == CUSTOM_COLUMNS)
-        {
-            if (json_object_set_new(root, "boxes", preview_layout_boxes(&preview, &params, screen)) != 0)
-            {
-                json_decref(root);
-                root = NULL;
-            }
-        }
-    }
-    else
-        root = json_pack("{s:s}", "image", image);
+    ScalingParams params = {0};
+    calculate_scaling_params(&preview, &params, snapshot.device_name);
+    json_t *root = json_pack("{s:s,s:i,s:i,s:s}", "image", image,
+                             "width", (int)preview.display_width, "height", (int)preview.display_height,
+                             "shape", display_shape_name(params.shape));
     free(image);
     if (!root)
         return NULL;
+    if (custom_mode && screen->arrangement == CUSTOM_COLUMNS &&
+        json_object_set_new(root, "boxes", preview_layout_boxes(&preview, &params, screen)) != 0)
+    {
+        json_decref(root);
+        return NULL;
+    }
     char *payload = json_dumps(root, JSON_COMPACT);
     json_decref(root);
     return payload;
