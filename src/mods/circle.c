@@ -171,9 +171,8 @@ int paint_circle_overlay(cairo_t *cr, const struct Config *config,
     if (config->display_rotation == 0 || params->is_circular)
         draw_sensor_ring_for_slot(cr, config, data, params,
                                   get_slot_value_by_index(config, slot));
-    paint_circle_sensor(cr, config, params, data, get_slot_value_by_index(config, slot),
-                        get_slot_name_by_index(slot));
-    return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
+    return paint_circle_sensor(cr, config, params, data, get_slot_value_by_index(config, slot),
+                              get_slot_name_by_index(slot));
 }
 
 /**
@@ -201,11 +200,9 @@ int render_circle_preview(const struct Config *config,
         const char *label = get_slot_label(config, data, slot_value, short_name);
         float temp = get_slot_temperature(data, slot_value);
         log_message(LOG_INFO,
-                    "Circle mode: slot=%s label=%s temp=%.1f extra_info=%s font=%s",
+                    "Circle mode: slot=%s label=%s temp=%.1f font=%s",
                     slot_value ? slot_value : "none",
                     label ? label : "unknown", temp,
-                    (config->circle_show_frequency || config->circle_show_watts ||
-                     config->circle_show_rpm) ? "on" : "off",
                     config->font_face[0] ? config->font_face : "default");
     }
 

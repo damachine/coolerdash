@@ -2,6 +2,8 @@
 #ifndef COOLERDASH_CIRCLE_TEXT_H
 #define COOLERDASH_CIRCLE_TEXT_H
 
+#include <stdbool.h>
+
 #include "display.h"
 
 typedef struct
@@ -18,7 +20,8 @@ typedef struct
     cairo_text_extents_t percent_ext;
 } DutyLayout;
 
-int circle_extra_info_text(const Config *config, const monitor_sensor_data_t *data,
+int circle_extra_info_text(const bool readings[SENSOR_CATEGORY_FREQ + 1],
+                           const monitor_sensor_data_t *data,
                            const char *slot_value, char *buf, size_t buf_size);
 int circle_extra_info_line2(const monitor_sensor_data_t *data, const char *slot_value,
                             char *buf, size_t buf_size);

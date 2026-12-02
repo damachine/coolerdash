@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MIT */
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -8,42 +9,91 @@
 #include "bar.h"
 #include "circle_text.h"
 
-void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams *params,
-                         const monitor_sensor_data_t *data, const char *slot_value,
-                         const char *slot_name)
+typedef struct
+{
+    bool bar;
+    bool label;
+    bool readings[SENSOR_CATEGORY_FREQ + 1];
+} CircleWidgets;
+
+static CircleWidgets circle_widgets;
+static pthread_once_t circle_preset_once = PTHREAD_ONCE_INIT;
+
+static void load_circle_preset(void)
+{
+    CustomLayout preset;
+    if (!load_layout_preset("circle", &preset))
+        return;
+    if (preset.screen_count != 1)
+        goto invalid;
+
+    CircleWidgets widgets = {0};
+    const CustomScreen *screen = &preset.screens[0];
+    for (int i = 0; i < screen->count; i++)
+    {
+        const CustomElement *element = &screen->elements[i];
+        bool *present;
+        if (element->type == CUSTOM_VALUE)
+            present = &widgets.readings[element->channel];
+        else if (element->type == CUSTOM_BAR)
+            present = &widgets.bar;
+        else if (element->type == CUSTOM_TEXT)
+            present = &widgets.label;
+        else
+            goto invalid;
+        if (*present)
+            goto invalid;
+        *present = true;
+    }
+    if (!widgets.readings[SENSOR_CATEGORY_TEMP])
+        goto invalid;
+
+    circle_widgets = widgets;
+    return;
+
+invalid:
+    log_message(LOG_ERROR, "Circle layout preset requires one screen with a temperature and optional unique readings, label and bar");
+}
+
+int paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams *params,
+                        const monitor_sensor_data_t *data, const char *slot_value,
+                        const char *slot_name)
 {
     if (!cr || !config || !params || !data)
-        return;
+        return 0;
+
+    pthread_once(&circle_preset_once, load_circle_preset);
+    const bool *readings = circle_widgets.readings;
+    if (!readings[SENSOR_CATEGORY_TEMP])
+        return 0;
 
     LayoutContext geometry = {0};
-    if (!calculate_layout_context(config, params, &geometry))
-        return;
-
-    // Skip if slot is not active
-    if (!slot_is_active(slot_value))
-        return;
+    if (!calculate_layout_context(config, params, &geometry) ||
+        !slot_is_active(slot_value))
+        return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 
     // Get temperature and label for current slot
     const float temp_value = get_slot_temperature(data, slot_value);
     char short_name[SENSOR_DEVICE_NAME_LEN];
-    const char *label_text = get_slot_label(config, data, slot_value, short_name);
+    const char *label_text = circle_widgets.label
+        ? get_slot_label(config, data, slot_value, short_name) : NULL;
     const float max_temp = get_slot_max_scale(config, slot_value);
     const int centered = strcmp(config->circle_layout, "centered") == 0;
 
     char extra_buf[64] = {0};
     char line2_buf[64] = {0};
     const int has_extra_line =
-        circle_extra_info_text(config, data, slot_value, extra_buf, sizeof(extra_buf));
+        circle_extra_info_text(readings, data, slot_value, extra_buf, sizeof(extra_buf));
     const int has_rpm_line =
-        config->circle_show_rpm &&
+        readings[SENSOR_CATEGORY_RPM] &&
         circle_extra_info_line2(data, slot_value, line2_buf, sizeof(line2_buf));
     const int extra_lines = has_extra_line + has_rpm_line;
-    const int adaptive = !config->circle_show_bar || !config->circle_show_load ||
-                         !config->circle_show_frequency || !config->circle_show_watts ||
-                         !config->circle_show_rpm;
+    const int adaptive = !circle_widgets.bar || !readings[SENSOR_CATEGORY_DUTY] ||
+                         !readings[SENSOR_CATEGORY_FREQ] || !readings[SENSOR_CATEGORY_WATTS] ||
+                         !readings[SENSOR_CATEGORY_RPM];
 
     int effective_bar_width = params->safe_bar_width;
-    const int bar_height = config->circle_show_bar
+    const int bar_height = circle_widgets.bar
         ? get_scaled_slot_bar_height(config, params, slot_name)
         : 0;
     int bar_x = (int)lround(params->safe_content_margin);
@@ -91,7 +141,7 @@ void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams 
 
     const Color *value_color = &config->font_color_temp;
 
-    if (config->circle_show_bar)
+    if (circle_widgets.bar)
     {
         const LayoutBox box = {bar_x, bar_y, effective_bar_width, bar_height};
         const int fill_width = calculate_temp_fill_width(temp_value, effective_bar_width, max_temp);
@@ -131,7 +181,7 @@ void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams 
                                      row_width, value_box_height, 1,
                                      0, &natural_value_layout);
         DutyLayout duty_layout = {0};
-        if (config->circle_show_load)
+        if (readings[SENSOR_CATEGORY_DUTY])
             circle_duty_layout(cr, config, params, data, slot_value,
                                   row_width, value_box_height,
                                   natural_value_layout.font_size * 0.5,
@@ -173,7 +223,7 @@ void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams 
         }
 
         cairo_save(cr);
-        if ((centered || !config->circle_show_load) &&
+        if ((centered || !readings[SENSOR_CATEGORY_DUTY]) &&
             !duty_layout.active && natural_value_layout.active)
         {
             const double block_width = natural_value_layout.block_right -
@@ -290,8 +340,8 @@ void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams 
     }
 
     // Draw extra info (freq/watts/RPM) below the label if enabled
-    if (config->circle_show_frequency || config->circle_show_watts ||
-        config->circle_show_rpm)
+    if (readings[SENSOR_CATEGORY_FREQ] || readings[SENSOR_CATEGORY_WATTS] ||
+        readings[SENSOR_CATEGORY_RPM])
     {
 
         if (verbose_logging)
@@ -414,4 +464,5 @@ void paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams 
             }
         }
     }
+    return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 }

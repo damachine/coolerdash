@@ -131,11 +131,6 @@ static void set_device_detection_defaults(Config *config)
  */
 void config_set_builtin_elements(Config *config)
 {
-    config->circle_show_load = 1;
-    config->circle_show_rpm = 1;
-    config->circle_show_watts = 1;
-    config->circle_show_frequency = 1;
-    config->circle_show_bar = 1;
     config->split_ring_by_sensor = strcmp(config->display_mode, "split") == 0;
     config->sensor_ring_enabled = 0;
 }

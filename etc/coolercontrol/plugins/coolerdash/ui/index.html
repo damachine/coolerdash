@@ -3185,22 +3185,17 @@
             document.getElementById('mode_preview_split').innerHTML = split;
 
             var centered = document.getElementById('circle_layout').value === 'centered';
-            var load = shown('circle_show_load');
-            var withBar = shown('circle_show_bar');
-            var lines = [];
-            var info = [];
-            if (shown('circle_show_frequency')) info.push('4.8<tspan font-size="17"> GHz</tspan>');
-            if (shown('circle_show_watts')) info.push('164<tspan font-size="17"> W</tspan>');
-            if (info.length) lines.push(info.join('  '));
-            if (shown('circle_show_rpm')) lines.push('1759<tspan font-size="17"> RPM</tspan>');
-            var barY = 186 - lines.length * 34 - (withBar ? 10 : 0);
+            var lines = [
+                '4.8<tspan font-size="17"> GHz</tspan>  164<tspan font-size="17"> W</tspan>',
+                '1759<tspan font-size="17"> RPM</tspan>'
+            ];
+            var barY = 108;
             var valueY = barY - 12;
-            var labelY = barY + (withBar ? 24 : 0) + 31;
-            var size = load ? 78 : Math.min(106, 64 + (2 - lines.length) * 14 + (withBar ? 0 : 12));
-            var circle = load ? text(6, valueY, 42, '80<tspan font-size="22" dy="-13">%</tspan>') : '';
-            circle += text(load ? 100 : 112, valueY, size, '80', load ? 'start' : 'middle');
-            circle += text(load ? 214 : 112 + size * 0.74, valueY - size * 0.44, 26, '°');
-            if (withBar) circle += bar(barY, 'cpu', 80, 160);
+            var labelY = barY + 24 + 31;
+            var circle = text(6, valueY, 42, '80<tspan font-size="22" dy="-13">%</tspan>');
+            circle += text(100, valueY, 78, '80');
+            circle += text(214, valueY - 78 * 0.44, 26, '°');
+            circle += bar(barY, 'cpu', 80, 160);
             circle += text(centered ? 120 : 6, labelY, 22, 'Intel(R) Core(TM)', centered ? 'middle' : 'start', '#bfbfbf');
             lines.forEach(function (line, i) {
                 circle += text(centered ? 120 : 6, labelY + 31 + i * 26, 26, line, centered ? 'middle' : 'start');
@@ -4542,9 +4537,8 @@
                         applySensorThresholds(widget, widget.source, sensors[widget.source]);
             }
 
-            function circleDetails(widgets, channels, slot, textStyle) {
+            function circleDetails(widgets, slot, textStyle) {
                 return widgets.filter(({ channel }) => {
-                    if (!channels.includes(channel)) return false;
                     if (slot === 'liquid') return channel === 'rpm';
                     return channel !== 'duty' || slot === 'cpu' || slot === 'gpu';
                 }).map((element, index) => {
@@ -4567,20 +4561,16 @@
                 const interval = copyCurrent
                     ? document.querySelector('[name="display.circle_switch_interval"]').valueAsNumber
                     : undefined;
-                const shows = option => FACTORY_DEFAULTS.display['circle_show_' + option];
-                const bars = shows('bar');
-                const channels = Object.entries({ duty: 'load', freq: 'frequency', watts: 'watts', rpm: 'rpm' })
-                    .filter(([, option]) => shows(option)).map(([channel]) => channel);
                 const centered = (copyCurrent ? document.getElementById('circle_layout').value :
                     FACTORY_DEFAULTS.display.circle_layout) === 'centered';
                 const labelStyle = { font, color: labelColor, align: centered ? 'center' : 'left' };
-                const valueStyle = { font, color: valueColor,
-                    align: centered || !channels.includes('duty') ? 'center' : 'right' };
                 const sensors = copyCurrent ? collectSensorConfigsFromDOM() : {};
                 const layout = await loadPreset('circle');
                 const screen = layout.screens[0];
                 const details = screen.elements.filter(element => element.channel);
-                const primary = screen.elements.filter(element => !element.channel && (bars || element.type !== 'bar'));
+                const primary = screen.elements.filter(element => !element.channel);
+                const hasDuty = details.some(element => element.channel === 'duty');
+                const valueStyle = { font, color: valueColor, align: centered || !hasDuty ? 'center' : 'right' };
                 const duration = integer(interval, 1, 60) ? interval : screen.duration;
                 const names = { cpu: 'CPU', gpu: 'GPU', liquid: 'LIQ' };
                 layout.screens = slots.map(slot => {
@@ -4594,7 +4584,7 @@
                         if (gauge(element.type)) return copySensorBar(element, slot, sensor);
                         return { ...element, ...valueStyle, source: slot };
                     });
-                    elements.push(...circleDetails(details, channels, slot, labelStyle));
+                    elements.push(...circleDetails(details, slot, labelStyle));
                     return { duration, elements };
                 });
                 if (!layout.screens.length) layout.screens.push({ duration, elements: [] });

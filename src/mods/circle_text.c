@@ -38,73 +38,46 @@ static int format_freq_watts(const sensor_entry_t *freq,
  *   GPU → freq + watts ("XXXX MHz  XXW")
  *   Liquid → RPM ("XXXX RPM")
  *   Dynamic → tries freq, then watts, then RPM
+ * @param readings Channels present in the Circle preset
  * @param data Sensor data collection
  * @param slot_value Slot configuration value
  * @param buf Output buffer
  * @param buf_size Output buffer size
  * @return 1 if text was written, 0 if no data available
  */
-int circle_extra_info_text(const Config *config,
-                               const monitor_sensor_data_t *data,
-                               const char *slot_value,
-                               char *buf, size_t buf_size)
+int circle_extra_info_text(const bool readings[SENSOR_CATEGORY_FREQ + 1],
+                           const monitor_sensor_data_t *data,
+                           const char *slot_value, char *buf, size_t buf_size)
 {
-    if (!config || !data || !slot_value || !buf || buf_size == 0)
+    if (!data || !slot_value || !buf || buf_size == 0)
         return 0;
 
     buf[0] = '\0';
 
-    if (strcmp(slot_value, "cpu") == 0)
-    {
-        const sensor_entry_t *freq = find_channel_sensor_for_slot(
-            data, slot_value, SENSOR_CATEGORY_FREQ);
-        if (!config->circle_show_frequency) freq = NULL;
-        const sensor_entry_t *watts = find_channel_sensor_for_slot(
-            data, slot_value, SENSOR_CATEGORY_WATTS);
-        if (!config->circle_show_watts) watts = NULL;
-        return format_freq_watts(freq, watts, buf, buf_size);
-    }
-
-    if (strcmp(slot_value, "gpu") == 0)
-    {
-        const sensor_entry_t *freq = find_channel_sensor_for_slot(
-            data, slot_value, SENSOR_CATEGORY_FREQ);
-        if (!config->circle_show_frequency) freq = NULL;
-        const sensor_entry_t *watts = find_channel_sensor_for_slot(
-            data, slot_value, SENSOR_CATEGORY_WATTS);
-        if (!config->circle_show_watts) watts = NULL;
-        return format_freq_watts(freq, watts, buf, buf_size);
-    }
-
     if (strcmp(slot_value, "liquid") == 0)
     {
-        const sensor_entry_t *rpm = find_liquid_pump_rpm(data);
-        if (!config->circle_show_rpm || !rpm)
+        const sensor_entry_t *rpm = readings[SENSOR_CATEGORY_RPM] ? find_liquid_pump_rpm(data) : NULL;
+        if (!rpm)
             return 0;
         snprintf(buf, buf_size, "%.0f RPM", rpm->value);
         return 1;
     }
 
-    /* Dynamic slot: try freq → watts → rpm */
-    const sensor_entry_t *s = find_channel_sensor_for_slot(
-        data, slot_value, SENSOR_CATEGORY_FREQ);
-    if (s && config->circle_show_frequency)
-    {
-        format_frequency_mhz(buf, buf_size, s->value);
-        return 1;
-    }
+    const int processor = strcmp(slot_value, "cpu") == 0 || strcmp(slot_value, "gpu") == 0;
+    const sensor_entry_t *freq = readings[SENSOR_CATEGORY_FREQ]
+        ? find_channel_sensor_for_slot(data, slot_value, SENSOR_CATEGORY_FREQ) : NULL;
+    if (freq && !processor)
+        return format_freq_watts(freq, NULL, buf, buf_size);
+    const sensor_entry_t *watts = readings[SENSOR_CATEGORY_WATTS]
+        ? find_channel_sensor_for_slot(data, slot_value, SENSOR_CATEGORY_WATTS) : NULL;
+    if (processor || watts)
+        return format_freq_watts(freq, watts, buf, buf_size);
 
-    s = find_channel_sensor_for_slot(data, slot_value, SENSOR_CATEGORY_WATTS);
-    if (s && config->circle_show_watts)
+    const sensor_entry_t *rpm = readings[SENSOR_CATEGORY_RPM]
+        ? find_channel_sensor_for_slot(data, slot_value, SENSOR_CATEGORY_RPM) : NULL;
+    if (rpm)
     {
-        snprintf(buf, buf_size, "%.0fW", s->value);
-        return 1;
-    }
-
-    s = find_channel_sensor_for_slot(data, slot_value, SENSOR_CATEGORY_RPM);
-    if (s && config->circle_show_rpm)
-    {
-        snprintf(buf, buf_size, "%.0f RPM", s->value);
+        snprintf(buf, buf_size, "%.0f RPM", rpm->value);
         return 1;
     }
 

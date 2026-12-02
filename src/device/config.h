@@ -108,11 +108,6 @@ typedef struct Config
     char display_background_image_fit[16];
     uint16_t circle_switch_interval;
     char circle_layout[16]; // "classic" or "centered"
-    int circle_show_load;
-    int circle_show_rpm;
-    int circle_show_watts;
-    int circle_show_frequency;
-    int circle_show_bar;
     int split_ring_by_sensor;
     int sensor_ring_enabled;
     char sensor_ring_sensor[CONFIG_MAX_SENSOR_SLOT_LEN];
