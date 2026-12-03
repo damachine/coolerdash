@@ -556,7 +556,7 @@ const json_t *cc_find_lcd_device(const Config *config, const json_t *devices)
 /**
  * @brief Configure CURL options for device cache request.
  */
-static int configure_device_cache_curl(CURL *curl, const char *token,
+static int configure_device_cache_curl(CURL *curl, const Config *config,
                                         const char *url,
                                         http_response *chunk,
                                         struct curl_slist **headers)
@@ -570,12 +570,12 @@ static int configure_device_cache_curl(CURL *curl, const char *token,
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, CC_REQUEST_TIMEOUT_SECONDS);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 
-    if (!token[0])
+    if (!config->access_token[0])
         return 0;
 
     char bearer[CC_BEARER_HEADER_SIZE];
     const int length = snprintf(bearer, sizeof(bearer), "Authorization: Bearer %s",
-                                token);
+                                config->access_token);
     if (length < 0 || (size_t)length >= sizeof(bearer))
         return 0;
 
@@ -675,16 +675,18 @@ void cc_set_device_cache(const json_t *devices, const json_t *lcd)
 /**
  * @brief Use the candidate configuration for a device API request.
  */
-static long request_device_data(const char *address, const char *token, const char *path,
-                                http_response *chunk, int local_only, int check_write,
-                                long timeout_ms)
+static long request_device_data(const Config *config, const char *path,
+                                http_response *chunk, int local_only, int check_write)
 {
+    if (!config)
+        return 0;
+
     CURL *curl = curl_easy_init();
     if (!curl)
         return 0;
 
     char url[512];
-    int ret = snprintf(url, sizeof(url), "%s%s", address, path);
+    int ret = snprintf(url, sizeof(url), "%s%s", config->daemon_address, path);
     if (ret >= (int)sizeof(url) || ret < 0)
     {
         curl_easy_cleanup(curl);
@@ -697,7 +699,7 @@ static long request_device_data(const char *address, const char *token, const ch
         return 0;
     }
     struct curl_slist *headers = NULL;
-    if (!configure_device_cache_curl(curl, token, url, chunk, &headers))
+    if (!configure_device_cache_curl(curl, config, url, chunk, &headers))
     {
         curl_slist_free_all(headers);
         cc_cleanup_response_buffer(chunk);
@@ -706,8 +708,6 @@ static long request_device_data(const char *address, const char *token, const ch
     }
     if (local_only)
         curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
-    if (timeout_ms > 0)
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, timeout_ms);
 
     if (check_write)
     {
@@ -722,7 +722,8 @@ static long request_device_data(const char *address, const char *token, const ch
         headers = json;
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
         curl_easy_setopt(curl, CURLOPT_CUSTOMREQUEST, "PUT");
-        /* The null body is rejected before changing the LCD, after authorization. */
+        /* LcdSettings requires an object. The extractor rejects null before
+         * the handler can change the LCD, after write authorization. */
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, "null");
     }
 
@@ -753,8 +754,7 @@ int cc_verify_lcd_write_access(const Config *config, const json_t *lcd)
         return 0;
 
     http_response chunk = {0};
-    long status = request_device_data(config->daemon_address, config->access_token,
-                                      path, &chunk, 0, 1, 0);
+    long status = request_device_data(config, path, &chunk, 0, 1);
     cc_cleanup_response_buffer(&chunk);
     if (status == 400 || status == 422)
         return 1;
@@ -763,52 +763,10 @@ int cc_verify_lcd_write_access(const Config *config, const json_t *lcd)
     return 0;
 }
 
-int cc_read_lcd_brightness(const char *address, const char *token, const char *uid,
-                           const char *channel, int *brightness, long timeout_ms)
-{
-    char path[CC_URL_SIZE];
-    int length = snprintf(path, sizeof(path), "/devices/%s/settings", uid);
-    if (length < 0 || (size_t)length >= sizeof(path))
-        return 0;
-
-    http_response response = {0};
-    long status = request_device_data(address, token, path, &response, 0, 0, timeout_ms);
-    json_t *root = status == 200 ?
-                   json_loadb(response.data, response.size, JSON_REJECT_DUPLICATES, NULL) : NULL;
-    cc_cleanup_response_buffer(&response);
-    const json_t *settings = json_object_get(root, "settings");
-    if (!json_is_array(settings))
-    {
-        json_decref(root);
-        return 0;
-    }
-
-    json_t *setting;
-    size_t index;
-    *brightness = -1;
-    json_array_foreach(settings, index, setting)
-    {
-        const char *name = json_string_value(json_object_get(setting, "channel_name"));
-        if (!name || strcmp(name, channel) != 0)
-            continue;
-
-        const json_t *value = json_object_get(json_object_get(setting, "lcd"), "brightness");
-        if (json_is_integer(value) && json_integer_value(value) >= 0 &&
-            json_integer_value(value) <= 100)
-            *brightness = (int)json_integer_value(value);
-        break;
-    }
-    json_decref(root);
-    return 1;
-}
-
 json_t *cc_fetch_devices(const Config *config, int local_only)
 {
-    if (!config)
-        return NULL;
     http_response chunk = {0};
-    if (request_device_data(config->daemon_address, config->access_token,
-                            "/devices", &chunk, local_only, 0, 0) != 200)
+    if (request_device_data(config, "/devices", &chunk, local_only, 0) != 200)
     {
         cc_cleanup_response_buffer(&chunk);
         return NULL;
@@ -910,8 +868,7 @@ const DisplayProfile *cc_released_lcd_profile(const Config *config,
     http_response response = {0};
     char path[CC_URL_SIZE];
     snprintf(path, sizeof(path), "/devices/%s/settings", uid);
-    if (request_device_data(config->daemon_address, config->access_token,
-                            path, &response, 1, 0, 0) != 200)
+    if (request_device_data(config, path, &response, 1, 0) != 200)
     {
         cc_cleanup_response_buffer(&response);
         return NULL;

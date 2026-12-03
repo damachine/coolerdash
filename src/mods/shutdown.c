@@ -40,12 +40,11 @@ static const char *resolve_shutdown_image_path(const Config *config)
 static int register_oriented_shutdown_image(const Config *config,
                                             const char *source_path,
                                             const char *device_uid,
-                                            int device_width, int device_height,
-                                            int save_preview)
+                                            int device_width, int device_height)
 {
     if (config->display_rotation == 0)
         return register_lcd_shutdown_image_with_cc(config, source_path,
-                                                    device_uid, save_preview);
+                                                    device_uid);
 
     const int width = device_width > 0 ? device_width : config->display_width;
     const int height = device_height > 0 ? device_height : config->display_height;
@@ -73,20 +72,20 @@ static int register_oriented_shutdown_image(const Config *config,
     free(resolved);
     if (success)
         success = register_lcd_shutdown_image_with_cc(config, rotated_path,
-                                                       device_uid, save_preview);
+                                                       device_uid);
     else
         log_message(LOG_ERROR, "Cannot rotate shutdown image: %s", source_path);
     unlink(rotated_path);
     return success;
 }
 
-int register_shutdown_image(const Config *config, int save_preview)
+void register_shutdown_image(const Config *config)
 {
     if (cc_is_stopping())
-        return 0;
+        return;
     const char *path = resolve_shutdown_image_path(config);
     if (!path)
-        return 0;
+        return;
 
     char uid[CC_UID_SIZE] = {0};
     int width = 0, height = 0;
@@ -94,9 +93,8 @@ int register_shutdown_image(const Config *config, int save_preview)
     {
         if (strcmp(path, DEFAULT_SHUTDOWN_IMAGE_PATH) != 0)
             log_message(LOG_INFO, "Registering custom shutdown image with CoolerControl: %s", path);
-        return register_oriented_shutdown_image(config, path, uid, width, height, save_preview);
+        register_oriented_shutdown_image(config, path, uid, width, height);
     }
     else if (!cc_is_stopping())
         log_message(LOG_WARNING, "Skipping shutdown image registration because no LCD device UID was cached");
-    return 0;
 }

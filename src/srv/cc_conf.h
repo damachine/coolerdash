@@ -80,8 +80,6 @@ const DisplayProfile *cc_released_lcd_profile(const struct Config *config,
 int init_device_cache(const struct Config *config);
 int cc_refresh_device_cache(const struct Config *config);
 int cc_verify_lcd_write_access(const struct Config *config, const json_t *lcd);
-int cc_read_lcd_brightness(const char *address, const char *token, const char *uid,
-                           const char *channel, int *brightness, long timeout_ms);
 
 /**
  * @brief Update config with device screen dimensions (only if not set in

@@ -25,7 +25,6 @@
 #define CONFIG_MAX_TOKEN_LEN 64
 #define CONFIG_MAX_PATH_LEN 512
 #define CONFIG_MAX_PATTERN_LIST_LEN 512
-#define CONFIG_LCD_UPDATE_ID_SIZE 17
 #ifndef DEFAULT_COOLERDASH_PLUGIN_DIR
 #define DEFAULT_COOLERDASH_PLUGIN_DIR "/var/lib/coolercontrol/plugins/coolerdash"
 #endif
@@ -102,9 +101,6 @@ typedef struct Config
     uint16_t display_height;
     float display_refresh_interval;
     uint8_t lcd_brightness;
-    char lcd_update_id[CONFIG_LCD_UPDATE_ID_SIZE];
-    int lcd_update_brightness; /* -1 keeps the brightness stored in CoolerControl. */
-    int lcd_update_status; /* Zero while pending, positive on success, negative on failure. */
     uint16_t display_rotation; // Clockwise software rotation, 0..359 degrees
     TtyIcon tty_icon;
     char display_mode[16];
@@ -205,8 +201,7 @@ void load_saved_plugin_token(Config *config, const char *config_path);
 
 /** @brief Persist a verified token and remove it from the shared config under a write lease. */
 int commit_plugin_token(const Config *config, const char *config_path);
-int save_image_action_key(const char *config_path, const char *key,
-                          const char *completed_lcd_update);
+int save_image_action_key(const char *config_path, const char *key);
 
 /**
  * @brief Load configuration without normalizing or writing config/credentials.

@@ -36,16 +36,13 @@ static struct
 } s_plugin_config;
 static pthread_mutex_t s_plugin_config_mutex = PTHREAD_MUTEX_INITIALIZER;
 
-void plugin_api_refresh_image_action_key(const char *config_path, Config *config)
+void plugin_api_refresh_image_action_key(const char *config_path)
 {
     char key[IMAGE_NONCE_SIZE] = {0};
-    const char *completed = config->lcd_update_status > 0 ? config->lcd_update_id : NULL;
-    if (!generate_image_nonce(key) || !save_image_action_key(config_path, key, completed))
+    if (!generate_image_nonce(key) || !save_image_action_key(config_path, key))
     {
         key[0] = '\0';
         log_message(LOG_WARNING, "Image actions unavailable: could not publish authorization in config.json");
-        if (completed && completed[0])
-            config->lcd_update_status = -1;
     }
     (void)pthread_mutex_lock(&s_plugin_config_mutex);
     SAFE_STRCPY(s_plugin_config.image_action_key, key);
@@ -341,16 +338,9 @@ void plugin_api_handle_request(const PluginHttpConnection *connection)
             }
         }
     }
-    else if (strncmp(request, "GET /device-info HTTP/", 22) == 0 ||
-             strncmp(request, "GET /device-info?brightness HTTP/", 33) == 0)
+    else if (strncmp(request, "GET /device-info HTTP/", 22) == 0)
     {
-        long timeout = 0;
-        if (request[sizeof("GET /device-info") - 1] == '?')
-        {
-            const int remaining = plugin_http_time_left_ms(&connection->deadline);
-            timeout = remaining > 1550 ? 1500 : remaining - 50;
-        }
-        size_t json_length = device_info_write_json(body, sizeof(body), timeout);
+        size_t json_length = device_info_write_json(body, sizeof(body));
         if (json_length > 0)
             body_length = json_length;
     }

@@ -84,9 +84,9 @@ int send_image_to_lcd(const struct Config *config, const char *image_path,
 int send_gif_to_lcd(const struct Config *config, const char *path,
                     const char *device_uid);
 
-/** @brief Register the shutdown image and, when requested, save it as the LCD preview. */
+/** @brief Register shutdown image with CC's native LCD shutdown image API (startup). */
 int register_lcd_shutdown_image_with_cc(const struct Config *config,
                                         const char *image_path,
-                                        const char *device_uid, int save_preview);
+                                        const char *device_uid);
 
 #endif // CC_MAIN_H

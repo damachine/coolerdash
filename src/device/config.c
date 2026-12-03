@@ -933,8 +933,7 @@ int commit_plugin_token(const Config *config, const char *config_path)
 }
 
 /* CoolerControl serves this file through its authenticated plugin config API. */
-int save_image_action_key(const char *config_path, const char *key,
-                          const char *completed_lcd_update)
+int save_image_action_key(const char *config_path, const char *key)
 {
     char *target = config_path ? realpath(config_path, NULL) : NULL;
     if (!target)
@@ -946,9 +945,6 @@ int save_image_action_key(const char *config_path, const char *key,
     if (fd >= 0)
     {
         json_t *root = json_loadfd(fd, JSON_REJECT_DUPLICATES, NULL);
-        const char *id = json_string_value(json_object_get(json_object_get(root, "lcd_update"), "id"));
-        if (completed_lcd_update && id && strcmp(id, completed_lcd_update) == 0)
-            json_object_del(root, "lcd_update");
         saved = json_object_set_new(root, "image_action_key", json_string(key)) == 0 &&
                 dump_json_atomically(target, root, &original, fd, 0600);
         json_decref(root);
@@ -1565,7 +1561,6 @@ static int load_plugin_config_internal(Config *config, const char *json_path,
     memset(config, 0, sizeof(Config));
     /* Brightness accepts zero, so initialize its default before JSON loading. */
     config->lcd_brightness = 80;
-    config->lcd_update_brightness = -1;
     config->layout_bar_height = CONFIG_LAYOUT_U16_UNSET;
     config->layout_bar_height_1 = CONFIG_LAYOUT_U16_UNSET;
     config->layout_bar_height_2 = CONFIG_LAYOUT_U16_UNSET;
@@ -1599,17 +1594,6 @@ static int load_plugin_config_internal(Config *config, const char *json_path,
             load_paths_from_json(root, config);
             load_device_detection_from_json(root, config);
             load_display_from_json(root, config);
-            const json_t *lcd_update = json_object_get(root, "lcd_update");
-            const char *id = json_string_value(json_object_get(lcd_update, "id"));
-            if (id && strlen(id) == sizeof(config->lcd_update_id) - 1 &&
-                strspn(id, "0123456789abcdef") == sizeof(config->lcd_update_id) - 1)
-            {
-                SAFE_STRCPY(config->lcd_update_id, id);
-                const json_t *brightness = json_object_get(lcd_update, "brightness");
-                if (json_is_integer(brightness) && json_integer_value(brightness) >= 0 &&
-                    json_integer_value(brightness) <= 100)
-                    config->lcd_update_brightness = (int)json_integer_value(brightness);
-            }
             load_layout_from_json(root, config);
             load_colors_from_json(root, config);
             load_font_from_json(root, config);
