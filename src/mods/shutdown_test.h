@@ -2,7 +2,6 @@
 #ifndef COOLERDASH_SHUTDOWN_TEST_H
 #define COOLERDASH_SHUTDOWN_TEST_H
 
-#include <signal.h>
 #include <time.h>
 
 struct Config;
@@ -26,7 +25,6 @@ ShutdownTestResult shutdown_test_submit(const char *path, int rotation,
 
 /* The render thread owns the CoolerControl session. */
 void shutdown_test_process(const struct Config *config);
-void shutdown_test_wait_for_render(const struct timespec *deadline,
-                                   const volatile sig_atomic_t *reload_pending);
+void shutdown_test_wait_for_render(const struct timespec *deadline);
 
 #endif

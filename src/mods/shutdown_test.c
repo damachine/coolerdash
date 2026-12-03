@@ -8,6 +8,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+#include "../daemon_process.h"
 #include "../device/config.h"
 #include "../device/images.h"
 #include "../srv/cc_conf.h"
@@ -203,11 +204,10 @@ void shutdown_test_process(const Config *config)
     restore_native_gif_after_test();
 }
 
-void shutdown_test_wait_for_render(const struct timespec *deadline,
-                                   const volatile sig_atomic_t *reload_pending)
+void shutdown_test_wait_for_render(const struct timespec *deadline)
 {
     (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    while (!cc_is_stopping() && !*reload_pending && s_shutdown_test.state != TEST_QUEUED)
+    while (!cc_is_stopping() && !daemon_reload_pending() && s_shutdown_test.state != TEST_QUEUED)
     {
         struct timespec now;
         if (clock_gettime(CLOCK_MONOTONIC, &now) != 0)
