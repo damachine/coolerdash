@@ -9,6 +9,7 @@
 #include "daemon_process.h"
 #include "device/config.h"
 #include "mods/display.h"
+#include "mods/shutdown.h"
 #include "mods/stream.h"
 #include "srv/cc_conf.h"
 #include "srv/cc_main.h"
@@ -98,6 +99,47 @@ static int activate_display(Config *config, PreparedDisplay *display)
     return 1;
 }
 
+void daemon_config_prepare_lcd(Config *config, int save_preview)
+{
+    if (!daemon_running())
+        return;
+
+    const int pending = config->lcd_update_id[0] && config->lcd_update_status == 0;
+    if (stream_selected())
+    {
+        if (pending)
+            config->lcd_update_status = 2;
+        return;
+    }
+
+    char uid[CC_UID_SIZE] = {0};
+    int brightness = -1;
+    const char *channel = get_cached_lcd_channel(config);
+    const int readable = channel &&
+        get_cached_lcd_device_data(config, uid, sizeof(uid), NULL, 0, NULL, NULL) && uid[0] &&
+        cc_read_lcd_brightness(config->daemon_address, config->access_token, uid,
+                              channel, &brightness, 0);
+    if (brightness >= 0)
+        config->lcd_brightness = (uint8_t)brightness;
+
+    const uint8_t previous = config->lcd_brightness;
+    if (readable && pending && config->lcd_update_brightness >= 0)
+        config->lcd_brightness = (uint8_t)config->lcd_update_brightness;
+
+    int saved = register_shutdown_image(config, readable && save_preview);
+    if (pending)
+    {
+        int confirmed = -1;
+        if (readable)
+            cc_read_lcd_brightness(config->daemon_address, config->access_token, uid,
+                                  channel, &confirmed, 0);
+        config->lcd_update_status = readable && saved && confirmed == config->lcd_brightness ? 1 : -1;
+        config->lcd_brightness = confirmed >= 0 ? (uint8_t)confirmed : previous;
+    }
+    if (save_preview && (!readable || !saved || config->lcd_update_status < 0) && daemon_running())
+        log_message(LOG_WARNING, "Could not confirm the saved LCD settings in CoolerControl");
+}
+
 /** @brief Validate a reload before replacing live settings or credentials. */
 void daemon_config_reload(Config *config, const char *config_path,
                           const char *mode_override)
@@ -137,8 +179,10 @@ void daemon_config_reload(Config *config, const char *config_path,
     *config = next;
     int success = activate_display(config, &display);
     cleanup_prepared_display(&display);
+    if (success)
+        daemon_config_prepare_lcd(config, 1);
+    plugin_api_refresh_image_action_key(config_path, config);
     device_info_update(config);
-    plugin_api_refresh_image_action_key(config_path);
     plugin_api_publish_config(config, 1);
 
     if (success)

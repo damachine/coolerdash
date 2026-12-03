@@ -39,7 +39,6 @@
 #include "device/images.h"
 #include "mods/display.h"
 #include "mods/layout.h"
-#include "mods/shutdown.h"
 #include "mods/shutdown_test.h"
 #include "mods/stream.h"
 #include "srv/cc_conf.h"
@@ -119,14 +118,22 @@ static void refresh_device_cache_if_needed(Config *config, time_t *retry_after)
         now.tv_sec < *retry_after)
         return;
     *retry_after = now.tv_sec + 5;
+    char old_uid[CC_UID_SIZE] = {0};
+    char old_channel[CONFIG_MAX_STRING_LEN] = {0};
+    get_cached_lcd_device_data(config, old_uid, sizeof(old_uid), NULL, 0, NULL, NULL);
+    cc_safe_strcpy(old_channel, sizeof(old_channel), get_cached_lcd_channel(config));
     if (!cc_refresh_device_cache(config) || !daemon_running())
         return;
 
     cc_clear_cache_refresh();
     update_config_from_device(config);
     reset_display_state();
+    char uid[CC_UID_SIZE] = {0};
+    const char *channel = get_cached_lcd_channel(config);
+    get_cached_lcd_device_data(config, uid, sizeof(uid), NULL, 0, NULL, NULL);
+    daemon_config_prepare_lcd(config, strcmp(old_uid, uid) != 0 ||
+                                     (channel && strcmp(old_channel, channel) != 0));
     device_info_update(config);
-    register_shutdown_image(config);
 }
 
 /** @brief Main daemon loop: renders display on interval, handles SIGHUP. */
@@ -407,10 +414,6 @@ int main(int argc, char **argv)
     int result = EXIT_SUCCESS;
     if (!daemon_running())
         goto cleanup;
-    plugin_api_refresh_image_action_key(config_path);
-    plugin_api_publish_config(&config, 1);
-    plugin_http_server_start(PLUGIN_HTTP_PORT, daemon_running, plugin_api_handle_request);
-
     if (stream_selected())
     {
         device_info_update(&config);
@@ -423,11 +426,14 @@ int main(int argc, char **argv)
 
     if (!daemon_running())
         goto cleanup;
-    if (!stream_selected())
-        register_shutdown_image(&config);
+    daemon_config_prepare_lcd(&config, 1);
 
     if (!daemon_running())
         goto cleanup;
+    plugin_api_refresh_image_action_key(config_path, &config);
+    device_info_update(&config);
+    plugin_api_publish_config(&config, 1);
+    plugin_http_server_start(PLUGIN_HTTP_PORT, daemon_running, plugin_api_handle_request);
     // Apply the initial display immediately, including generating the PNG
     // before CoolerControl tries to restore a saved image path.
     if (stream_selected())

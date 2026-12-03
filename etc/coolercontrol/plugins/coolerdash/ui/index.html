@@ -806,7 +806,7 @@
             <button data-help="See plugin versions, release links, and system information." class="tab active" onclick="switchTab(5)">Info</button>
         </div>
 
-        <form id="configForm" oninput="updateModePreview()" onchange="updateModePreview()">
+        <form id="configForm" inert oninput="updateModePreview()" onchange="updateModePreview()">
             <!-- Tab 0: Setup -->
             <div class="panel">
                 <div class="alert">
@@ -1616,14 +1616,14 @@
 
         <!-- Buttons -->
         <div class="btn-group">
-            <button data-help="Save the configuration, restart CoolerDash, and apply it to the LCD." type="button" class="btn btn-primary" onclick="saveConfig()">Save</button>
-            <button data-help="Restore the default configuration and select Dual. Saved layouts stay in the bank." type="button" class="btn btn-secondary" onclick="resetConfig()">Reset</button>
+            <button id="save_config" disabled data-help="Save the configuration, restart CoolerDash, and apply it to the LCD." type="button" class="btn btn-primary" onclick="saveConfig()">Save</button>
+            <button id="reset_config" disabled data-help="Restore the default configuration and select Dual. Saved layouts stay in the bank." type="button" class="btn btn-secondary" onclick="resetConfig()">Reset</button>
         </div>
 
         <!-- Restart Notice -->
         <div style="margin-top: 16px; padding: 12px; background: rgba(255, 140, 0, 0.05); border-left: 3px solid #ff8c00; border-radius: 4px;">
-            <p style="margin: 0; color: rgb(var(--text-color-secondary)); font-size: 13px;">
-                <strong>Note:</strong> Clicking <em>Save</em> will automatically apply the configuration and restart the plugin.
+            <p id="config_status" role="status" style="margin: 0; color: rgb(var(--text-color-secondary)); font-size: 13px;">
+                Loading saved settings…
             </p>
         </div>
     </div>
@@ -1850,10 +1850,13 @@
             return saved ? JSON.parse(saved) : {};
         }
 
-        async function ccSavePluginConfig(config, token = '') {
+        let savedLcdBrightness;
+        let managedLcd = false;
+
+        async function ccSavePluginConfig(config, token = '', resetBrightness = false) {
+            const current = isInCoolerControl || !token ? await ccGetPluginConfig(true) : {};
             if (!token) {
                 // Keep a pending token until the daemon moves it to credentials.json.
-                var current = await ccGetPluginConfig(true);
                 token = current.daemon?.access_token;
             }
             if (typeof token === 'string' && token && token !== '***') {
@@ -1861,6 +1864,25 @@
             }
 
             if (isInCoolerControl) {
+                const brightness = config.display.brightness;
+                const update = {
+                    id: Array.from(crypto.getRandomValues(new Uint32Array(2)),
+                        value => value.toString(16).padStart(8, '0')).join(''),
+                };
+                if (resetBrightness || brightness !== savedLcdBrightness) {
+                    update.brightness = brightness;
+                } else if (Number.isInteger(current.lcd_update?.brightness)) {
+                    update.brightness = current.lcd_update.brightness;
+                }
+                config.lcd_update = update;
+                if (managedLcd && !resetBrightness) {
+                    // This field is the legacy fallback when no managed LCD is available.
+                    if (Number.isInteger(current.display?.brightness))
+                        config.display.brightness = current.display.brightness;
+                    else
+                        delete config.display.brightness;
+                }
+
                 // The SDK resolves its save promise even when the host reports failure.
                 var result = await waitForParentMessage(
                     { type: 'saveConfig', body: config },
@@ -3817,7 +3839,7 @@
         // ===== SAVE / RESET =====
         let configSaveInProgress = false;
 
-        async function finishConfigSave() {
+        async function finishConfigSave(update) {
             var restarted = false;
             try {
                 restarted = await ccRestartPlugin();
@@ -3826,6 +3848,32 @@
             }
             if (restarted !== true) {
                 alert('Settings were saved. CoolerDash could not restart to apply them.');
+                return;
+            }
+            if (update) {
+                try {
+                    const deadline = performance.now() + 25000;
+                    do {
+                        const info = await pluginFetchWithTimeout('/device-info', undefined,
+                            'LCD confirmation timed out', 3000);
+                        if (info?.lcd_update_id === update.id && info.lcd_update_status) {
+                            if (info.lcd_update_status > 0) {
+                                managedLcd = Boolean(info.device_uid);
+                                if (managedLcd)
+                                    document.getElementById('brightness').value = info.brightness;
+                                savedLcdBrightness = Number(document.getElementById('brightness').value);
+                                updateRangeValue('brightness', savedLcdBrightness);
+                                close();
+                                return;
+                            }
+                            break;
+                        }
+                        await new Promise(resolve => setTimeout(resolve, 750));
+                    } while (performance.now() < deadline);
+                } catch (error) {
+                    console.error('Could not confirm LCD settings:', error);
+                }
+                alert('Settings were saved. CoolerControl did not confirm the LCD brightness and image.');
                 return;
             }
             close();
@@ -3850,7 +3898,7 @@
             try {
                 await ccSavePluginConfig(config, tokenInput.value.trim());
                 tokenInput.value = '';
-                await finishConfigSave();
+                await finishConfigSave(config.lcd_update);
             } catch (error) {
                 console.error("Save failed:", error);
                 if (document.getElementById('display_mode').value === 'custom')
@@ -3876,9 +3924,9 @@
                 var savedLayouts = customLayouts.savedItems();
                 if (savedLayouts.length)
                     factoryConfig.custom_layouts = { active_id: '', items: savedLayouts };
-                await ccSavePluginConfig(factoryConfig);
+                await ccSavePluginConfig(factoryConfig, '', true);
                 populateForm(factoryConfig);
-                await finishConfigSave();
+                await finishConfigSave(factoryConfig.lcd_update);
             } catch (error) {
                 console.error("Reset failed:", error);
                 alert('Reset failed: ' + error.message);
@@ -5465,7 +5513,8 @@
                 }
 
                 await loadDefaultConfig();
-                var config = await ccGetPluginConfig();
+                var config = await ccGetPluginConfig(true);
+                const pendingBrightness = config.lcd_update?.brightness;
 
                 if (!config || Object.keys(config).length === 0) {
                     config = cloneConfig(DEFAULT_CONFIG);
@@ -5473,7 +5522,27 @@
                     config = mergeConfigWithDefaults(config, DEFAULT_CONFIG || FACTORY_DEFAULTS);
                 }
 
+                if (isInCoolerControl) {
+                    try {
+                        const info = await pluginFetchWithTimeout('/device-info?brightness', undefined,
+                            'LCD settings lookup timed out', 2500);
+                        managedLcd = Boolean(info?.device_uid);
+                        if (managedLcd && Number.isInteger(info.brightness))
+                            config.display.brightness = info.brightness;
+                    } catch (error) {
+                        console.warn('Could not load the LCD brightness:', error);
+                    }
+                    if (Number.isInteger(pendingBrightness) && pendingBrightness >= 0 && pendingBrightness <= 100)
+                        config.display.brightness = pendingBrightness;
+                }
+
                 populateForm(config);
+                savedLcdBrightness = Number(document.getElementById('brightness').value);
+                document.getElementById('configForm').inert = false;
+                document.getElementById('save_config').disabled = false;
+                document.getElementById('reset_config').disabled = false;
+                document.getElementById('config_status').textContent =
+                    'Save applies the configuration and restarts CoolerDash.';
                 loadSystemFonts();
 
                 // Detect device and discover sensors from CoolerControl API
@@ -5484,7 +5553,8 @@
                 discoverSensors(apiAddr, apiToken);
             } catch (error) {
                 console.error("Init failed:", error);
-                if (DEFAULT_CONFIG) populateForm(DEFAULT_CONFIG);
+                document.getElementById('config_status').textContent =
+                    'Could not load saved settings. Reopen CoolerDash to try again.';
             }
         });
     </script>

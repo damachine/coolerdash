@@ -4,7 +4,7 @@
 
 struct Config;
 
-/* Register the image CoolerControl displays when it stops. */
-void register_shutdown_image(const struct Config *config);
+/* Register the image CoolerControl displays when it stops and optionally save its preview. */
+int register_shutdown_image(const struct Config *config, int save_preview);
 
 #endif
