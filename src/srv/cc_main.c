@@ -11,8 +11,7 @@
  * @details HTTP client for CoolerControl REST API.
  */
 
-// Define POSIX constants
-#define _POSIX_C_SOURCE 200112L
+#define _GNU_SOURCE
 
 // Include necessary headers
 // cppcheck-suppress-begin missingIncludeSystem
@@ -21,10 +20,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 // cppcheck-suppress-end missingIncludeSystem
 
 // Include project headers
 #include "../device/config.h"
+#include "../file_io.h"
 #include "../mods/display.h"
 #include "cc_conf.h"
 #include "cc_main.h"
@@ -335,48 +336,24 @@ static int check_upload_response(CURLcode res, long http_response_code,
     return 0;
 }
 
-/**
- * @brief Sends an image path to the LCD display via JSON settings endpoint.
- * @details Instead of uploading the full image binary via multipart, this sends
- * the file path to CoolerControl which reads the image directly from disk.
- * Uses PUT /devices/{uid}/settings/{channel}/lcd with LcdSettings JSON body.
- */
-int send_image_to_lcd(const Config *config, const char *image_path,
-                      const char *device_uid)
+static int send_lcd_frame(const char *upload_url, const char *image_path,
+                          int brightness, int orientation)
 {
-    if (!validate_upload_params(image_path, device_uid))
-        return 0;
-
-    const char *lcd_channel = get_cached_lcd_channel(config);
-    if (!lcd_channel)
-    {
-        log_message(LOG_ERROR, "No LCD channel available for image update");
-        return 0;
-    }
-
-    char upload_url[CC_URL_SIZE];
-    int written = snprintf(upload_url, sizeof(upload_url),
-                           "%s/devices/%s/settings/%s/lcd?log=false",
-                           config->daemon_address, device_uid, lcd_channel);
-    if (!validate_snprintf(written, sizeof(upload_url), upload_url))
-    {
-        log_message(LOG_ERROR, "LCD settings URL truncated");
-        return 0;
-    }
-
-    // Build JSON body: LcdSettings with image_file_processed path
-    json_t *body = json_object();
+    json_t *body = json_pack("{s:s,s:[]}", "mode", "image", "colors");
     if (!body)
     {
         log_message(LOG_ERROR, "Failed to create JSON object for LCD settings");
         return 0;
     }
 
-    json_object_set_new(body, "mode", json_string("image"));
-    json_object_set_new(body, "image_file_processed", json_string(image_path));
-    json_object_set_new(body, "brightness", json_integer(config->lcd_brightness));
-    json_object_set_new(body, "orientation", json_integer(0));
-    json_object_set_new(body, "colors", json_array());
+    if ((image_path && json_object_set_new(body, "image_file_processed", json_string(image_path)) != 0) ||
+        (brightness >= 0 && json_object_set_new(body, "brightness", json_integer(brightness)) != 0) ||
+        (orientation >= 0 && json_object_set_new(body, "orientation", json_integer(orientation)) != 0))
+    {
+        log_message(LOG_ERROR, "Failed to add LCD setting");
+        json_decref(body);
+        return 0;
+    }
 
     char *json_str = json_dumps(body, JSON_COMPACT);
     json_decref(body);
@@ -404,8 +381,7 @@ int send_image_to_lcd(const Config *config, const char *image_path,
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_CONNECTTIMEOUT,
                      CC_CONNECT_TIMEOUT_SECONDS);
-    curl_easy_setopt(cc_session.curl_handle, CURLOPT_TIMEOUT,
-                     CC_REQUEST_TIMEOUT_SECONDS);
+    curl_easy_setopt(cc_session.curl_handle, CURLOPT_TIMEOUT, CC_REQUEST_TIMEOUT_SECONDS);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_NOSIGNAL, 1L);
 
     struct curl_slist *headers = NULL;
@@ -432,6 +408,38 @@ int send_image_to_lcd(const Config *config, const char *image_path,
     return success;
 }
 
+static int live_lcd_url(const Config *config, const char *device_uid, char url[CC_URL_SIZE])
+{
+    const char *lcd_channel = get_cached_lcd_channel(config);
+    if (!lcd_channel)
+    {
+        log_message(LOG_ERROR, "No LCD channel available for image update");
+        return 0;
+    }
+
+    int written = snprintf(url, CC_URL_SIZE,
+                           "%s/devices/%s/settings/%s/lcd?log=false",
+                           config->daemon_address, device_uid, lcd_channel);
+    if (!validate_snprintf(written, CC_URL_SIZE, url))
+    {
+        log_message(LOG_ERROR, "LCD settings URL truncated");
+        return 0;
+    }
+
+    return 1;
+}
+
+int send_image_to_lcd(const Config *config, const char *image_path,
+                      const char *device_uid)
+{
+    char upload_url[CC_URL_SIZE];
+    if (!validate_upload_params(image_path, device_uid) ||
+        !live_lcd_url(config, device_uid, upload_url))
+        return 0;
+
+    return send_lcd_frame(upload_url, image_path, config->lcd_brightness, 0);
+}
+
 static int add_lcd_form_field(curl_mime *mime, const char *name,
                               const char *value)
 {
@@ -440,9 +448,18 @@ static int add_lcd_form_field(curl_mime *mime, const char *name,
            curl_mime_data(part, value, CURL_ZERO_TERMINATED) == CURLE_OK;
 }
 
+static size_t write_lcd_image_response(char *contents, size_t size,
+                                       size_t count, void *userdata)
+{
+    http_response *response = userdata;
+    if (size && count > (DISPLAY_IMAGE_MAX_BYTES - response->size) / size)
+        return 0;
+    return write_callback(contents, size, count, response);
+}
+
 static int upload_lcd_image(const Config *config, const char *image_path,
                              const char *device_uid, const char *mime_type,
-                             int shutdown)
+                             int shutdown, http_response *processed)
 {
     if (!validate_upload_params(image_path, device_uid))
         return 0;
@@ -471,19 +488,16 @@ static int upload_lcd_image(const Config *config, const char *image_path,
         return 0;
     }
 
-    char brightness[8], orientation[8];
+    char brightness[8];
     snprintf(brightness, sizeof(brightness), "%u", (unsigned)config->lcd_brightness);
-    /* The shutdown image has already been rotated by CoolerDash. */
-    snprintf(orientation, sizeof(orientation), "%u",
-             shutdown ? 0U : (unsigned)config->display_rotation);
 
     curl_mimepart *file = curl_mime_addpart(mime);
     if (!file || curl_mime_name(file, "images[]") != CURLE_OK ||
         curl_mime_filedata(file, image_path) != CURLE_OK ||
         curl_mime_type(file, mime_type) != CURLE_OK ||
-        !add_lcd_form_field(mime, "mode", "image") ||
-        !add_lcd_form_field(mime, "brightness", brightness) ||
-        !add_lcd_form_field(mime, "orientation", orientation))
+        (!processed && (!add_lcd_form_field(mime, "mode", "image") ||
+                        !add_lcd_form_field(mime, "orientation", "0") ||
+                        !add_lcd_form_field(mime, "brightness", brightness))))
     {
         log_message(LOG_ERROR, "Failed to prepare LCD image upload: %s", image_path);
         curl_mime_free(mime);
@@ -491,7 +505,8 @@ static int upload_lcd_image(const Config *config, const char *image_path,
     }
 
     http_response response = {0};
-    if (!cc_init_response_buffer(&response, 4096))
+    http_response *output = processed ? processed : &response;
+    if (!cc_init_response_buffer(output, 4096))
     {
         curl_mime_free(mime);
         return 0;
@@ -500,18 +515,16 @@ static int upload_lcd_image(const Config *config, const char *image_path,
     struct curl_slist *headers = curl_slist_append(NULL, cc_session.access_token);
     if (!headers)
     {
-        cc_cleanup_response_buffer(&response);
+        cc_cleanup_response_buffer(output);
         curl_mime_free(mime);
         return 0;
     }
 
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_URL, url);
-    curl_easy_setopt(cc_session.curl_handle, CURLOPT_CUSTOMREQUEST, "PUT");
+    curl_easy_setopt(cc_session.curl_handle, CURLOPT_CUSTOMREQUEST, processed ? "POST" : "PUT");
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_MIMEPOST, mime);
-    curl_easy_setopt(
-        cc_session.curl_handle, CURLOPT_WRITEFUNCTION,
-        (size_t (*)(const void *, size_t, size_t, void *))write_callback);
-    curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEDATA, &response);
+    curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEFUNCTION, write_lcd_image_response);
+    curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEDATA, output);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_HTTPHEADER, headers);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_CONNECTTIMEOUT,
                      CC_CONNECT_TIMEOUT_SECONDS);
@@ -524,7 +537,14 @@ static int upload_lcd_image(const Config *config, const char *image_path,
     curl_easy_getinfo(cc_session.curl_handle, CURLINFO_RESPONSE_CODE, &http_code);
 
     int success;
-    if (shutdown && res == CURLE_OK && http_code == 404)
+    if (processed)
+    {
+        success = res == CURLE_OK && http_code == 200;
+        if (!success && res != CURLE_ABORTED_BY_CALLBACK)
+            log_message(LOG_WARNING, "LCD image processing failed: CURL code %d, HTTP code %ld",
+                        res, http_code);
+    }
+    else if (shutdown && res == CURLE_OK && http_code == 404)
     {
         log_message(LOG_INFO,
                     "CC shutdown image API not available (requires CC >= 4.3)");
@@ -532,7 +552,7 @@ static int upload_lcd_image(const Config *config, const char *image_path,
     }
     else
     {
-        success = check_upload_response(res, http_code, &response);
+        success = check_upload_response(res, http_code, output);
         if (success && shutdown)
             log_message(LOG_STATUS, "Shutdown image registered with CoolerControl");
     }
@@ -547,7 +567,36 @@ static int upload_lcd_image(const Config *config, const char *image_path,
 
 int send_gif_to_lcd(const Config *config, const char *path, const char *device_uid)
 {
-    return upload_lcd_image(config, path, device_uid, "image/gif", 0);
+    char url[CC_URL_SIZE];
+    if (!validate_upload_params(path, device_uid) || !live_lcd_url(config, device_uid, url))
+        return 0;
+
+    /* CoolerControl 5.1.2 saves multipart PUTs even with log=false.
+     * Process first, then use the transient JSON endpoint for playback. */
+    http_response processed = {0};
+    int success = upload_lcd_image(config, path, device_uid, "image/gif", 0, &processed);
+    if (!success || processed.size < 6 ||
+        (memcmp(processed.data, "GIF89a", 6) != 0 && memcmp(processed.data, "GIF87a", 6) != 0))
+    {
+        cc_cleanup_response_buffer(&processed);
+        return 0;
+    }
+
+    char gif_path[] = "/tmp/coolerdash-lcd-XXXXXX.gif";
+    int fd = mkstemps(gif_path, 4);
+    success = fd >= 0 && write_all(fd, processed.data, processed.size);
+    cc_cleanup_response_buffer(&processed);
+    if (fd < 0)
+        return 0;
+    if (close(fd) != 0)
+        success = 0;
+    if (success)
+    {
+        success = send_lcd_frame(url, NULL, -1, config->display_rotation) &&
+                  send_lcd_frame(url, gif_path, config->lcd_brightness, -1);
+    }
+    unlink(gif_path);
+    return success;
 }
 
 int register_lcd_shutdown_image_with_cc(const Config *config,
@@ -564,5 +613,5 @@ int register_lcd_shutdown_image_with_cc(const Config *config,
         return 0;
     }
 
-    return upload_lcd_image(config, image_path, device_uid, mime_type, 1);
+    return upload_lcd_image(config, image_path, device_uid, mime_type, 1, NULL);
 }
