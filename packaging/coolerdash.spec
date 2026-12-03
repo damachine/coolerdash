@@ -46,17 +46,6 @@ make SUDO="" REALOS=no %{?_smp_mflags}
 %install
 make install DESTDIR=%{buildroot} SUDO="" REALOS=no
 
-%post
-if command -v systemctl >/dev/null 2>&1; then
-    if systemctl is-active --quiet coolercontrold.service; then
-        systemctl restart coolercontrold.service || echo "Note: CoolerControl restart failed."
-    fi
-elif command -v rc-service >/dev/null 2>&1 && [ -x /etc/init.d/coolercontrold ]; then
-    if rc-service coolercontrold status >/dev/null 2>&1; then
-        rc-service coolercontrold restart || echo "Note: CoolerControl restart failed."
-    fi
-fi
-
 %postun
 if [ "$1" -eq 0 ]; then
     if command -v systemctl >/dev/null 2>&1; then
@@ -67,6 +56,18 @@ if [ "$1" -eq 0 ]; then
         if rc-service coolercontrold status >/dev/null 2>&1; then
             rc-service coolercontrold restart || echo "Note: CoolerControl restart failed."
         fi
+    fi
+fi
+
+%posttrans
+# CoolerControl reapplies plugin directory permissions when loading the installed files.
+if command -v systemctl >/dev/null 2>&1; then
+    if systemctl is-active --quiet coolercontrold.service; then
+        systemctl restart coolercontrold.service || echo "Note: CoolerControl restart failed."
+    fi
+elif command -v rc-service >/dev/null 2>&1 && [ -x /etc/init.d/coolercontrold ]; then
+    if rc-service coolercontrold status >/dev/null 2>&1; then
+        rc-service coolercontrold restart || echo "Note: CoolerControl restart failed."
     fi
 fi
 
