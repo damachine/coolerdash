@@ -17,7 +17,6 @@
 // Include necessary headers
 // cppcheck-suppress-begin missingIncludeSystem
 #include <errno.h>
-#include <jansson.h>
 #include <limits.h>
 #include <stdarg.h>
 #include <stdint.h>
@@ -33,6 +32,7 @@
 
 // Include project headers
 #include "cli.h"
+#include "daemon_config.h"
 #include "daemon_process.h"
 #include "device/config.h"
 #include "device/hwreport.h"
@@ -55,9 +55,6 @@
 #ifndef COOLERDASH_VERSION
 #define COOLERDASH_VERSION "unknown"
 #endif
-
-static const char *s_config_path = NULL;
-static char s_display_mode_override[16] = {0};
 
 int verbose_logging = 0;
 
@@ -107,136 +104,6 @@ static void show_system_diagnostics(const Config *config, int api_width,
                 config->display_refresh_interval);
 }
 
-static void apply_display_mode_override(Config *config)
-{
-    const char *mode = s_display_mode_override;
-    if (!mode[0])
-        return;
-
-    if (strcmp(config->sensor_slot_1, "cpu") == 0)
-    {
-        if ((strcmp(mode, "split") == 0 || strcmp(mode, "circle") == 0) &&
-            strcmp(config->display_mode, "dual") == 0 &&
-            strcmp(config->sensor_slot_2, "none") == 0 && strcmp(config->sensor_slot_3, "gpu") == 0)
-        {
-            cc_safe_strcpy(config->sensor_slot_2, sizeof(config->sensor_slot_2), "gpu");
-            cc_safe_strcpy(config->sensor_slot_3, sizeof(config->sensor_slot_3), "none");
-        }
-        else if (strcmp(mode, "dual") == 0 && strcmp(config->display_mode, "split") == 0 &&
-                 strcmp(config->sensor_slot_2, "gpu") == 0 && strcmp(config->sensor_slot_3, "none") == 0)
-        {
-            cc_safe_strcpy(config->sensor_slot_2, sizeof(config->sensor_slot_2), "none");
-            cc_safe_strcpy(config->sensor_slot_3, sizeof(config->sensor_slot_3), "gpu");
-        }
-    }
-    cc_safe_strcpy(config->display_mode, sizeof(config->display_mode), mode);
-    config_set_builtin_elements(config);
-    log_message(LOG_INFO, "Display mode overridden by CLI: %s", config->display_mode);
-}
-
-typedef struct
-{
-    json_t *devices;
-    const json_t *lcd;
-    StreamSource stream;
-} PreparedDisplay;
-
-static int prepare_display(const Config *config, PreparedDisplay *display)
-{
-    if (!daemon_running() || !config->access_token[0])
-        return 0;
-
-    display->devices = cc_fetch_devices(config, 0);
-    if (!display->devices || !daemon_running())
-        return 0;
-
-    display->stream = stream_prepare(config);
-    if (!daemon_running())
-        return 0;
-    display->lcd = cc_find_lcd_device(config, display->devices);
-
-    return display->stream.profile || display->lcd;
-}
-
-static void cleanup_prepared_display(PreparedDisplay *display)
-{
-    stream_source_cleanup(&display->stream);
-    json_decref(display->devices);
-    *display = (PreparedDisplay){0};
-}
-
-static int prepare_activation(const Config *config, PreparedDisplay *display, int pending_token)
-{
-    if (pending_token < 0 || !prepare_display(config, display))
-        return 0;
-    /* Direct USB output only reads from CoolerControl. */
-    return !pending_token ||
-           ((display->stream.profile || cc_verify_lcd_write_access(config, display->lcd)) &&
-            daemon_running() && commit_plugin_token(config, s_config_path));
-}
-
-static int activate_display(Config *config, PreparedDisplay *display)
-{
-    cc_set_device_cache(display->devices, display->lcd);
-    cc_clear_cache_refresh();
-    stream_start(config, &display->stream);
-    if (!stream_selected())
-    {
-        if (!display->lcd)
-            return 0;
-        update_config_from_device(config);
-    }
-    return 1;
-}
-
-/** @brief Validate a reload before replacing live settings or credentials. */
-static void reload_daemon_config(Config *config)
-{
-    log_message(LOG_STATUS, "SIGHUP received — reloading configuration...");
-
-    Config next;
-    int pending_token;
-    if (load_plugin_config(&next, s_config_path, &pending_token) != 1 ||
-        next.invalid_custom_layout || pending_token < 0)
-    {
-        log_message(LOG_WARNING, "Config reload: could not load usable settings; keeping the running configuration");
-        return;
-    }
-    apply_display_mode_override(&next);
-
-    PreparedDisplay display = {0};
-    if (!prepare_activation(&next, &display, pending_token) || !daemon_running())
-    {
-        if (daemon_running())
-            log_message(LOG_WARNING, "Config reload: could not verify or save the new settings; keeping the running configuration");
-        cleanup_prepared_display(&display);
-        return;
-    }
-
-    plugin_api_publish_config(config, 0);
-    stream_stop();
-    cleanup_sensor_curl_handle();
-    if (!init_coolercontrol_session(&next))
-    {
-        plugin_api_publish_config(config, 1);
-        cleanup_prepared_display(&display);
-        return;
-    }
-
-    reset_display_state();
-    *config = next;
-    int success = activate_display(config, &display);
-    cleanup_prepared_display(&display);
-    device_info_update(config);
-    plugin_api_refresh_image_action_key(s_config_path);
-    plugin_api_publish_config(config, 1);
-
-    if (success)
-        log_message(LOG_STATUS, "Configuration reloaded successfully");
-    else
-        log_message(LOG_ERROR, "Config reload: released LCD could not be opened");
-}
-
 /** @brief Convert the configured display refresh interval to a timespec. */
 static void set_render_interval(const Config *config, struct timespec *interval)
 {
@@ -263,7 +130,8 @@ static void refresh_device_cache_if_needed(Config *config, time_t *retry_after)
 }
 
 /** @brief Main daemon loop: renders display on interval, handles SIGHUP. */
-static int run_daemon(Config *config)
+static int run_daemon(Config *config, const char *config_path,
+                      const char *mode_override)
 {
     if (!config)
     {
@@ -286,7 +154,7 @@ static int run_daemon(Config *config)
     {
         if (daemon_take_reload())
         {
-            reload_daemon_config(config);
+            daemon_config_reload(config, config_path, mode_override);
 
             set_render_interval(config, &interval);
         }
@@ -383,32 +251,6 @@ static int initialize_config_and_instance(const char *config_path, Config *confi
     return 1;
 }
 
-/** @brief Verify the selected credential before activating it. */
-static int initialize_coolercontrol_services(Config *config, int pending_token)
-{
-    PreparedDisplay display = {0};
-    int ready = prepare_activation(config, &display, pending_token);
-    if (!ready && pending_token && daemon_running())
-    {
-        log_message(LOG_WARNING, "Startup: pending token could not be activated; trying saved credentials");
-        cleanup_prepared_display(&display);
-        load_saved_plugin_token(config, s_config_path);
-        ready = prepare_display(config, &display);
-    }
-
-    int success = ready && daemon_running() && init_coolercontrol_session(config) &&
-                  activate_display(config, &display);
-    cleanup_prepared_display(&display);
-    if (!success && daemon_running())
-    {
-        log_message(LOG_ERROR, "CoolerControl session or LCD initialization failed");
-        fprintf(stderr,
-                "Check the CoolerControl connection to %s, the access token and LCD availability.\n",
-                config->daemon_address);
-    }
-    return success;
-}
-
 /** @brief Fetch device info, validate sensors, log system state. */
 static void initialize_device_info(Config *config)
 {
@@ -492,13 +334,11 @@ int main(int argc, char **argv)
     cli_parse_arguments(argc, argv, COOLERDASH_VERSION, &cli);
     verbose_logging = cli.verbose;
 
-    cc_safe_strcpy(s_display_mode_override, sizeof(s_display_mode_override),
-                   cli.display_mode_override);
-
     log_message(LOG_STATUS, "CoolerDash v%s starting up...",
                 COOLERDASH_VERSION);
 
     Config config = {0};
+    const char *config_path = NULL;
     int pending_token = 0;
     log_message(LOG_STATUS, "Loading configuration...");
 
@@ -506,8 +346,8 @@ int main(int argc, char **argv)
     {
         daemon_setup_signals();
         cc_set_running_check(daemon_running);
-        s_config_path = find_plugin_config_path(cli.config_path);
-        if (!initialize_config_and_instance(s_config_path, &config, &pending_token))
+        config_path = find_plugin_config_path(cli.config_path);
+        if (!initialize_config_and_instance(config_path, &config, &pending_token))
             return EXIT_FAILURE;
         if (!daemon_running())
             return EXIT_SUCCESS;
@@ -551,12 +391,12 @@ int main(int argc, char **argv)
         return EXIT_FAILURE;
     }
 
-    apply_display_mode_override(&config);
+    daemon_config_apply_mode_override(&config, cli.display_mode_override);
 
     g_config_ptr = &config;
 
     log_message(LOG_STATUS, "Initializing CoolerControl session...");
-    if (!initialize_coolercontrol_services(&config, pending_token))
+    if (!daemon_config_start(&config, config_path, pending_token))
     {
         shutdown_test_destroy();
         cleanup_daemon_curl();
@@ -567,7 +407,7 @@ int main(int argc, char **argv)
     int result = EXIT_SUCCESS;
     if (!daemon_running())
         goto cleanup;
-    plugin_api_refresh_image_action_key(s_config_path);
+    plugin_api_refresh_image_action_key(config_path);
     plugin_api_publish_config(&config, 1);
     plugin_http_server_start(PLUGIN_HTTP_PORT, daemon_running, plugin_api_handle_request);
 
@@ -604,7 +444,7 @@ int main(int argc, char **argv)
     if (daemon_running())
     {
         log_message(LOG_STATUS, "Starting daemon");
-        result = run_daemon(&config);
+        result = run_daemon(&config, config_path, cli.display_mode_override);
     }
 
 cleanup:
