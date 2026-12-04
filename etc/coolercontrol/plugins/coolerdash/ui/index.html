@@ -17,18 +17,31 @@
             --bg-one: var(--colors-bg-one, 27 30 35);
             --bg-two: var(--colors-bg-two, 44 49 60);
             --text-color: var(--colors-text-color, 234 234 234);
-            --text-color-secondary: var(--colors-text-color-secondary, 140 145 165);
+            --text-color-secondary: var(--colors-text-color-secondary, 166 171 189);
             --border-one: var(--colors-border-one, 45 66 99);
             --accent: var(--colors-accent, 86 138 242);
+            --action-bg: #325db3;
+            --action-text: white;
             /* A tint to composite over a surface, not a color of its own: white on dark
                themes, black on light. CoolerControl applies it at 5%. */
             --surface-hover: var(--colors-surface-hover, 255 255 255);
             --success: var(--colors-success, 34 197 94);
-            --error: var(--colors-error, 233 69 96);
+            --error: var(--colors-error, 255 123 143);
             --warning: var(--colors-warning, 255 140 0);
             /* Structural — not theme-dependent */
             --radius: 10px;
             --radius-sm: 6px;
+        }
+
+        @supports (background: color-mix(in srgb, blue 45%, black)) {
+            :root { --action-bg: color-mix(in srgb, rgb(var(--accent)) 45%, black); }
+        }
+
+        @supports (color: contrast-color(blue)) {
+            :root {
+                --action-bg: rgb(var(--accent));
+                --action-text: contrast-color(rgb(var(--accent)));
+            }
         }
 
         body {
@@ -52,7 +65,7 @@
         #custom_layout_editor { margin: 16px 0 24px; }
         #custom_layout_editor[hidden], #custom_layout_editor [hidden],
         .mode-preview[hidden], #lcd_layout_group[hidden], [id^="legacy_"][hidden] { display: none; }
-        #config_action_status[hidden], #custom_text_settings[hidden], #text_settings[hidden],
+        #custom_text_settings[hidden], #text_settings[hidden],
         #text_settings [hidden] { display: none; }
         .mode-layout.custom-mode { grid-template-columns: minmax(0, 1fr); }
         #custom_layout_editor > .section-title { margin-bottom: 8px; }
@@ -221,9 +234,10 @@
             top: 0;
             z-index: 3;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 8px;
+            gap: 0 8px;
             padding: 8px 0;
             margin-bottom: 20px;
             background: rgb(var(--bg-one));
@@ -234,6 +248,12 @@
         }
 
         .header .btn { flex: 0 1 auto; padding-inline: 16px; }
+        #config_action_status {
+            flex-basis: 100%; margin: 4px 0 0;
+            color: rgb(var(--text-color)); overflow-wrap: anywhere;
+        }
+        #config_action_status:empty { margin: 0; }
+        #apply_config[aria-disabled="true"] { cursor: progress; }
 
         @media (max-width: 440px) { .header { margin-bottom: 12px; } }
 
@@ -327,14 +347,12 @@
         }
 
         .info-item-value a {
-            color: rgb(var(--accent));
-            text-decoration: none;
+            color: inherit;
+            text-underline-offset: 0.15em;
         }
 
         .info-item-value a:hover {
-            color: rgb(var(--accent));
-            opacity: 0.8;
-            text-decoration: underline;
+            text-decoration-thickness: 2px;
         }
 
         /* Tabs */
@@ -361,7 +379,6 @@
             cursor: pointer;
             font-size: 13px;
             font-weight: 500;
-            transition: all 0.2s ease;
             white-space: nowrap;
         }
 
@@ -370,29 +387,25 @@
             color: rgb(var(--text-color));
         }
 
-        .tab.active {
-            background: rgb(var(--accent));
-            color: white;
+        .tab[aria-selected="true"] {
+            background: var(--action-bg);
+            color: var(--action-text);
+            text-decoration: underline;
+            text-underline-offset: 0.3em;
             box-shadow: 0 2px 8px rgb(var(--accent) / 0.4);
+        }
+
+        .tab:focus-visible, .panel:focus-visible {
+            outline: 2px solid rgb(var(--text-color));
+            outline-offset: 2px;
         }
 
         /* Panel */
         .panel {
-            display: none;
             background: rgb(var(--bg-two));
             border-radius: var(--radius);
             padding: 28px 32px;
-            animation: fadeIn 0.3s ease;
             border: 1px solid rgb(var(--border-one));
-        }
-
-        .panel.active {
-            display: block;
-        }
-
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(8px); }
-            to { opacity: 1; transform: translateY(0); }
         }
 
         /* Section Title */
@@ -400,7 +413,7 @@
             margin: 32px 0 20px;
             font-size: 13px;
             font-weight: 600;
-            color: rgb(var(--accent));
+            color: rgb(var(--text-color));
             border-bottom: 1px solid rgb(var(--border-one));
             padding-bottom: 10px;
             text-transform: uppercase;
@@ -479,6 +492,8 @@
             box-shadow: 0 0 0 3px rgb(var(--accent) / 0.15);
             background: rgb(var(--bg-two));
         }
+
+        .form-control::placeholder { color: rgb(var(--text-color-secondary)); opacity: 1; }
 
         .form-control[type="number"] {
             width: 100%;
@@ -576,7 +591,7 @@
             min-width: 55px;
             text-align: right;
             font-weight: 600;
-            color: rgb(var(--accent));
+            color: rgb(var(--text-color));
             font-size: 14px;
             font-variant-numeric: tabular-nums;
         }
@@ -642,7 +657,7 @@
         .confirmation-dialog p { margin: 12px 0; }
         .confirmation-dialog .btn-group { flex-wrap: wrap; }
 
-        html { scroll-padding-top: 64px; }
+        html { scroll-padding-top: 120px; }
 
         .btn {
             flex: 1;
@@ -652,7 +667,7 @@
             font-size: 14px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s ease;
+            transition: box-shadow 0.2s ease;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -664,15 +679,13 @@
         }
 
         .btn-primary {
-            background: rgb(var(--accent));
-            color: white;
+            background: var(--action-bg);
+            color: var(--action-text);
             box-shadow: 0 4px 14px rgb(var(--accent) / 0.35);
         }
 
-        .btn-primary:hover {
-            transform: translateY(-2px);
+        .btn-primary:hover:not([aria-disabled="true"]) {
             box-shadow: 0 6px 20px rgb(var(--accent) / 0.45);
-            opacity: 0.9;
         }
 
         .btn-secondary {
@@ -685,10 +698,9 @@
             opacity: 0.9;
         }
 
-        .btn:focus-visible {
-            outline: none;
-            border-color: rgb(var(--accent));
-            box-shadow: 0 0 0 3px rgb(var(--accent) / 0.15);
+        .btn:focus-visible, .form-control:focus-visible, .range-input:focus-visible, .color-swatch:focus-visible {
+            outline: 2px solid rgb(var(--text-color));
+            outline-offset: 2px;
         }
 
         /* Alert */
@@ -787,7 +799,7 @@
         .collapsible-details .sub-section-title {
             font-size: 13px;
             font-weight: 600;
-            color: rgb(var(--accent));
+            color: rgb(var(--text-color));
             text-transform: uppercase;
             letter-spacing: 0.5px;
             margin: 16px 0 8px 0;
@@ -806,33 +818,32 @@
         <!-- Header -->
         <header class="header">
             <h1>CoolerDash</h1>
-            <button data-help="Save the configuration and restart CoolerDash to apply it." type="button" class="btn btn-primary" onclick="saveConfig()">Apply to LCD</button>
+            <button id="apply_config" aria-describedby="config_action_status" data-help="Save the configuration and restart CoolerDash to apply it." type="button" class="btn btn-primary" onclick="saveConfig()">Apply to LCD</button>
+            <p id="config_action_status" class="form-hint" role="status" tabindex="-1"></p>
         </header>
 
         <!-- Tabs -->
-        <div class="tabs">
-            <button data-help="Manage the CoolerControl connection and restore defaults." class="tab" onclick="switchTab(0)">Settings</button>
-            <button data-help="Choose what the LCD shows and edit custom layouts." class="tab" onclick="switchTab(1)">Display</button>
-            <button data-help="Adjust spacing, bars, rings, and text sizes." class="tab" onclick="switchTab(2)">Layout</button>
-            <button data-help="Set display labels, thresholds, and colors for each sensor." class="tab" onclick="switchTab(3)">Sensors</button>
-            <button data-help="Adjust LCD detection and see which device CoolerDash found." class="tab" onclick="switchTab(4)">Device</button>
-            <button data-help="See plugin versions, release links, and system information." class="tab active" onclick="switchTab(5)">Info</button>
+        <div class="tabs" role="tablist" aria-label="CoolerDash settings">
+            <button data-help="Manage the CoolerControl connection and restore defaults." type="button" class="tab" id="tab_settings" role="tab" aria-controls="panel_settings" aria-selected="false" tabindex="-1" onclick="switchTab(0)">Settings</button>
+            <button data-help="Choose what the LCD shows and edit custom layouts." type="button" class="tab" id="tab_display" role="tab" aria-controls="panel_display" aria-selected="false" tabindex="-1" onclick="switchTab(1)">Display</button>
+            <button data-help="Adjust spacing, bars, rings, and text sizes." type="button" class="tab" id="tab_layout" role="tab" aria-controls="panel_layout" aria-selected="false" tabindex="-1" onclick="switchTab(2)">Layout</button>
+            <button data-help="Set display labels, thresholds, and colors for each sensor." type="button" class="tab" id="tab_sensors" role="tab" aria-controls="panel_sensors" aria-selected="false" tabindex="-1" onclick="switchTab(3)">Sensors</button>
+            <button data-help="Adjust LCD detection and see which device CoolerDash found." type="button" class="tab" id="tab_device" role="tab" aria-controls="panel_device" aria-selected="false" tabindex="-1" onclick="switchTab(4)">Device</button>
+            <button data-help="See plugin versions, release links, and system information." type="button" class="tab" id="tab_info" role="tab" aria-controls="panel_info" aria-selected="true" onclick="switchTab(5)">Info</button>
         </div>
-
-        <p id="config_action_status" class="form-hint" role="status" tabindex="-1" hidden></p>
 
         <form id="configForm" oninput="updateModePreview()" onchange="updateModePreview()">
             <!-- Tab 0: Settings -->
-            <div class="panel">
+            <div class="panel" id="panel_settings" role="tabpanel" aria-labelledby="tab_settings" tabindex="0" hidden>
                 <div class="alert">
                     <strong>CoolerControl API</strong>
                     Make sure CoolerControl is running and the API address below is reachable.
                 </div>
 
                 <div class="form-group">
-                    <label class="form-label">API Address</label>
-                    <span class="form-hint">Default: http://localhost:11987</span>
-                    <input data-help="Use localhost when CoolerControl runs on the same machine." type="text" name="daemon.address" class="form-control" required>
+                    <label for="daemon_address" class="form-label">API Address</label>
+                    <span class="form-hint" id="daemon_address_hint">Default: http://localhost:11987</span>
+                    <input id="daemon_address" aria-describedby="daemon_address_hint" data-help="Use localhost when CoolerControl runs on the same machine." type="text" name="daemon.address" class="form-control" required>
                 </div>
 
                 <h3 class="section-title">Authentication &mdash; CC4 (Bearer Token)</h3>
@@ -847,9 +858,9 @@
                     </ol>
                 </div>
                 <div class="form-group">
-                    <label class="form-label">Access Token</label>
-                    <span class="form-hint">Leave empty to keep the saved token.</span>
-                    <input data-help="Paste an access token created in CoolerControl." type="password" name="daemon.access_token" class="form-control" autocomplete="off" spellcheck="false" placeholder="***********************************">
+                    <label for="daemon_access_token" class="form-label">Access Token</label>
+                    <span class="form-hint" id="daemon_access_token_hint">Leave empty to keep the saved token.</span>
+                    <input id="daemon_access_token" aria-describedby="daemon_access_token_hint" data-help="Paste an access token created in CoolerControl." type="password" name="daemon.access_token" class="form-control" autocomplete="off" spellcheck="false" placeholder="***********************************">
                 </div>
 
                 <h3 class="section-title">Defaults</h3>
@@ -857,7 +868,7 @@
             </div>
 
             <!-- Tab 1: Display -->
-            <div class="panel">
+            <div class="panel" id="panel_display" role="tabpanel" aria-labelledby="tab_display" tabindex="0" hidden>
                 <div class="grid grid-2 mode-layout">
                     <div class="mode-controls">
                         <div class="form-group">
@@ -1029,22 +1040,22 @@
 
                 <div class="grid grid-2">
                     <div class="form-group">
-                        <label class="form-label">Refresh Interval (Seconds)</label>
+                        <label for="display_refresh_interval" class="form-label">Refresh Interval (Seconds)</label>
                         <span class="form-hint">0.2 to 60 seconds. Default: 3.5</span>
-                        <input data-help="Set how often the LCD updates. The default is 3.5 seconds." type="number" name="display.refresh_interval" class="form-control" min="0.2" max="60" step="0.1">
+                        <input id="display_refresh_interval" data-help="Set how often the LCD updates. The default is 3.5 seconds." type="number" name="display.refresh_interval" class="form-control" min="0.2" max="60" step="0.1">
                     </div>
                     <div class="form-group" id="circle_interval_group" style="display: none;">
-                        <label class="form-label">Switch Interval (Seconds)</label>
+                        <label for="display_circle_switch_interval" class="form-label">Switch Interval (Seconds)</label>
                         <span class="form-hint">How long each sensor is shown (Default: 8)</span>
-                        <input type="number" name="display.circle_switch_interval" class="form-control" min="1" max="60" step="1">
+                        <input id="display_circle_switch_interval" type="number" name="display.circle_switch_interval" class="form-control" min="1" max="60" step="1">
                     </div>
                 </div>
 
                 <div class="grid grid-2" id="sensor_grid">
                     <div class="form-group" id="sensor_slot_1_group">
-                        <label class="form-label" id="sensor_slot_1_label">Slot 1</label>
+                        <label for="sensor_slot_1" class="form-label" id="sensor_slot_1_label">Slot 1</label>
                         <span class="form-hint" id="sensor_slot_1_hint">Default: CPU</span>
-                        <select data-help="Choose the first sensor. In Split mode, it appears on the left." name="display.sensor_slot_1" id="sensor_slot_1" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                        <select data-help="Choose the first sensor. In Split mode, it appears on the left." name="display.sensor_slot_1" id="sensor_slot_1" aria-describedby="sensor_slot_1_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                             <optgroup label="Standard">
                                 <option value="cpu">CPU</option>
                                 <option value="gpu">GPU</option>
@@ -1055,9 +1066,9 @@
                     </div>
 
                     <div class="form-group" id="sensor_slot_2_group">
-                        <label class="form-label" id="sensor_slot_2_label">Slot 2</label>
+                        <label for="sensor_slot_2" class="form-label" id="sensor_slot_2_label">Slot 2</label>
                         <span class="form-hint" id="sensor_slot_2_hint">Default: GPU in Circle (Bars)</span>
-                        <select data-help="Choose the second sensor. In Split mode, it appears on the right." name="display.sensor_slot_2" id="sensor_slot_2" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                        <select data-help="Choose the second sensor. In Split mode, it appears on the right." name="display.sensor_slot_2" id="sensor_slot_2" aria-describedby="sensor_slot_2_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                             <optgroup label="Standard">
                                 <option value="cpu">CPU</option>
                                 <option value="gpu">GPU</option>
@@ -1068,9 +1079,9 @@
                     </div>
 
                     <div class="form-group" id="sensor_slot_3_group">
-                        <label class="form-label" id="sensor_slot_3_label">Slot 3</label>
+                        <label for="sensor_slot_3" class="form-label" id="sensor_slot_3_label">Slot 3</label>
                         <span class="form-hint" id="sensor_slot_3_hint">Default: Liquid in Circle (Bars) / GPU in Dual</span>
-                        <select data-help="Choose the lower sensor in Dual or the third sensor in Circle (Bars)." name="display.sensor_slot_3" id="sensor_slot_3" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                        <select data-help="Choose the lower sensor in Dual or the third sensor in Circle (Bars)." name="display.sensor_slot_3" id="sensor_slot_3" aria-describedby="sensor_slot_3_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                             <optgroup label="Standard">
                                 <option value="cpu">CPU</option>
                                 <option value="gpu">GPU</option>
@@ -1080,7 +1091,7 @@
                         </select>
                     </div>
                 </div>
-                <div id="sensor_slot_warning" class="alert alert-warning" style="display: none;">
+                <div id="sensor_slot_warning" class="alert alert-warning" tabindex="-1" style="display: none;">
                     <strong>Warning</strong>
                     <span id="sensor_slot_warning_text"></span>
                 </div>
@@ -1088,7 +1099,7 @@
                 <h3 class="section-title">Display</h3>
                 <div class="grid grid-2">
                     <div class="form-group" id="legacy_display_background" style="grid-column: 1 / -1;">
-                        <label class="form-label">Display Background</label>
+                        <label for="color_display_background" class="form-label">Display Background</label>
                         <div class="color-group">
                             <input data-help="Set the LCD color behind the layout and in any uncovered space." type="color" id="color_display_background" class="color-swatch" onchange="updateColorRGB('color_display_background', 'rgb_display_background')">
                             <span class="color-rgb" id="rgb_display_background"></span>
@@ -1096,7 +1107,7 @@
                     </div>
 
                     <div class="form-group">
-                        <label class="form-label">Brightness (%)</label>
+                        <label for="brightness" class="form-label">Brightness (%)</label>
                         <span class="form-hint">Default: 80%</span>
                         <div class="range-group">
                             <input data-help="Set the LCD brightness from 0 to 100 percent." type="range" name="display.brightness" id="brightness" class="range-input" min="0" max="100" step="1" oninput="updateRangeValue('brightness', this.value)">
@@ -1114,7 +1125,7 @@
                     </div>
 
                     <div class="form-group bar-mode-only">
-                        <label class="form-label">Bar Background</label>
+                        <label for="color_bar_background" class="form-label">Bar Background</label>
                         <div class="color-group">
                             <input data-help="Choose the color behind the filled part of a temperature bar." type="color" id="color_bar_background" class="color-swatch" onchange="updateColorRGB('color_bar_background', 'rgb_bar_background')">
                             <span class="color-rgb" id="rgb_bar_background"></span>
@@ -1122,7 +1133,7 @@
                     </div>
 
                     <div class="form-group bar-mode-only">
-                        <label class="form-label">Bar Border</label>
+                        <label for="color_bar_border" class="form-label">Bar Border</label>
                         <div class="color-group">
                             <input data-help="Choose the color of the outline around temperature bars." type="color" id="color_bar_border" class="color-swatch" onchange="updateColorRGB('color_bar_border', 'rgb_bar_border')">
                             <span class="color-rgb" id="rgb_bar_border"></span>
@@ -1187,16 +1198,16 @@
                 </div>
                 <div class="grid grid-2">
                     <div class="form-group" style="grid-column: 1 / -1;">
-                        <label class="form-label">Background Fit</label>
+                        <label for="display_background_image_fit" class="form-label">Background Fit</label>
                         <span class="form-hint">Default: Cover</span>
-                        <select data-help="Choose how the image fits the LCD. Cover fills it and can crop the edges." name="display.background_image_fit" class="form-control">
+                        <select id="display_background_image_fit" data-help="Choose how the image fits the LCD. Cover fills it and can crop the edges." name="display.background_image_fit" class="form-control">
                             <option value="cover">Cover</option>
                             <option value="contain">Contain</option>
                             <option value="stretch">Stretch</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Image Overlay Opacity</label>
+                        <label for="background_overlay" class="form-label">Image Overlay Opacity</label>
                         <span class="form-hint">0.0 = off, 1.0 = solid overlay using Display Background color</span>
                         <div class="range-group">
                             <input data-help="Blend the display background color over the image. Use 0 for no overlay." type="range" name="display.background_overlay_opacity" id="background_overlay" class="range-input" min="0" max="1" step="0.05" oninput="updateRangeValue('background_overlay', this.value, '', 2)">
@@ -1205,7 +1216,7 @@
                         <div class="range-limits"><span>0.0</span><span>1.0</span></div>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Background Image Zoom</label>
+                        <label for="background_image_scale" class="form-label">Background Image Zoom</label>
                         <span class="form-hint">Scales the fitted image around the display center. Auto keeps the selected fit.</span>
                         <div class="range-group">
                             <input type="range" name="display.background_image_scale_factor" id="background_image_scale" class="range-input" min="0" max="2" step="0.05" oninput="updateAutoValue('background_image_scale', this.value, 100, '%')">
@@ -1235,7 +1246,7 @@
             </div>
 
             <!-- Tab 2: Layout -->
-            <div class="panel">
+            <div class="panel" id="panel_layout" role="tabpanel" aria-labelledby="tab_layout" tabindex="0" hidden>
 
                 <div class="alert alert-warning" style="margin-bottom: 12px;">
                     <strong>Experimental Layout Controls</strong>
@@ -1252,19 +1263,19 @@
                     <div class="collapsible-details-content">
                         <div class="grid grid-2">
                             <div class="form-group" style="grid-column: 1 / -1;">
-                                <label class="form-label">Safe Area Scale</label>
+                                <label for="display_content_scale_factor" class="form-label">Safe Area Scale</label>
                                 <span class="form-hint">Base layout safety area. Default: 0.98</span>
-                                <input data-help="Set how much of the LCD width and height the layout can use." type="number" name="display.content_scale_factor" class="form-control" min="0.5" max="1.0" step="0.01">
+                                <input id="display_content_scale_factor" data-help="Set how much of the LCD width and height the layout can use." type="number" name="display.content_scale_factor" class="form-control" min="0.5" max="1.0" step="0.01">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Width (Pixels)</label>
+                                <label for="display_width" class="form-label">Width (Pixels)</label>
                                 <span class="form-hint">Use 0 to read the size from CoolerControl. Enter a fixed size as a fallback.</span>
-                                <input type="number" name="display.width" class="form-control" min="0" max="1024">
+                                <input id="display_width" type="number" name="display.width" class="form-control" min="0" max="1024">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Height (Pixels)</label>
+                                <label for="display_height" class="form-label">Height (Pixels)</label>
                                 <span class="form-hint">Use 0 to read the size from CoolerControl. Enter a fixed size as a fallback.</span>
-                                <input type="number" name="display.height" class="form-control" min="0" max="1024">
+                                <input id="display_height" type="number" name="display.height" class="form-control" min="0" max="1024">
                             </div>
                         </div>
                     </div>
@@ -1275,19 +1286,19 @@
                     <div class="collapsible-details-content">
                         <div class="grid grid-2">
                             <div class="form-group">
-                                <label class="form-label">Default Bar Height</label>
+                                <label for="layout_bar_height" class="form-label">Default Bar Height</label>
                                 <span class="form-hint">Pixels at 240 × 240. Default: 20</span>
-                                <input data-help="Set the default bar height in pixels on a 240-pixel display." type="number" name="layout.bar_height" class="form-control" min="1" max="100">
+                                <input id="layout_bar_height" data-help="Set the default bar height in pixels on a 240-pixel display." type="number" name="layout.bar_height" class="form-control" min="1" max="100">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Bar Width (%)</label>
+                                <label for="layout_bar_width" class="form-label">Bar Width (%)</label>
                                 <span class="form-hint">Percentage of the safe drawable width. Default: 98</span>
-                                <input data-help="Set the bar width as a percentage of the available width." type="number" name="layout.bar_width" class="form-control" min="1" max="100">
+                                <input id="layout_bar_width" data-help="Set the bar width as a percentage of the available width." type="number" name="layout.bar_width" class="form-control" min="1" max="100">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Bar Gap</label>
+                                <label for="layout_bar_gap" class="form-label">Bar Gap</label>
                                 <span class="form-hint">Pixels at 240 × 240. Default: 10</span>
-                                <input data-help="Set the gap between temperature bars on a 240-pixel display." type="number" name="layout.bar_gap" class="form-control" min="0" max="100">
+                                <input id="layout_bar_gap" data-help="Set the gap between temperature bars on a 240-pixel display." type="number" name="layout.bar_gap" class="form-control" min="0" max="100">
                             </div>
                         </div>
                     </div>
@@ -1299,19 +1310,19 @@
                         <span class="form-hint" style="margin-bottom: 12px; display: block;">Set to 0 to use default bar height</span>
                         <div class="grid grid-3">
                             <div class="form-group">
-                                <label class="form-label">Slot 1 Height</label>
+                                <label for="layout_bar_height_1" class="form-label">Slot 1 Height</label>
                                 <span class="form-hint">0 = inherit global bar height</span>
-                                <input data-help="Set the first bar height. Use 0 to keep the default height." type="number" name="layout.bar_height_1" class="form-control" min="0" max="100">
+                                <input id="layout_bar_height_1" data-help="Set the first bar height. Use 0 to keep the default height." type="number" name="layout.bar_height_1" class="form-control" min="0" max="100">
                             </div>
                             <div class="form-group" id="bar_height_2_group">
-                                <label class="form-label">Slot 2 Height</label>
+                                <label for="layout_bar_height_2" class="form-label">Slot 2 Height</label>
                                 <span class="form-hint">0 = inherit global bar height</span>
-                                <input data-help="Set the second bar height. Use 0 to keep the default height." type="number" name="layout.bar_height_2" class="form-control" min="0" max="100">
+                                <input id="layout_bar_height_2" data-help="Set the second bar height. Use 0 to keep the default height." type="number" name="layout.bar_height_2" class="form-control" min="0" max="100">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Slot 3 Height</label>
+                                <label for="layout_bar_height_3" class="form-label">Slot 3 Height</label>
                                 <span class="form-hint">0 = inherit global bar height</span>
-                                <input data-help="Set the third bar height. Use 0 to keep the default height." type="number" name="layout.bar_height_3" class="form-control" min="0" max="100">
+                                <input id="layout_bar_height_3" data-help="Set the third bar height. Use 0 to keep the default height." type="number" name="layout.bar_height_3" class="form-control" min="0" max="100">
                             </div>
                         </div>
                     </div>
@@ -1322,32 +1333,32 @@
                     <div class="collapsible-details-content">
                         <div class="grid grid-2">
                             <div class="form-group">
-                                <label class="form-label">Show Border</label>
+                                <label for="layout_bar_border_enabled" class="form-label">Show Border</label>
                                 <span class="form-hint">Default: On</span>
-                                <select data-help="Show or hide the outline around temperature bars." name="layout.bar_border_enabled" class="form-control">
+                                <select id="layout_bar_border_enabled" data-help="Show or hide the outline around temperature bars." name="layout.bar_border_enabled" class="form-control">
                                     <option value="1">On</option>
                                     <option value="0">Off</option>
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Border Thickness</label>
+                                <label for="layout_bar_border" class="form-label">Border Thickness</label>
                                 <span class="form-hint">Pixels at 240 × 240. Default: 0.6</span>
-                                <input data-help="Set the bar outline thickness on a 240-pixel display." type="number" name="layout.bar_border" class="form-control" min="0" max="10" step="0.1">
+                                <input id="layout_bar_border" data-help="Set the bar outline thickness on a 240-pixel display." type="number" name="layout.bar_border" class="form-control" min="0" max="10" step="0.1">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Bar Opacity</label>
+                                <label for="layout_bar_opacity" class="form-label">Bar Opacity</label>
                                 <span class="form-hint">0.0 = transparent, 1.0 = fully visible</span>
-                                <input data-help="Set bar opacity. Use 0 for transparent or 1 for fully visible." type="number" name="layout.bar_opacity" class="form-control" min="0" max="1" step="0.05">
+                                <input id="layout_bar_opacity" data-help="Set bar opacity. Use 0 for transparent or 1 for fully visible." type="number" name="layout.bar_opacity" class="form-control" min="0" max="1" step="0.05">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Label Left Margin</label>
+                                <label for="layout_label_margin_left" class="form-label">Label Left Margin</label>
                                 <span class="form-hint">Percentage of the safe drawable width. Default: 1</span>
-                                <input data-help="Set the left label margin as a percentage of the available width." type="number" name="layout.label_margin_left" class="form-control" min="0" max="50">
+                                <input id="layout_label_margin_left" data-help="Set the left label margin as a percentage of the available width." type="number" name="layout.label_margin_left" class="form-control" min="0" max="50">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Label Bar Margin</label>
+                                <label for="layout_label_margin_bar" class="form-label">Label Bar Margin</label>
                                 <span class="form-hint">Percentage of the effective display band height. Default: 1</span>
-                                <input data-help="Set the space between the bar and its label." type="number" name="layout.label_margin_bar" class="form-control" min="0" max="20">
+                                <input id="layout_label_margin_bar" data-help="Set the space between the bar and its label." type="number" name="layout.label_margin_bar" class="form-control" min="0" max="20">
                             </div>
                         </div>
                     </div>
@@ -1358,14 +1369,14 @@
                     <div class="collapsible-details-content">
                         <div class="grid grid-2">
                             <div class="form-group">
-                                <label class="form-label">Ring Thickness</label>
+                                <label for="layout_ring_width" class="form-label">Ring Thickness</label>
                                 <span class="form-hint">Logical base units scaled to the LCD. 0 = automatic.</span>
-                                <input data-help="Set ring thickness in pixels on a 240-pixel display. Use 0 for automatic sizing." type="number" name="layout.ring_width" class="form-control" min="0" max="30" step="0.5">
+                                <input id="layout_ring_width" data-help="Set ring thickness in pixels on a 240-pixel display. Use 0 for automatic sizing." type="number" name="layout.ring_width" class="form-control" min="0" max="30" step="0.5">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Ring Opacity</label>
+                                <label for="layout_ring_opacity" class="form-label">Ring Opacity</label>
                                 <span class="form-hint">0.0 = transparent, 1.0 = fully visible</span>
-                                <input data-help="Set ring opacity. Use 0 for transparent or 1 for fully visible." type="number" name="layout.ring_opacity" class="form-control" min="0" max="1" step="0.05">
+                                <input id="layout_ring_opacity" data-help="Set ring opacity. Use 0 for transparent or 1 for fully visible." type="number" name="layout.ring_opacity" class="form-control" min="0" max="1" step="0.05">
                             </div>
                         </div>
                     </div>
@@ -1376,7 +1387,7 @@
                     <div class="collapsible-details-content">
                         <div class="grid grid-3">
                             <div class="form-group">
-                                <label class="form-label">Temperature Size</label>
+                                <label for="font_size_temp" class="form-label">Temperature Size</label>
                                 <span class="form-hint">0 = fill the available region; other values are safe upper limits.</span>
                                 <div class="range-group">
                                     <input data-help="Limit the temperature text size. Use 0 to fit the available space." type="range" name="font.size_temp" id="font_size_temp" class="range-input" min="0" max="200" step="1" oninput="updateAutoValue('font_size_temp', this.value, 1, ' px')">
@@ -1385,7 +1396,7 @@
                                 <div class="range-limits"><span>Auto</span><span>200 px</span></div>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Label Size</label>
+                                <label for="font_size_labels" class="form-label">Label Size</label>
                                 <span class="form-hint">0 = fill the available region; other values are safe upper limits.</span>
                                 <div class="range-group">
                                     <input data-help="Limit the label text size. Use 0 to fit the available space." type="range" name="font.size_labels" id="font_size_labels" class="range-input" min="0" max="100" step="1" oninput="updateAutoValue('font_size_labels', this.value, 1, ' px')">
@@ -1394,7 +1405,7 @@
                                 <div class="range-limits"><span>Auto</span><span>100 px</span></div>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Utilization Size</label>
+                                <label for="font_size_duty" class="form-label">Utilization Size</label>
                                 <span class="form-hint">0 = fill the available region; other values are safe upper limits.</span>
                                 <div class="range-group">
                                     <input data-help="Limit the load text size. Use 0 to fit the available space." type="range" name="font.size_duty" id="font_size_duty" class="range-input" min="0" max="100" step="1" oninput="updateAutoValue('font_size_duty', this.value, 1, ' px')">
@@ -1403,7 +1414,7 @@
                                 <div class="range-limits"><span>Auto</span><span>100 px</span></div>
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Power / Extra Info Size</label>
+                                <label for="font_size_watts" class="form-label">Power / Extra Info Size</label>
                                 <span class="form-hint">0 = fill the available region; other values are safe upper limits.</span>
                                 <div class="range-group">
                                     <input data-help="Limit the power and extra readings text size. Use 0 to fit the available space." type="range" name="font.size_watts" id="font_size_watts" class="range-input" min="0" max="100" step="1" oninput="updateAutoValue('font_size_watts', this.value, 1, ' px')">
@@ -1424,31 +1435,31 @@
                         </div>
                         <div class="grid grid-3">
                             <div class="form-group">
-                                <label class="form-label">Label X Offset</label>
+                                <label for="positioning_label_offset_x" class="form-label">Label X Offset</label>
                                 <span class="form-hint">Logical units, scaled uniformly after auto-layout. Default: 0</span>
-                                <input data-help="Move labels left or right after automatic layout." type="number" name="positioning.label_offset_x" class="form-control" step="1">
+                                <input id="positioning_label_offset_x" data-help="Move labels left or right after automatic layout." type="number" name="positioning.label_offset_x" class="form-control" step="1">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Label Y Offset</label>
+                                <label for="positioning_label_offset_y" class="form-label">Label Y Offset</label>
                                 <span class="form-hint">Logical units, scaled uniformly after auto-layout. Default: 0</span>
-                                <input data-help="Move labels up or down after automatic layout." type="number" name="positioning.label_offset_y" class="form-control" step="1">
+                                <input id="positioning_label_offset_y" data-help="Move labels up or down after automatic layout." type="number" name="positioning.label_offset_y" class="form-control" step="1">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Degree Symbol Spacing</label>
+                                <label for="positioning_degree_spacing" class="form-label">Degree Symbol Spacing</label>
                                 <span class="form-hint">Pixels at 240 × 240. Default: 12</span>
-                                <input data-help="Set the gap between the temperature number and its degree symbol." type="number" name="positioning.degree_spacing" class="form-control" min="0" max="100">
+                                <input id="positioning_degree_spacing" data-help="Set the gap between the temperature number and its degree symbol." type="number" name="positioning.degree_spacing" class="form-control" min="0" max="100">
                             </div>
                         </div>
                         <div class="grid grid-2" style="margin-top: 12px;">
                             <div class="form-group">
-                                <label class="form-label">Margin Top</label>
+                                <label for="positioning_margin_top" class="form-label">Margin Top</label>
                                 <span class="form-hint">Vertical top margin in logical units. 0 = auto (circular ~3%, rectangular 0)</span>
-                                <input data-help="Set the space above the layout. Use 0 for automatic spacing." type="number" name="positioning.margin_top" class="form-control" step="1">
+                                <input id="positioning_margin_top" data-help="Set the space above the layout. Use 0 for automatic spacing." type="number" name="positioning.margin_top" class="form-control" step="1">
                             </div>
                             <div class="form-group">
-                                <label class="form-label">Margin Bottom</label>
+                                <label for="positioning_margin_bottom" class="form-label">Margin Bottom</label>
                                 <span class="form-hint">Vertical bottom margin in logical units. 0 = auto (circular ~3%, rectangular 0)</span>
-                                <input data-help="Set the space below the layout. Use 0 for automatic spacing." type="number" name="positioning.margin_bottom" class="form-control" step="1">
+                                <input id="positioning_margin_bottom" data-help="Set the space below the layout. Use 0 for automatic spacing." type="number" name="positioning.margin_bottom" class="form-control" step="1">
                             </div>
                         </div>
                     </div>
@@ -1457,7 +1468,7 @@
             </div>
 
             <!-- Tab 3: Sensors -->
-            <div class="panel">
+            <div class="panel" id="panel_sensors" role="tabpanel" aria-labelledby="tab_sensors" tabindex="0" hidden>
                 <div class="alert">
                     <strong>Sensor Configuration</strong>
                     Configure thresholds, value colors, and position offsets for every sensor.
@@ -1472,7 +1483,7 @@
             </div>
 
             <!-- Tab 4: Device -->
-            <div class="panel">
+            <div class="panel" id="panel_device" role="tabpanel" aria-labelledby="tab_device" tabindex="0" hidden>
                 <h3 class="section-title">LCD Detection</h3>
                 <div class="alert">
                     <strong>Configurable LCD selection</strong>
@@ -1480,16 +1491,16 @@
                 </div>
                 <div class="grid grid-2">
                     <div class="form-group">
-                        <label class="form-label">Detection Mode</label>
+                        <label for="device_detection_mode" class="form-label">Detection Mode</label>
                         <span class="form-hint">Strict is recommended. Relax only if your LCD is not detected automatically.</span>
-                        <select data-help="Start with Strict. Use Balanced or Relaxed if detection misses your LCD." name="device_detection.mode" class="form-control">
+                        <select id="device_detection_mode" data-help="Start with Strict. Use Balanced or Relaxed if detection misses your LCD." name="device_detection.mode" class="form-control">
                             <option value="strict">Strict</option>
                             <option value="balanced">Balanced</option>
                             <option value="relaxed">Relaxed</option>
                         </select>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Pattern Matching</label>
+                        <span class="form-label">Pattern Matching</span>
                         <span class="form-hint">Patterns match device name, type, and UID case-insensitively. Use one pattern per line.</span>
                         <div class="alert" style="margin: 0; padding: 10px 12px; font-size: 12px;">
                             <strong>Examples:</strong> kraken, elite, motherboard, chipset, <span class="mono">your-device-uid</span>
@@ -1498,14 +1509,14 @@
                 </div>
                 <div class="grid grid-2">
                     <div class="form-group">
-                        <label class="form-label">Allowlist</label>
+                        <label for="device_detection_allowlist" class="form-label">Allowlist</label>
                         <span class="form-hint">Force-enable matching candidates even if strict mode would skip them.</span>
-                        <textarea data-help="Include matching devices even in Strict mode. Enter one name, type, or device ID per line." name="device_detection.allowlist" class="form-control" rows="5" spellcheck="false" placeholder="kraken&#10;my-lcd-uid"></textarea>
+                        <textarea id="device_detection_allowlist" data-help="Include matching devices even in Strict mode. Enter one name, type, or device ID per line." name="device_detection.allowlist" class="form-control" rows="5" spellcheck="false" placeholder="kraken&#10;my-lcd-uid"></textarea>
                     </div>
                     <div class="form-group">
-                        <label class="form-label">Blocklist</label>
+                        <label for="device_detection_blocklist" class="form-label">Blocklist</label>
                         <span class="form-hint">Reject matching candidates before scoring. Useful for liquidctl mainboards and chipset devices.</span>
-                        <textarea data-help="Exclude matching devices from detection. Enter one name, type, or device ID per line." name="device_detection.blocklist" class="form-control" rows="5" spellcheck="false" placeholder="mainboard&#10;motherboard&#10;chipset"></textarea>
+                        <textarea id="device_detection_blocklist" data-help="Exclude matching devices from detection. Enter one name, type, or device ID per line." name="device_detection.blocklist" class="form-control" rows="5" spellcheck="false" placeholder="mainboard&#10;motherboard&#10;chipset"></textarea>
                     </div>
                 </div>
 
@@ -1571,7 +1582,7 @@
             </div>
 
             <!-- Tab 5: Info -->
-            <div class="panel active">
+            <div class="panel" id="panel_info" role="tabpanel" aria-labelledby="tab_info" tabindex="0">
                 <h3 class="section-title">Version &amp; Update</h3>
 
                 <div class="device-info-card">
@@ -1821,7 +1832,6 @@
         let layoutBankOpen = false;
 
         let DEFAULT_CONFIG = null;
-        let currentTab = 5;
         let discoveredSensors = [];
         let currentSensorConfig = {};
 
@@ -2279,7 +2289,7 @@
                     setSensorDiscoveryStatus('warn',
                         '<strong>No extra sensors found</strong> &mdash; CoolerControl API is reachable, but returned no temperature or channel data.<br>' +
                         '<span style="color:rgb(var(--text-color-secondary))">Only Standard sensors (CPU, GPU, Liquid) are shown. ' +
-                        '<button type="button" data-help="Read the sensor list again from CoolerControl." onclick="retrySensorDiscovery()" style="background:none;border:none;color:rgb(var(--accent));cursor:pointer;font-size:13px;padding:0;text-decoration:underline;">Retry discovery</button></span>'
+                        '<button type="button" data-help="Read the sensor list again from CoolerControl." onclick="retrySensorDiscovery()" style="background:none;border:none;color:rgb(var(--text-color));cursor:pointer;font-size:13px;padding:0;text-decoration:underline;">Retry discovery</button></span>'
                     );
                 } else {
                     setSensorDiscoveryStatus('ok',
@@ -2292,7 +2302,7 @@
                 setSensorDiscoveryStatus('error',
                     '<strong>CC4 Sensor Discovery failed</strong> &mdash; ' + escapeHtml(error.message) + '.<br>' +
                     '<span style="color:rgb(var(--text-color-secondary))">Make sure CoolerControl is running and check the API address in <strong>Settings</strong>. ' +
-                    '<button type="button" data-help="Read the sensor list again from CoolerControl." onclick="retrySensorDiscovery()" style="background:none;border:none;color:rgb(var(--accent));cursor:pointer;font-size:13px;padding:0;text-decoration:underline;">Retry discovery</button></span>'
+                    '<button type="button" data-help="Read the sensor list again from CoolerControl." onclick="retrySensorDiscovery()" style="background:none;border:none;color:rgb(var(--text-color));cursor:pointer;font-size:13px;padding:0;text-decoration:underline;">Retry discovery</button></span>'
                 );
             }
         }
@@ -2426,6 +2436,10 @@
             return sensorId;
         }
 
+        function sensorElementKey(sensorId) {
+            return sensorId.replace(/[^a-zA-Z0-9]/g, char => '_' + char.charCodeAt(0).toString(16) + '_');
+        }
+
         // ===== DYNAMIC SENSOR CONFIG UI =====
         function renderSensorConfigs(config, preserveDraft = false) {
             var container = document.getElementById('sensor-config-container');
@@ -2517,7 +2531,7 @@
                 }
 
                 var sc = sensors[sensorId];
-                var safeName = sensorId.replace(/[^a-zA-Z0-9]/g, '_');
+                var safeName = sensorElementKey(sensorId);
                 var displayName = escapeHtml(getSensorDisplayName(sensorId));
                 var defs = getDefaultSensorConfig(sensorId);
                 var eSensorId = escapeHtml(sensorId);
@@ -2547,34 +2561,34 @@
                             '<div class="sub-section-title">Display</div>' +
                             '<div class="grid grid-4">' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Label</label>' +
+                                    '<label for="sensor_' + safeName + '_label" class="form-label">Label</label>' +
                                     '<span class="form-hint">Custom label (empty = auto)</span>' +
-                                    '<input type="text" data-sensor="' + eSensorId + '" data-field="label" data-help="Set the name shown on the LCD. Leave it blank to use the sensor name." class="form-control sensor-field" value="' + eLabel + '" maxlength="31" placeholder="auto">' +
+                                    '<input id="sensor_' + safeName + '_label" type="text" data-sensor="' + eSensorId + '" data-field="label" data-help="Set the name shown on the LCD. Leave it blank to use the sensor name." class="form-control sensor-field" value="' + eLabel + '" maxlength="31" placeholder="auto">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Font Size</label>' +
+                                    '<label for="sensor_' + safeName + '_font_size_temp" class="form-label">Font Size</label>' +
                                     '<span class="form-hint">Default: auto (0 = dynamic/global)</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="font_size_temp" data-help="Limit the temperature text size for this sensor. Use 0 to follow the global size." class="form-control sensor-field" value="' + eFontSize + '" min="0" max="300" step="1">' +
+                                    '<input id="sensor_' + safeName + '_font_size_temp" type="number" data-sensor="' + eSensorId + '" data-field="font_size_temp" data-help="Limit the temperature text size for this sensor. Use 0 to follow the global size." class="form-control sensor-field" value="' + eFontSize + '" min="0" max="300" step="1">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">X Offset</label>' +
+                                    '<label for="sensor_' + safeName + '_offset_x" class="form-label">X Offset</label>' +
                                     '<span class="form-hint">Auto-layout fine-tuning only</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="offset_x" data-help="Move the display elements for this sensor left or right." class="form-control sensor-field" value="' + eOffsetX + '" step="1">' +
+                                    '<input id="sensor_' + safeName + '_offset_x" type="number" data-sensor="' + eSensorId + '" data-field="offset_x" data-help="Move the display elements for this sensor left or right." class="form-control sensor-field" value="' + eOffsetX + '" step="1">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Y Offset</label>' +
+                                    '<label for="sensor_' + safeName + '_offset_y" class="form-label">Y Offset</label>' +
                                     '<span class="form-hint">Auto-layout fine-tuning only</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="offset_y" data-help="Move the display elements for this sensor up or down." class="form-control sensor-field" value="' + eOffsetY + '" step="1">' +
+                                    '<input id="sensor_' + safeName + '_offset_y" type="number" data-sensor="' + eSensorId + '" data-field="offset_y" data-help="Move the display elements for this sensor up or down." class="form-control sensor-field" value="' + eOffsetY + '" step="1">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Value Gap</label>' +
+                                    '<label for="sensor_' + safeName + '_value_to_bar_gap" class="form-label">Value Gap</label>' +
                                     '<span class="form-hint">% of height above bar (0 = auto)</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="value_to_bar_gap" data-help="Set the gap above the bar. Use 0 for automatic spacing." class="form-control sensor-field" value="' + eValueGap + '" min="0" max="100" step="0.1">' +
+                                    '<input id="sensor_' + safeName + '_value_to_bar_gap" type="number" data-sensor="' + eSensorId + '" data-field="value_to_bar_gap" data-help="Set the gap above the bar. Use 0 for automatic spacing." class="form-control sensor-field" value="' + eValueGap + '" min="0" max="100" step="0.1">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Label Gap</label>' +
+                                    '<label for="sensor_' + safeName + '_label_to_bar_gap" class="form-label">Label Gap</label>' +
                                     '<span class="form-hint">% of height below bar (0 = auto)</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="label_to_bar_gap" data-help="Set the gap below the bar. Use 0 for automatic spacing." class="form-control sensor-field" value="' + eLabelGap + '" min="0" max="100" step="0.1">' +
+                                    '<input id="sensor_' + safeName + '_label_to_bar_gap" type="number" data-sensor="' + eSensorId + '" data-field="label_to_bar_gap" data-help="Set the gap below the bar. Use 0 for automatic spacing." class="form-control sensor-field" value="' + eLabelGap + '" min="0" max="100" step="0.1">' +
                                 '</div>' +
                             '</div>' +
 
@@ -2582,24 +2596,24 @@
                             '<div class="sub-section-title">Thresholds</div>' +
                             '<div class="grid grid-4">' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Threshold 1</label>' +
+                                    '<label for="sensor_' + safeName + '_threshold_1" class="form-label">Threshold 1</label>' +
                                     '<span class="form-hint">Default: ' + defs.threshold_1 + '</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="threshold_1" data-help="Set the reading where color 2 starts." class="form-control sensor-field" value="' + eThresh1 + '" step="0.1">' +
+                                    '<input id="sensor_' + safeName + '_threshold_1" type="number" data-sensor="' + eSensorId + '" data-field="threshold_1" data-help="Set the reading where color 2 starts." class="form-control sensor-field" value="' + eThresh1 + '" step="0.1">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Threshold 2</label>' +
+                                    '<label for="sensor_' + safeName + '_threshold_2" class="form-label">Threshold 2</label>' +
                                     '<span class="form-hint">Default: ' + defs.threshold_2 + '</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="threshold_2" data-help="Set the reading where color 3 starts." class="form-control sensor-field" value="' + eThresh2 + '" step="0.1">' +
+                                    '<input id="sensor_' + safeName + '_threshold_2" type="number" data-sensor="' + eSensorId + '" data-field="threshold_2" data-help="Set the reading where color 3 starts." class="form-control sensor-field" value="' + eThresh2 + '" step="0.1">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Threshold 3</label>' +
+                                    '<label for="sensor_' + safeName + '_threshold_3" class="form-label">Threshold 3</label>' +
                                     '<span class="form-hint">Default: ' + defs.threshold_3 + '</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="threshold_3" data-help="Set the reading where color 4 starts." class="form-control sensor-field" value="' + eThresh3 + '" step="0.1">' +
+                                    '<input id="sensor_' + safeName + '_threshold_3" type="number" data-sensor="' + eSensorId + '" data-field="threshold_3" data-help="Set the reading where color 4 starts." class="form-control sensor-field" value="' + eThresh3 + '" step="0.1">' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Max Scale</label>' +
+                                    '<label for="sensor_' + safeName + '_max_scale" class="form-label">Max Scale</label>' +
                                     '<span class="form-hint">Default: ' + defs.max_scale + '</span>' +
-                                    '<input type="number" data-sensor="' + eSensorId + '" data-field="max_scale" data-help="Set the reading that fills the bar or value ring." class="form-control sensor-field" value="' + eMaxScale + '" step="0.1">' +
+                                    '<input id="sensor_' + safeName + '_max_scale" type="number" data-sensor="' + eSensorId + '" data-field="max_scale" data-help="Set the reading that fills the bar or value ring." class="form-control sensor-field" value="' + eMaxScale + '" step="0.1">' +
                                 '</div>' +
                             '</div>' +
 
@@ -2607,28 +2621,28 @@
                             '<div class="sub-section-title">Threshold Colors</div>' +
                             '<div class="grid grid-4">' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">&lt; Threshold 1</label>' +
+                                    '<label for="color_' + safeName + '_1" class="form-label">&lt; Threshold 1</label>' +
                                     '<div class="color-group">' +
                                         '<input type="color" id="color_' + safeName + '_1" class="color-swatch" data-help="Set the color used below threshold 1." onchange="updateColorRGB(\'color_' + safeName + '_1\', \'rgb_' + safeName + '_1\')">' +
                                         '<span class="color-rgb" id="rgb_' + safeName + '_1"></span>' +
                                     '</div>' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Threshold 1-2</label>' +
+                                    '<label for="color_' + safeName + '_2" class="form-label">Threshold 1-2</label>' +
                                     '<div class="color-group">' +
                                         '<input type="color" id="color_' + safeName + '_2" class="color-swatch" data-help="Set the color from threshold 1 up to threshold 2." onchange="updateColorRGB(\'color_' + safeName + '_2\', \'rgb_' + safeName + '_2\')">' +
                                         '<span class="color-rgb" id="rgb_' + safeName + '_2"></span>' +
                                     '</div>' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">Threshold 2-3</label>' +
+                                    '<label for="color_' + safeName + '_3" class="form-label">Threshold 2-3</label>' +
                                     '<div class="color-group">' +
                                         '<input type="color" id="color_' + safeName + '_3" class="color-swatch" data-help="Set the color from threshold 2 up to threshold 3." onchange="updateColorRGB(\'color_' + safeName + '_3\', \'rgb_' + safeName + '_3\')">' +
                                         '<span class="color-rgb" id="rgb_' + safeName + '_3"></span>' +
                                     '</div>' +
                                 '</div>' +
                                 '<div class="form-group">' +
-                                    '<label class="form-label">&gt; Threshold 3</label>' +
+                                    '<label for="color_' + safeName + '_4" class="form-label">&gt; Threshold 3</label>' +
                                     '<div class="color-group">' +
                                         '<input type="color" id="color_' + safeName + '_4" class="color-swatch" data-help="Set the color at and above threshold 3." onchange="updateColorRGB(\'color_' + safeName + '_4\', \'rgb_' + safeName + '_4\')">' +
                                         '<span class="color-rgb" id="rgb_' + safeName + '_4"></span>' +
@@ -2695,7 +2709,7 @@
                 var sensorId = section.getAttribute('data-sensor-id');
                 if (!sensorId) continue;
 
-                var safeName = sensorId.replace(/[^a-zA-Z0-9]/g, '_');
+                var safeName = sensorElementKey(sensorId);
                 var sc = {};
 
                 // Threshold/offset fields (sanitize: numbers stay numbers, strings get escaped)
@@ -3132,16 +3146,32 @@
         }
 
         function switchTab(index) {
-            var tabs = document.querySelectorAll('.tab');
-            var panels = document.querySelectorAll('.panel');
-            for (var i = 0; i < tabs.length; i++) {
-                tabs[i].classList.toggle('active', i === index);
-            }
-            for (var j = 0; j < panels.length; j++) {
-                panels[j].classList.toggle('active', j === index);
-            }
-            currentTab = index;
+            const tabs = document.querySelectorAll('[role="tab"]');
+            tabs.forEach((tab, position) => {
+                const active = position === index;
+                tab.setAttribute('aria-selected', String(active));
+                tab.tabIndex = active ? 0 : -1;
+                document.getElementById(tab.getAttribute('aria-controls')).hidden = !active;
+            });
         }
+
+        document.querySelector('.tabs').addEventListener('keydown', event => {
+            if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            const tabs = Array.from(event.currentTarget.querySelectorAll('[role="tab"]'));
+            const current = tabs.indexOf(event.target);
+            if (current < 0) return;
+            let next;
+            switch (event.key) {
+                case 'ArrowLeft': next = (current + tabs.length - 1) % tabs.length; break;
+                case 'ArrowRight': next = (current + 1) % tabs.length; break;
+                case 'Home': next = 0; break;
+                case 'End': next = tabs.length - 1; break;
+                default: return;
+            }
+            event.preventDefault();
+            switchTab(next);
+            tabs[next].focus();
+        });
 
         var renderPreviewTimer = null;
         var renderPreviewGeneration = 0;
@@ -3376,14 +3406,18 @@
             var displayValue = decimals === undefined
                 ? value
                 : Number(value).toFixed(decimals);
-            document.getElementById(id + '_value').textContent = displayValue + (suffix === undefined ? '%' : suffix);
+            const valueText = displayValue + (suffix === undefined ? '%' : suffix);
+            document.getElementById(id + '_value').textContent = valueText;
+            document.getElementById(id).setAttribute('aria-valuetext', valueText);
         }
 
         function updateAutoValue(id, value, multiplier, suffix) {
             var numericValue = Number(value);
-            document.getElementById(id + '_value').textContent = numericValue === 0
+            const valueText = numericValue === 0
                 ? 'Auto'
                 : Math.round(numericValue * multiplier) + (suffix || '');
+            document.getElementById(id + '_value').textContent = valueText;
+            document.getElementById(id).setAttribute('aria-valuetext', valueText);
         }
 
         function rgbToHex(rgb) {
@@ -3876,11 +3910,11 @@
         function setConfigActionStatus(message) {
             const status = document.getElementById('config_action_status');
             status.textContent = message;
-            status.hidden = !message;
             return status;
         }
 
         async function finishConfigSave() {
+            setConfigActionStatus('Settings saved. Restarting CoolerDash…');
             var restarted = false;
             try {
                 restarted = await ccRestartPlugin();
@@ -3888,20 +3922,23 @@
                 console.error('Plugin restart failed:', error);
             }
             if (restarted !== true) {
-                alert('Settings were saved. CoolerDash could not restart to apply them.');
+                setConfigActionStatus('Settings were saved. CoolerDash could not restart to apply them.');
                 return;
             }
+            setConfigActionStatus('Settings saved and applied.');
             close();
         }
 
         async function saveConfig() {
             if (configSaveInProgress) return;
             if (imageActionBusy) {
-                document.getElementById(activeImageActionKind + '_image_status').textContent = 'Wait for the image action to finish before saving.';
+                setConfigActionStatus('Wait for the image action to finish before saving.');
                 return;
             }
             if (!validateSensorSlots()) {
-                alert("Please fix sensor slot warnings before saving.");
+                setConfigActionStatus('Use a different sensor in each active slot before saving.');
+                switchTab(1);
+                document.getElementById('sensor_slot_warning').focus();
                 return;
             }
             if (document.getElementById('display_mode').value === 'custom' && !customLayouts.canSave())
@@ -3909,20 +3946,20 @@
 
             var config = buildConfig();
             var tokenInput = document.querySelector('[name="daemon.access_token"]');
+            const applyButton = document.getElementById('apply_config');
             configSaveInProgress = true;
+            applyButton.setAttribute('aria-disabled', 'true');
+            setConfigActionStatus('Saving settings…');
             try {
                 await ccSavePluginConfig(config, tokenInput.value.trim());
                 tokenInput.value = '';
-                setConfigActionStatus('');
                 await finishConfigSave();
             } catch (error) {
                 console.error("Save failed:", error);
-                if (document.getElementById('display_mode').value === 'custom')
-                    customLayouts.showStatus('Save failed. ' + error.message);
-                else
-                    alert("Save failed: " + error.message);
+                setConfigActionStatus('Save failed. ' + error.message + '.');
             } finally {
                 configSaveInProgress = false;
+                applyButton.removeAttribute('aria-disabled');
             }
         }
 
@@ -5552,16 +5589,16 @@
                 editor.addEventListener(event, event => event.stopPropagation());
 
             return {
-                load, schedulePreview, invalidatePreviews, refreshSensorOptions, showStatus: say,
+                load, schedulePreview, invalidatePreviews, refreshSensorOptions,
                 bank: () => cloneConfig({ active_id: bank.active_id, items: bank.items.map(serializeLayout) }),
                 canSave: () => {
                     if (lcdLayout()) return true;
                     switchTab(1);
                     if (bank.items.length) {
-                        say('Select an LCD layout before applying.');
+                        setConfigActionStatus('Select an LCD layout before applying.');
                         lcdChoice.focus();
                     } else {
-                        say('Create a layout in the Layout Bank, then select it under LCD layout.');
+                        setConfigActionStatus('Create a layout in the Layout Bank, then select it under LCD layout.');
                         byId('new').focus();
                     }
                     return false;
