@@ -52,7 +52,7 @@
         #custom_layout_editor { margin: 16px 0 24px; }
         #custom_layout_editor[hidden], #custom_layout_editor [hidden],
         .mode-preview[hidden], [id^="legacy_"][hidden] { display: none; }
-        #custom_text_settings[hidden], #text_settings[hidden],
+        #config_action_status[hidden], #custom_text_settings[hidden], #text_settings[hidden],
         #text_settings [hidden] { display: none; }
         .mode-layout.custom-mode { grid-template-columns: minmax(0, 1fr); }
         .custom-actions, .custom-palette, .custom-options {
@@ -628,6 +628,19 @@
             border-top: 1px solid rgb(var(--border-one));
         }
 
+        #restore_defaults_dialog {
+            width: min(460px, calc(100% - 32px));
+            padding: 24px;
+            border: 1px solid rgb(var(--border-one));
+            border-radius: var(--radius);
+            background: rgb(var(--bg-two));
+            color: rgb(var(--text-color));
+        }
+
+        #restore_defaults_dialog::backdrop { background: rgb(var(--bg-one) / 0.65); }
+        #restore_defaults_dialog p { margin: 12px 0; }
+        #restore_defaults_dialog .btn-group { flex-wrap: wrap; }
+
         .btn {
             flex: 1;
             padding: 13px 28px;
@@ -790,15 +803,12 @@
         <!-- Header -->
         <div class="header">
             <h1>CoolerDash Configuration</h1>
-            <p>Customize your LCD temperature dashboard &bull; Changes require plugin restart</p>
-            <p style="margin-top: 8px; font-size: 12px; color: rgb(var(--text-color-secondary)); opacity: 0.8;">
-                &#x1F4A1; <strong>Tip:</strong> After an update, click <em>Reset</em> to apply new default values. Feedback &amp; bug reports are welcome — see the <em>Info</em> tab for links.
-            </p>
+            <p>Customize your LCD temperature dashboard</p>
         </div>
 
         <!-- Tabs -->
         <div class="tabs">
-            <button data-help="Set the CoolerControl API address and access token." class="tab" onclick="switchTab(0)">Setup</button>
+            <button data-help="Manage the CoolerControl connection and restore defaults." class="tab" onclick="switchTab(0)">Settings</button>
             <button data-help="Choose what the LCD shows and edit custom layouts." class="tab" onclick="switchTab(1)">Display</button>
             <button data-help="Adjust spacing, bars, rings, and text sizes." class="tab" onclick="switchTab(2)">Layout</button>
             <button data-help="Set display labels, thresholds, and colors for each sensor." class="tab" onclick="switchTab(3)">Sensors</button>
@@ -806,8 +816,10 @@
             <button data-help="See plugin versions, release links, and system information." class="tab active" onclick="switchTab(5)">Info</button>
         </div>
 
+        <p id="config_action_status" class="form-hint" role="status" tabindex="-1" hidden></p>
+
         <form id="configForm" oninput="updateModePreview()" onchange="updateModePreview()">
-            <!-- Tab 0: Setup -->
+            <!-- Tab 0: Settings -->
             <div class="panel">
                 <div class="alert">
                     <strong>CoolerControl API</strong>
@@ -836,6 +848,9 @@
                     <span class="form-hint">Leave empty to keep the saved token.</span>
                     <input data-help="Paste an access token created in CoolerControl." type="password" name="daemon.access_token" class="form-control" autocomplete="off" spellcheck="false" placeholder="***********************************">
                 </div>
+
+                <h3 class="section-title">Defaults</h3>
+                <button type="button" class="btn btn-secondary" onclick="openRestoreDefaults()">Restore defaults…</button>
             </div>
 
             <!-- Tab 1: Display -->
@@ -1139,15 +1154,15 @@
                     <input type="file" id="background_image_file" accept=".png,.gif,.jpg,.jpeg,.bmp,.tif,.tiff,image/png,image/gif,image/jpeg,image/bmp,image/tiff" hidden onchange="importBackgroundImage(this)">
                     <div class="image-controls">
                         <div class="image-actions">
-                            <button data-help="Choose an image for the LCD background. Save to apply it." type="button" class="btn btn-secondary" id="background_import_button" onclick="document.getElementById('background_image_file').click()">Select image</button>
-                            <button data-help="Switch back to the display background color. Save to apply it." type="button" class="btn btn-secondary" id="background_clear_button" onclick="clearBackgroundImage()">Use background color</button>
+                            <button data-help="Choose an image for the LCD background." type="button" class="btn btn-secondary" id="background_import_button" onclick="document.getElementById('background_image_file').click()">Select image</button>
+                            <button data-help="Switch back to the display background color." type="button" class="btn btn-secondary" id="background_clear_button" onclick="clearBackgroundImage()">Use background color</button>
                         </div>
                         <figure class="image-preview">
                             <img id="background_preview_image" alt="Current background image" hidden>
                             <span class="form-hint" id="background_preview_placeholder" role="status">Loading image preview…</span>
                         </figure>
                     </div>
-                    <span class="form-hint" id="background_image_status" role="status" aria-live="polite">Save settings to apply a new background image.</span>
+                    <span class="form-hint" id="background_image_status" role="status" aria-live="polite"></span>
                 </div>
                 <div class="grid grid-2">
                     <div class="form-group" style="grid-column: 1 / -1;">
@@ -1186,7 +1201,7 @@
                     <input type="file" id="shutdown_image_file" accept=".png,.gif,.jpg,.jpeg,.bmp,.tif,.tiff,image/png,image/gif,image/jpeg,image/bmp,image/tiff" hidden onchange="importShutdownImage(this)">
                     <div class="image-controls">
                         <div class="image-actions">
-                            <button data-help="Choose the image to show when CoolerControl shuts down. Save to apply it." type="button" class="btn btn-secondary" id="shutdown_import_button" onclick="document.getElementById('shutdown_image_file').click()">Select image</button>
+                            <button data-help="Choose the image to show when CoolerControl shuts down." type="button" class="btn btn-secondary" id="shutdown_import_button" onclick="document.getElementById('shutdown_image_file').click()">Select image</button>
                             <button data-help="Preview the shutdown image on the LCD for five seconds." type="button" class="btn btn-secondary" id="shutdown_test_button" onclick="testShutdownImage()">Show on LCD for 5 seconds</button>
                         </div>
                         <figure class="image-preview">
@@ -1194,7 +1209,7 @@
                             <span class="form-hint" id="shutdown_preview_placeholder" role="status">Loading image preview…</span>
                         </figure>
                     </div>
-                    <span class="form-hint" id="shutdown_image_status" role="status" aria-live="polite">Save settings to use a new image when CoolerControl shuts down.</span>
+                    <span class="form-hint" id="shutdown_image_status" role="status" aria-live="polite"></span>
                 </div>
             </div>
 
@@ -1616,17 +1631,19 @@
 
         <!-- Buttons -->
         <div class="btn-group">
-            <button data-help="Save the configuration, restart CoolerDash, and apply it to the LCD." type="button" class="btn btn-primary" onclick="saveConfig()">Save</button>
-            <button data-help="Restore the default configuration and select Dual. Saved layouts stay in the bank." type="button" class="btn btn-secondary" onclick="resetConfig()">Reset</button>
-        </div>
-
-        <!-- Restart Notice -->
-        <div style="margin-top: 16px; padding: 12px; background: rgba(255, 140, 0, 0.05); border-left: 3px solid #ff8c00; border-radius: 4px;">
-            <p style="margin: 0; color: rgb(var(--text-color-secondary)); font-size: 13px;">
-                <strong>Note:</strong> Clicking <em>Save</em> will automatically apply the configuration and restart the plugin.
-            </p>
+            <button data-help="Save the configuration and restart CoolerDash to apply it." type="button" class="btn btn-primary" onclick="saveConfig()">Apply to LCD</button>
         </div>
     </div>
+
+    <dialog id="restore_defaults_dialog" aria-labelledby="restore_defaults_title" aria-describedby="restore_defaults_scope restore_defaults_kept">
+        <h2 id="restore_defaults_title">Restore and apply defaults?</h2>
+        <p id="restore_defaults_scope">Restore the default connection address, device detection, display, layout tuning, image selections and sensor settings. This replaces edits in those sections, clears any token typed into this form and restarts CoolerDash.</p>
+        <p id="restore_defaults_kept">Your Layout Bank, stored images and saved access token carry over.</p>
+        <div class="btn-group">
+            <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()" autofocus>Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="restoreAndApplyDefaults()">Restore and apply</button>
+        </div>
+    </dialog>
 
     <div id="setting_help" role="tooltip" hidden></div>
 
@@ -2248,7 +2265,7 @@
                 console.warn('Sensor discovery failed:', error);
                 setSensorDiscoveryStatus('error',
                     '<strong>CC4 Sensor Discovery failed</strong> &mdash; ' + escapeHtml(error.message) + '.<br>' +
-                    '<span style="color:rgb(var(--text-color-secondary))">Make sure CoolerControl is running and the API address in the <strong>Connection</strong> tab is correct. ' +
+                    '<span style="color:rgb(var(--text-color-secondary))">Make sure CoolerControl is running and check the API address in <strong>Settings</strong>. ' +
                     '<button type="button" data-help="Read the sensor list again from CoolerControl." onclick="retrySensorDiscovery()" style="background:none;border:none;color:rgb(var(--accent));cursor:pointer;font-size:13px;padding:0;text-decoration:underline;">Retry discovery</button></span>'
                 );
             }
@@ -3774,7 +3791,7 @@
                 updateSelectedImagePreview(kind);
                 if (kind === 'background') refreshBackgroundPreview();
                 setImageActionBusy(kind, false,
-                    'Image imported. Save settings to use it ' +
+                    'Image imported. Select Apply to LCD to use it ' +
                     (kind === 'background' ? 'as the background.' : 'at shutdown.'));
             } catch (error) {
                 if (key && id) {
@@ -3791,7 +3808,7 @@
             updateSelectedImagePreview('background');
             refreshBackgroundPreview();
             document.getElementById('background_image_status').textContent =
-                'Background color selected. Save settings to apply it.';
+                'Background color selected. Select Apply to LCD to use it.';
         }
 
         async function testShutdownImage() {
@@ -3815,8 +3832,15 @@
             }
         }
 
-        // ===== SAVE / RESET =====
+        // ===== APPLY SETTINGS =====
         let configSaveInProgress = false;
+
+        function setConfigActionStatus(message) {
+            const status = document.getElementById('config_action_status');
+            status.textContent = message;
+            status.hidden = !message;
+            return status;
+        }
 
         async function finishConfigSave() {
             var restarted = false;
@@ -3851,6 +3875,7 @@
             try {
                 await ccSavePluginConfig(config, tokenInput.value.trim());
                 tokenInput.value = '';
+                setConfigActionStatus('');
                 await finishConfigSave();
             } catch (error) {
                 console.error("Save failed:", error);
@@ -3865,27 +3890,25 @@
 
 
 
-        async function resetConfig() {
+        function openRestoreDefaults() {
             if (configSaveInProgress) return;
             if (imageActionBusy) {
-                document.getElementById(activeImageActionKind + '_image_status').textContent = 'Wait for the image action to finish before resetting.';
+                setConfigActionStatus('Wait for the image action to finish before loading defaults.').focus();
                 return;
             }
-            configSaveInProgress = true;
-            try {
-                var factoryConfig = cloneConfig(FACTORY_DEFAULTS);
-                var savedLayouts = customLayouts.savedItems();
-                if (savedLayouts.length)
-                    factoryConfig.custom_layouts = { active_id: '', items: savedLayouts };
-                await ccSavePluginConfig(factoryConfig);
-                populateForm(factoryConfig);
-                await finishConfigSave();
-            } catch (error) {
-                console.error("Reset failed:", error);
-                alert('Reset failed: ' + error.message);
-            } finally {
-                configSaveInProgress = false;
-            }
+            document.getElementById('restore_defaults_dialog').showModal();
+        }
+
+        function restoreAndApplyDefaults() {
+            const dialog = document.getElementById('restore_defaults_dialog');
+            if (!dialog.open || configSaveInProgress || imageActionBusy) return;
+
+            const defaults = cloneConfig(DEFAULT_CONFIG || FACTORY_DEFAULTS);
+            defaults.custom_layouts = { active_id: '', items: customLayouts.bank().items };
+            populateForm(defaults);
+            dialog.close();
+            switchTab(1);
+            return saveConfig();
         }
 
         // ===== LEGACY CONFIG MIGRATION =====
@@ -4063,7 +4086,6 @@
             };
             const encoder = new TextEncoder();
             let bank = { active_id: '', items: [] };
-            let savedBank = cloneConfig(bank);
             let activeScreen = 0;
             let selected = -1;
             let drag = null;
@@ -4527,7 +4549,6 @@
                     if (reservedNames.has(item.name.toLowerCase())) item.name = copyName(item.name);
                 }
                 if (bank.items.some(item => item.id === input?.active_id)) bank.active_id = input.active_id;
-                savedBank = cloneConfig(bank);
                 activeScreen = 0;
                 selected = -1;
                 byId('screen_source').value = '';
@@ -5456,7 +5477,6 @@
             return {
                 load, schedulePreview, invalidatePreviews, refreshSensorOptions, showStatus: say,
                 bank: () => cloneConfig({ active_id: bank.active_id, items: bank.items.map(serializeLayout) }),
-                savedItems: () => cloneConfig(savedBank.items.map(serializeLayout)),
                 canSave: () => {
                     if (current()) return true;
                     say('Select, create or import a layout before saving.');
