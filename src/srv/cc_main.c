@@ -441,7 +441,7 @@ int send_image_to_lcd(const Config *config, const char *image_path,
     else
     {
         /* Kraken orientation writes include brightness, so set brightness last. */
-        lcd_settings_applied = send_lcd_frame(upload_url, image_path, "orientation", 0) &&
+        lcd_settings_applied = send_lcd_frame(upload_url, NULL, "orientation", 0) &&
                                send_lcd_frame(upload_url, image_path, "brightness", config->lcd_brightness);
     }
 
