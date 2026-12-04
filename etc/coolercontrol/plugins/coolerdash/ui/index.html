@@ -51,19 +51,23 @@
 
         #custom_layout_editor { margin: 16px 0 24px; }
         #custom_layout_editor[hidden], #custom_layout_editor [hidden],
-        .mode-preview[hidden], [id^="legacy_"][hidden] { display: none; }
+        .mode-preview[hidden], #lcd_layout_group[hidden], [id^="legacy_"][hidden] { display: none; }
         #config_action_status[hidden], #custom_text_settings[hidden], #text_settings[hidden],
         #text_settings [hidden] { display: none; }
         .mode-layout.custom-mode { grid-template-columns: minmax(0, 1fr); }
+        #custom_layout_editor > .section-title { margin-bottom: 8px; }
+        #custom_layout_editor > .custom-actions select { flex-basis: 124px; min-width: 0; }
         .custom-actions, .custom-palette, .custom-options {
             display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
         }
         .custom-actions select { flex: 1 1 160px; width: auto; }
+        .custom-actions .btn { flex: 0 1 auto; }
         .custom-options { margin: 12px 0; }
         .custom-palette { margin: 8px 0; }
         .custom-palette .btn, .custom-actions .btn { padding: 5px 9px; }
         .custom-screens {
-            display: grid; grid-template-columns: repeat(5, minmax(0, 112px)); gap: 8px;
+            display: grid; grid-template-columns: repeat(5, minmax(0, 72px)); gap: 8px;
+            margin: 12px 0 8px;
         }
         .custom-screen-choice {
             display: grid; gap: 4px; padding: 6px; border-radius: var(--radius-sm);
@@ -74,20 +78,20 @@
         .custom-screen-thumb, .custom-screen-thumb img { width: 100%; display: block; }
         .custom-screen-thumb { aspect-ratio: 1; overflow: hidden; }
         .custom-screen-controls {
-            display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 200px);
-            align-items: end; gap: 8px 16px; margin: 12px 0 16px;
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+            align-items: end; gap: 8px 16px;
         }
         .custom-screen-source {
-            display: grid; grid-template-columns: minmax(0, 1fr) auto;
-            align-items: end; gap: 8px;
+            display: flex; flex-wrap: wrap; align-items: end; gap: 8px; grid-column: 1 / -1;
         }
+        .custom-screen-source label { flex: 1 1 165px; }
+        .custom-screen-source .btn { flex: 0 1 auto; }
         .custom-screen-controls .form-group { height: auto; min-width: 0; }
         .custom-screen-controls .form-control, .custom-screen-controls .btn {
             height: 42px; padding: 0 12px;
         }
         .custom-screen-controls .custom-actions { grid-column: 1 / -1; }
-        .custom-screen-controls .custom-actions .btn { flex: 0 1 auto; }
-        @media (max-width: 540px) { .custom-screen-controls { grid-template-columns: minmax(0, 1fr); } }
+        #custom_screen_settings { margin: 12px 0; }
         .custom-editor-grid {
             display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 0.65fr);
             gap: 16px; align-items: start; margin-top: 12px;
@@ -207,34 +211,31 @@
             .image-controls { grid-template-columns: 1fr; }
             .image-actions { height: auto; }
             .image-actions .btn { min-height: 52px; }
+            .mode-layout.custom-mode { margin-bottom: 12px; }
+            #custom_layout_editor > .custom-actions select { flex-basis: 100%; }
         }
 
         /* Header */
         .header {
-            background: rgb(var(--bg-two));
-            border-radius: var(--radius);
-            padding: 28px 32px;
+            position: sticky;
+            top: 0;
+            z-index: 3;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 0;
             margin-bottom: 20px;
-            border: 1px solid rgb(var(--border-one));
+            background: rgb(var(--bg-one));
         }
 
         .header h1 {
-            font-size: 26px;
-            font-weight: 700;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background: linear-gradient(135deg, rgb(var(--text-color)) 0%, rgb(var(--text-color-secondary)) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
+            font-size: 22px;
         }
 
-        .header p {
-            color: rgb(var(--text-color-secondary));
-            font-size: 14px;
-        }
+        .header .btn { flex: 0 1 auto; padding-inline: 16px; }
+
+        @media (max-width: 440px) { .header { margin-bottom: 12px; } }
 
         /* Device Tab */
         .device-info-card {
@@ -521,7 +522,6 @@
         @media (max-width: 768px) {
             .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
             .panel { padding: 20px; }
-            .header { padding: 20px; }
         }
 
         @media (min-width: 769px) and (max-width: 900px) {
@@ -628,8 +628,9 @@
             border-top: 1px solid rgb(var(--border-one));
         }
 
-        #restore_defaults_dialog {
+        .confirmation-dialog {
             width: min(460px, calc(100% - 32px));
+            margin: auto;
             padding: 24px;
             border: 1px solid rgb(var(--border-one));
             border-radius: var(--radius);
@@ -637,9 +638,11 @@
             color: rgb(var(--text-color));
         }
 
-        #restore_defaults_dialog::backdrop { background: rgb(var(--bg-one) / 0.65); }
-        #restore_defaults_dialog p { margin: 12px 0; }
-        #restore_defaults_dialog .btn-group { flex-wrap: wrap; }
+        .confirmation-dialog::backdrop { background: rgb(var(--bg-one) / 0.65); }
+        .confirmation-dialog p { margin: 12px 0; }
+        .confirmation-dialog .btn-group { flex-wrap: wrap; }
+
+        html { scroll-padding-top: 64px; }
 
         .btn {
             flex: 1;
@@ -801,10 +804,10 @@
 <body>
     <div class="container">
         <!-- Header -->
-        <div class="header">
-            <h1>CoolerDash Configuration</h1>
-            <p>Customize your LCD temperature dashboard</p>
-        </div>
+        <header class="header">
+            <h1>CoolerDash</h1>
+            <button data-help="Save the configuration and restart CoolerDash to apply it." type="button" class="btn btn-primary" onclick="saveConfig()">Apply to LCD</button>
+        </header>
 
         <!-- Tabs -->
         <div class="tabs">
@@ -855,13 +858,10 @@
 
             <!-- Tab 1: Display -->
             <div class="panel">
-                <h3 class="section-title">Mode</h3>
-
                 <div class="grid grid-2 mode-layout">
                     <div class="mode-controls">
                         <div class="form-group">
-                            <label class="form-label">Display Mode</label>
-                            <span class="form-hint">Select how sensors are arranged on the display.</span>
+                            <label class="form-label" for="display_mode">Display Mode</label>
                             <select data-help="Choose a built-in display mode or an editable layout." name="display.mode" id="display_mode" class="form-control" onchange="selectDisplayMode()">
                                 <option value="dual">Dual (CPU + GPU simultaneously)</option>
                                 <option value="split">Split (CPU + GPU columns)</option>
@@ -871,8 +871,15 @@
                                 <option value="custom">Custom Layout</option>
                             </select>
                         </div>
+                        <div class="form-group" id="lcd_layout_group" hidden>
+                            <label class="form-label" for="lcd_layout">LCD layout</label>
+                            <select data-help="Choose the layout to show after Apply to LCD." class="form-control" id="lcd_layout"></select>
+                        </div>
                         <div id="preset_actions" hidden>
-                            <button type="button" class="btn btn-secondary" id="edit_preset">Edit as Custom Layout</button>
+                            <div class="custom-actions">
+                                <button type="button" class="btn btn-secondary" id="edit_preset">Edit as Custom Layout</button>
+                                <button type="button" class="btn btn-secondary" id="toggle_layout_bank" aria-controls="custom_layout_editor" aria-expanded="false" onclick="toggleLayoutBank()">Open Layout Bank</button>
+                            </div>
                             <p class="form-hint" id="edit_preset_status" role="status"></p>
                         </div>
                         <div class="form-group" id="tty_icon_group" style="display: none;">
@@ -912,64 +919,42 @@
                 <section id="custom_layout_editor" aria-label="Custom layouts" hidden>
                     <h3 class="section-title">Layout Bank</h3>
                     <div class="custom-actions">
-                        <select data-help="Choose a saved layout to edit or show on the LCD." id="custom_saved_layout" class="form-control" aria-label="Active layout"></select>
+                        <select data-help="Choose a saved layout to edit." id="custom_saved_layout" class="form-control" aria-label="Layout to edit"></select>
                         <button data-help="Create a blank custom layout." type="button" class="btn btn-secondary" id="custom_new">New</button>
-                        <button data-help="Make an editable copy of this layout and all its screens." type="button" class="btn btn-secondary" id="custom_duplicate">Duplicate</button>
-                        <button data-help="Review the layout before removing it from the bank." type="button" class="btn btn-secondary" id="custom_delete">Delete</button>
                     </div>
-                    <div class="custom-actions custom-options" id="custom_delete_prompt" hidden>
-                        <span id="custom_delete_label"></span>
-                        <button data-help="Keep this layout and close the confirmation." type="button" class="btn btn-secondary" id="custom_cancel_delete">Cancel</button>
-                        <button data-help="Remove this layout from the bank. Save to keep the change." type="button" class="btn btn-secondary" id="custom_confirm_delete">Delete Layout</button>
-                    </div>
-                    <div class="custom-options">
-                        <label for="custom_template">Start from</label>
-                        <select data-help="Choose a built-in design as a starting point." id="custom_template" class="form-control" style="width: auto;"></select>
-                        <button data-help="Create a new editable layout from the selected template." type="button" class="btn btn-secondary" id="custom_use_template">Use Template</button>
-                        <button data-help="Add a layout from a CoolerDash JSON file." type="button" class="btn btn-secondary" id="custom_import">Import JSON</button>
-                        <button data-help="Open the selected layout as JSON to back it up or share it." type="button" class="btn btn-secondary" id="custom_export">Export JSON</button>
-                        <input type="file" id="custom_file" accept=".json,application/json" hidden>
-                    </div>
-                    <div id="custom_export_panel" hidden>
-                        <label for="custom_export_text">Layout JSON</label>
-                        <textarea data-help="Copy this text into a JSON file to keep a copy of the layout." id="custom_export_text" class="form-control" rows="7" readonly></textarea>
-                        <div class="custom-actions">
-                            <button data-help="Copy the layout JSON to the clipboard." type="button" class="btn btn-secondary" id="custom_copy">Copy JSON</button>
-                            <button data-help="Save the layout JSON as a file." type="button" class="btn btn-secondary" id="custom_download">Download JSON</button>
-                            <button data-help="Close the JSON panel and return to the editor." type="button" class="btn btn-secondary" id="custom_close_export">Close</button>
-                        </div>
-                    </div>
-                    <p class="form-hint" id="custom_status" role="status"></p>
-                    <div id="custom_workspace" hidden>
-                        <div class="grid grid-2">
-                            <label class="form-group">Layout name <input data-help="Give this layout its own name. Built-in template names are reserved." id="custom_name" class="form-control" maxlength="64"></label>
-                            <label class="form-group">Layout background <input data-help="Choose the background color for every screen in this layout." id="custom_background" class="color-swatch" type="color"></label>
-                        </div>
-                        <div id="custom_screens" class="custom-screens" role="group" aria-label="Layout screens"></div>
-                        <div class="custom-screen-controls">
-                            <div class="custom-screen-source">
-                                <label class="form-group"><span class="form-label" id="custom_screen_source_label">Replace Screen 1 with</span>
-                                    <select data-help="Choose a template or another screen to copy into the selected screen." class="form-control" id="custom_screen_source"></select>
-                                </label>
-                                <button data-help="Replace the selected screen with the chosen source." type="button" class="btn btn-secondary" id="custom_replace_screen" disabled>Apply</button>
-                            </div>
-                            <label class="form-group"><span class="form-label" id="custom_duration_label">Screen 1 Duration (Seconds)</span>
-                                <input data-help="Set how long this screen stays on the LCD before switching." type="number" class="form-control" id="custom_duration" min="1" max="60" step="1" value="6">
-                            </label>
-                            <label class="form-group"><span class="form-label">Arrangement</span>
-                                <select class="form-control" id="custom_arrangement" data-help="Place widgets across the LCD, inside a centered square, or in automatic columns.">
-                                    <option value="free">Free</option>
-                                    <option value="square">Centered Square</option>
-                                    <option value="columns">Automatic Columns</option>
-                                </select>
-                            </label>
+                    <details class="collapsible-details">
+                        <summary>Manage layouts &amp; JSON</summary>
+                        <div class="collapsible-details-content">
                             <div class="custom-actions">
-                                <button data-help="Add a blank screen. A layout can hold up to five screens." type="button" class="btn btn-secondary" id="custom_add_screen">Add Screen</button>
-                                <button data-help="Remove the selected screen. Each layout needs at least one screen." type="button" class="btn btn-secondary" id="custom_remove_screen">Remove Screen</button>
+                                <button data-help="Make an editable copy of this layout and all its screens." type="button" class="btn btn-secondary" id="custom_duplicate">Duplicate</button>
+                                <button data-help="Review the layout before removing it from the bank." type="button" class="btn btn-secondary" id="custom_delete">Delete</button>
+                            </div>
+                            <div class="custom-actions custom-options" id="custom_delete_prompt" hidden>
+                                <span id="custom_delete_label"></span>
+                                <button data-help="Keep this layout and close the confirmation." type="button" class="btn btn-secondary" id="custom_cancel_delete">Cancel</button>
+                                <button data-help="Remove this layout from the draft. Select Apply to LCD to keep the change." type="button" class="btn btn-secondary" id="custom_confirm_delete">Delete Layout</button>
+                            </div>
+                            <div class="custom-options">
+                                <label for="custom_template">Start from</label>
+                                <select data-help="Choose a built-in design as a starting point." id="custom_template" class="form-control" style="width: auto;"></select>
+                                <button data-help="Create a new editable layout from the selected template." type="button" class="btn btn-secondary" id="custom_use_template">Use Template</button>
+                                <button data-help="Add a layout from a CoolerDash JSON file." type="button" class="btn btn-secondary" id="custom_import">Import JSON</button>
+                                <button data-help="Open the selected layout as JSON to back it up or share it." type="button" class="btn btn-secondary" id="custom_export">Export JSON</button>
+                                <input type="file" id="custom_file" accept=".json,application/json" hidden>
+                            </div>
+                            <div id="custom_export_panel" hidden>
+                                <label for="custom_export_text">Layout JSON</label>
+                                <textarea data-help="Copy this text into a JSON file to keep a copy of the layout." id="custom_export_text" class="form-control" rows="7" readonly></textarea>
+                                <div class="custom-actions">
+                                    <button data-help="Copy the layout JSON to the clipboard." type="button" class="btn btn-secondary" id="custom_copy">Copy JSON</button>
+                                    <button data-help="Save the layout JSON as a file." type="button" class="btn btn-secondary" id="custom_download">Download JSON</button>
+                                    <button data-help="Close the JSON panel and return to the editor." type="button" class="btn btn-secondary" id="custom_close_export">Close</button>
+                                </div>
                             </div>
                         </div>
-                        <span class="form-hint">Click a widget to add it or drag it onto the display. Press Delete to remove the focused widget.</span>
-                        <div class="custom-palette" id="custom_palette"></div>
+                    </details>
+                    <p class="form-hint" id="custom_status" role="status"></p>
+                    <div id="custom_workspace" tabindex="-1" hidden>
                         <div class="custom-editor-grid">
                             <div>
                                 <div class="custom-screen-scroll">
@@ -983,6 +968,38 @@
                                     <label class="display-option"><input data-help="Preview the configured LCD rotation. Clear this option to move widgets." id="custom_oriented" type="checkbox">LCD orientation</label>
                                 </div>
                                 <span id="custom_preview_status" class="form-hint" role="status"></span>
+                                <div id="custom_screens" class="custom-screens" role="group" aria-label="Layout screens"></div>
+                                <div class="custom-actions">
+                                    <button data-help="Add a blank screen. A layout can hold up to five screens." type="button" class="btn btn-secondary" id="custom_add_screen">Add Screen</button>
+                                </div>
+                                <span class="form-hint">Click a widget to add it or drag it onto the display. Press Delete to remove the focused widget.</span>
+                                <div class="custom-palette" id="custom_palette"></div>
+                                <details class="collapsible-details" id="custom_screen_settings">
+                                    <summary>Screen settings</summary>
+                                    <div class="collapsible-details-content">
+                                        <div class="custom-screen-controls">
+                                            <div class="custom-screen-source">
+                                                <label class="form-group"><span class="form-label" id="custom_screen_source_label">Replace Screen 1 with</span>
+                                                    <select data-help="Choose a template or another screen to copy into the selected screen." class="form-control" id="custom_screen_source"></select>
+                                                </label>
+                                                <button data-help="Replace the selected screen with the chosen source." type="button" class="btn btn-secondary" id="custom_replace_screen" disabled>Replace Screen…</button>
+                                            </div>
+                                            <label class="form-group"><span class="form-label" id="custom_duration_label">Screen 1 Duration (Seconds)</span>
+                                                <input data-help="Set how long this screen stays on the LCD before switching." type="number" class="form-control" id="custom_duration" min="1" max="60" step="1" value="6">
+                                            </label>
+                                            <label class="form-group"><span class="form-label">Arrangement</span>
+                                                <select class="form-control" id="custom_arrangement" data-help="Place widgets across the LCD, inside a centered square, or in automatic columns.">
+                                                    <option value="free">Free</option>
+                                                    <option value="square">Centered Square</option>
+                                                    <option value="columns">Automatic Columns</option>
+                                                </select>
+                                            </label>
+                                            <div class="custom-actions">
+                                                <button data-help="Remove the selected screen. Each layout needs at least one screen." type="button" class="btn btn-secondary" id="custom_remove_screen">Remove Screen…</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </details>
                             </div>
                             <div>
                                 <div class="custom-layer" id="custom_layer_tools">
@@ -996,6 +1013,10 @@
                                 </div>
                                 <div id="custom_properties" class="custom-properties"></div>
                             </div>
+                        </div>
+                        <div class="grid grid-2">
+                            <label class="form-group">Layout name <input data-help="Give this layout its own name. Built-in template names are reserved." id="custom_name" class="form-control" maxlength="64"></label>
+                            <label class="form-group">Layout background <input data-help="Choose the background color for every screen in this layout." id="custom_background" class="color-swatch" type="color"></label>
                         </div>
                     </div>
                 </section>
@@ -1628,20 +1649,24 @@
                 </div>
             </div>
         </form>
-
-        <!-- Buttons -->
-        <div class="btn-group">
-            <button data-help="Save the configuration and restart CoolerDash to apply it." type="button" class="btn btn-primary" onclick="saveConfig()">Apply to LCD</button>
-        </div>
     </div>
 
-    <dialog id="restore_defaults_dialog" aria-labelledby="restore_defaults_title" aria-describedby="restore_defaults_scope restore_defaults_kept">
+    <dialog class="confirmation-dialog" id="restore_defaults_dialog" aria-labelledby="restore_defaults_title" aria-describedby="restore_defaults_scope restore_defaults_kept">
         <h2 id="restore_defaults_title">Restore and apply defaults?</h2>
         <p id="restore_defaults_scope">Restore the default connection address, device detection, display, layout tuning, image selections and sensor settings. This replaces edits in those sections, clears any token typed into this form and restarts CoolerDash.</p>
         <p id="restore_defaults_kept">Your Layout Bank, stored images and saved access token carry over.</p>
         <div class="btn-group">
             <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()" autofocus>Cancel</button>
             <button type="button" class="btn btn-primary" onclick="restoreAndApplyDefaults()">Restore and apply</button>
+        </div>
+    </dialog>
+
+    <dialog class="confirmation-dialog" id="custom_screen_confirmation" aria-labelledby="custom_confirm_title" aria-describedby="custom_confirm_scope">
+        <h2 id="custom_confirm_title"></h2>
+        <p id="custom_confirm_scope"></p>
+        <div class="btn-group">
+            <button type="button" class="btn btn-secondary" id="custom_cancel_screen_change" onclick="this.closest('dialog').close('cancel')" autofocus>Cancel</button>
+            <button type="button" class="btn btn-primary" id="custom_confirm_screen_change" onclick="this.closest('dialog').close('confirm')"></button>
         </div>
     </dialog>
 
@@ -1793,6 +1818,7 @@
         const SENSOR_SLOT_FIELDS = ['sensor_slot_1', 'sensor_slot_2', 'sensor_slot_3'];
         const displayModeDrafts = new Map();
         let draftDisplayMode;
+        let layoutBankOpen = false;
 
         let DEFAULT_CONFIG = null;
         let currentTab = 5;
@@ -3173,13 +3199,13 @@
 
         function refreshBackgroundPreview() {
             customLayouts.invalidatePreviews();
-            if (document.getElementById('display_mode').value !== 'custom')
+            if (document.getElementById('custom_layout_editor').hidden)
                 updateModePreview();
         }
 
         function updateModePreview() {
             var mode = document.getElementById('display_mode').value;
-            if (mode === 'custom') {
+            if (!document.getElementById('custom_layout_editor').hidden) {
                 customLayouts.schedulePreview();
                 return;
             }
@@ -3226,19 +3252,30 @@
             toggleDisplayModeFields();
         }
 
+        function toggleLayoutBank() {
+            layoutBankOpen = !layoutBankOpen;
+            toggleDisplayModeFields();
+            if (layoutBankOpen) document.getElementById('custom_saved_layout').focus();
+        }
+
         function toggleDisplayModeFields() {
             var mode = document.getElementById('display_mode').value;
             var isCircle = mode === 'circle';
             var isSplit = mode === 'split';
             var isCustom = mode === 'custom';
+            var showLayoutBank = isCustom || layoutBankOpen;
             var isTerminal = mode === 'terminal';
             var isCircleRings = mode === 'circle-rings';
             var usesSlots = !isCustom && !isTerminal && !isCircleRings;
             var sensorGrid = document.getElementById('sensor_grid');
-            document.querySelector('.mode-layout').classList.toggle('custom-mode', isCustom);
-            document.getElementById('custom_layout_editor').hidden = !isCustom;
+            document.querySelector('.mode-layout').classList.toggle('custom-mode', showLayoutBank);
+            document.getElementById('custom_layout_editor').hidden = !showLayoutBank;
+            document.getElementById('lcd_layout_group').hidden = !isCustom;
+            const bankButton = document.getElementById('toggle_layout_bank');
+            bankButton.textContent = layoutBankOpen ? 'Close Layout Bank' : 'Open Layout Bank';
+            bankButton.setAttribute('aria-expanded', String(showLayoutBank));
             document.getElementById('preset_actions').hidden = !['dual', 'split', 'circle', 'terminal', 'circle-rings'].includes(mode);
-            document.querySelector('.mode-preview').hidden = isCustom;
+            document.querySelector('.mode-preview').hidden = showLayoutBank;
             document.getElementById('legacy_sensor_help').hidden = !usesSlots;
             document.getElementById('legacy_display_background').hidden = isCustom;
             document.getElementById('tty_icon_group').style.display = isTerminal ? '' : 'none';
@@ -3253,11 +3290,11 @@
             document.getElementById('split_label_text_hint').hidden = !isSplit;
             syncFontPicker(mode);
             sensorGrid.style.display = usesSlots ? '' : 'none';
-            if (isCustom) {
+            if (!isCustom) document.getElementById('custom_template').value = mode;
+            if (showLayoutBank) {
                 ++renderPreviewGeneration;
                 clearTimeout(renderPreviewTimer);
             } else {
-                document.getElementById('custom_template').value = mode;
                 customLayouts.schedulePreview();
             }
             document.getElementById('circle_interval_group').style.display = isCircle || isCircleRings ? 'block' : 'none';
@@ -3653,6 +3690,7 @@
 
             displayModeDrafts.clear();
             draftDisplayMode = document.getElementById('display_mode').value;
+            layoutBankOpen = false;
             if (customLayouts.load(config.custom_layouts)) {
                 selectDisplayMode();
             } else {
@@ -4025,6 +4063,7 @@
             const editor = byId('layout_editor');
             const screen = byId('screen');
             const mode = document.getElementById('display_mode');
+            const lcdChoice = document.getElementById('lcd_layout');
             const grid = 1000;
             const elementLimit = 24;
             const screenLimit = 5;
@@ -4086,16 +4125,19 @@
             };
             const encoder = new TextEncoder();
             let bank = { active_id: '', items: [] };
+            let editingLayoutId = '';
             let activeScreen = 0;
             let selected = -1;
             let drag = null;
+            let confirmingScreenChange = false;
             let previewTimer;
             let previewGeneration = 0;
             let previewRequests = new Map();
             let nativeSize = { width: 240, height: 240 };
             let presetsRequest;
 
-            const current = () => bank.items.find(item => item.id === bank.active_id);
+            const current = () => bank.items.find(item => item.id === editingLayoutId);
+            const lcdLayout = () => bank.items.find(item => item.id === bank.active_id);
             const currentScreen = () => current()?.screens[activeScreen];
             const screenElements = () => currentScreen()?.elements;
             const automatic = () => currentScreen()?.arrangement === 'columns';
@@ -4333,8 +4375,7 @@
                 });
             }
 
-            async function circleTemplate(background, font, labelColor, valueColor) {
-                const copyCurrent = mode.value === 'circle';
+            async function circleTemplate(background, font, labelColor, valueColor, copyCurrent) {
                 const slots = activeTemplateSlots(copyCurrent);
                 const interval = copyCurrent
                     ? document.querySelector('[name="display.circle_switch_interval"]').valueAsNumber
@@ -4375,7 +4416,7 @@
                 return layout;
             }
 
-            async function template(id) {
+            async function template(id, copyCurrent = false) {
                 const background = document.getElementById('color_display_background').value || '#000000';
                 if (!id) return { version: 1, name: 'Untitled Layout', background, elements: [] };
                 const selectedFont = selectedFontSetting(id).value.trim();
@@ -4396,9 +4437,8 @@
                 const font = isFontFamily(selectedFont) ? selectedFont : defaultFontFace(id);
                 const labelColor = document.getElementById('color_font_label').value || '#c8c8c8';
                 const valueColor = document.getElementById('color_font_temp').value || '#ffffff';
-                if (id === 'circle') return circleTemplate(background, font, labelColor, valueColor);
+                if (id === 'circle') return circleTemplate(background, font, labelColor, valueColor, copyCurrent);
                 if (id === 'dual') {
-                    const copyCurrent = mode.value === 'dual';
                     const slots = copyCurrent ? {
                         cpu: document.getElementById('sensor_slot_1').value,
                         gpu: document.getElementById('sensor_slot_3').value
@@ -4429,7 +4469,6 @@
                     return layout;
                 }
                 if (id === 'split') {
-                    const copyCurrent = mode.value === 'split';
                     const slots = copyCurrent ? activeTemplateSlots(true).slice(0, 2) : null;
                     const sensors = collectSensorConfigsFromDOM();
                     const layout = await loadPreset(id);
@@ -4549,12 +4588,13 @@
                     if (reservedNames.has(item.name.toLowerCase())) item.name = copyName(item.name);
                 }
                 if (bank.items.some(item => item.id === input?.active_id)) bank.active_id = input.active_id;
+                editingLayoutId = bank.active_id;
                 activeScreen = 0;
                 selected = -1;
                 byId('screen_source').value = '';
                 previewRequests.clear();
                 clearScreenPreviews();
-                const missingActiveLayout = mode.value === 'custom' && !current();
+                const missingActiveLayout = mode.value === 'custom' && !lcdLayout();
                 if (missingActiveLayout) {
                     mode.value = 'split';
                     say('The active Custom Layout was unavailable. Split is selected.');
@@ -4580,13 +4620,13 @@
                 button.disabled = true;
                 if (openEditor) status.textContent = '';
                 try {
-                    const layout = await template(id);
-                    if (mode.value !== sourceMode) return;
+                    const layout = await template(id, openEditor);
+                    if (mode.value !== sourceMode || (!openEditor && editor.hidden)) return;
                     addLayout(layout);
                     if (openEditor) {
-                        mode.value = 'custom';
-                        selectDisplayMode();
-                        byId('name').focus();
+                        layoutBankOpen = true;
+                        toggleDisplayModeFields();
+                        byId('workspace').focus();
                     }
                 } catch (error) {
                     const message = 'Could not open the layout. ' + error.message;
@@ -4598,7 +4638,7 @@
             }
 
             function selectLayout(id) {
-                bank.active_id = id;
+                editingLayoutId = id;
                 activeScreen = 0;
                 selected = -1;
                 byId('screen_source').value = '';
@@ -5004,9 +5044,12 @@
                 const layout = current();
                 screen.classList.toggle('columns', automatic());
                 const saved = byId('saved_layout');
-                saved.replaceChildren(new Option('Select a layout', ''),
+                saved.replaceChildren(new Option('Select a layout to edit', ''),
                     ...bank.items.map(item => new Option(item.name, item.id)));
-                saved.value = bank.active_id;
+                saved.value = editingLayoutId;
+                lcdChoice.replaceChildren(new Option('Select an LCD layout', ''),
+                    ...bank.items.map(item => new Option(item.name, item.id)));
+                lcdChoice.value = bank.active_id;
                 byId('workspace').hidden = !layout;
                 for (const id of ['duplicate', 'delete', 'export']) byId(id).disabled = !layout;
                 schedulePreview();
@@ -5056,7 +5099,7 @@
             function schedulePreview() {
                 const generation = ++previewGeneration;
                 clearTimeout(previewTimer);
-                if (!current() || mode.value !== 'custom') return;
+                if (!current() || editor.hidden) return;
                 updateTargetArea();
                 const status = byId('preview_status');
                 previewTimer = setTimeout(async () => {
@@ -5075,7 +5118,7 @@
                                 background: layout.background,
                                 arrangement: part.arrangement, elements: part.elements };
                             const body = JSON.stringify({
-                                display: config.display,
+                                display: { ...config.display, mode: 'custom' },
                                 ...(useColumns ? { layout: config.layout, positioning: config.positioning } : {}),
                                 paths: { image_background: config.paths.image_background },
                                 custom_layouts: { active_id: item.id, items: [item] }
@@ -5253,6 +5296,11 @@
                 byId('palette').append(button);
             }
             byId('saved_layout').addEventListener('change', event => selectLayout(event.target.value));
+            lcdChoice.addEventListener('change', () => {
+                bank.active_id = lcdChoice.value;
+                if (bank.active_id && bank.active_id !== editingLayoutId)
+                    selectLayout(bank.active_id);
+            });
             byId('new').addEventListener('click', event => useTemplate('', event.currentTarget));
             for (const [id, title] of Object.entries(templateNames))
                 byId('template').add(new Option(title, id));
@@ -5264,15 +5312,19 @@
                 addLayout({ ...current(), name: copyName(current().name) });
             });
             byId('delete').addEventListener('click', () => {
+                if (mode.value === 'custom' && editingLayoutId === bank.active_id) {
+                    say('Choose another layout for the LCD or switch to a built-in mode before deleting this layout.');
+                    return;
+                }
                 byId('delete_label').textContent = 'Delete “' + current().name + '”?';
                 byId('delete_prompt').hidden = false;
             });
             byId('cancel_delete').addEventListener('click', () => { byId('delete_prompt').hidden = true; });
             byId('confirm_delete').addEventListener('click', () => {
-                bank.items = bank.items.filter(item => item.id !== bank.active_id);
-                selectLayout('');
-                mode.value = 'split';
-                selectDisplayMode();
+                if (mode.value === 'custom' && editingLayoutId === bank.active_id) return;
+                bank.items = bank.items.filter(item => item.id !== editingLayoutId);
+                if (editingLayoutId === bank.active_id) bank.active_id = '';
+                selectLayout(bank.active_id);
             });
             byId('name').addEventListener('change', event => {
                 const name = event.target.value.trim();
@@ -5303,9 +5355,30 @@
                 selectScreen(layout.screens.length - 1);
                 screenCards[activeScreen].button.focus({ preventScroll: true });
             });
-            byId('remove_screen').addEventListener('click', () => {
+
+            function confirmScreenChange(action, description) {
+                const dialog = byId('screen_confirmation');
+                if (confirmingScreenChange) return Promise.resolve(false);
+                byId('confirm_title').textContent = action + ' Screen ' + (activeScreen + 1) + '?';
+                byId('confirm_scope').textContent = description + ' Select Apply to LCD to save the change.';
+                byId('confirm_screen_change').textContent = action + ' Screen';
+                dialog.returnValue = 'cancel';
+                dialog.showModal();
+                confirmingScreenChange = true;
+                return new Promise(resolve => {
+                    dialog.addEventListener('close', () => {
+                        confirmingScreenChange = false;
+                        resolve(dialog.returnValue === 'confirm');
+                    }, { once: true });
+                });
+            }
+
+            byId('remove_screen').addEventListener('click', async () => {
                 const layout = current();
                 if (drag || !layout || layout.screens.length <= 1) return;
+                const target = currentScreen();
+                if (!await confirmScreenChange('Remove', 'This removes the screen and its widgets from your draft.')) return;
+                if (drag || current() !== layout || currentScreen() !== target || editor.hidden) return;
                 layout.screens.splice(activeScreen, 1);
                 activeScreen = Math.min(activeScreen, layout.screens.length - 1);
                 selected = -1;
@@ -5322,13 +5395,17 @@
                 if (drag || !layout) return;
                 const source = byId('screen_source');
                 const choice = source.value;
+                if (!choice) return;
                 const [kind, id] = choice.split(':');
+                const target = currentScreen();
+                const replacementName = source.selectedOptions[0].textContent;
+                if (!await confirmScreenChange('Replace', 'This overwrites the selected screen in your draft with ' + replacementName + '.')) return;
+                if (drag || current() !== layout || currentScreen() !== target || source.value !== choice || editor.hidden) return;
                 if (kind === 'template' && Object.hasOwn(templateNames, id)) {
-                    const target = layout.screens[activeScreen];
                     try {
                         const replacement = await template(id);
                         if (drag || current() !== layout || layout.screens[activeScreen] !== target ||
-                            source.value !== choice || mode.value !== 'custom') return;
+                            source.value !== choice || editor.hidden) return;
                         const templateScreen = replacement.screens?.[0] || replacement;
                         target.elements = templateScreen.elements;
                         if (templateScreen.arrangement) target.arrangement = templateScreen.arrangement;
@@ -5478,8 +5555,15 @@
                 load, schedulePreview, invalidatePreviews, refreshSensorOptions, showStatus: say,
                 bank: () => cloneConfig({ active_id: bank.active_id, items: bank.items.map(serializeLayout) }),
                 canSave: () => {
-                    if (current()) return true;
-                    say('Select, create or import a layout before saving.');
+                    if (lcdLayout()) return true;
+                    switchTab(1);
+                    if (bank.items.length) {
+                        say('Select an LCD layout before applying.');
+                        lcdChoice.focus();
+                    } else {
+                        say('Create a layout in the Layout Bank, then select it under LCD layout.');
+                        byId('new').focus();
+                    }
                     return false;
                 }
             };
@@ -5518,6 +5602,6 @@
                 if (DEFAULT_CONFIG) populateForm(DEFAULT_CONFIG);
             }
         });
-        </script>
+    </script>
 </body>
 </html>
