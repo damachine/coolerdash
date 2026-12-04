@@ -79,22 +79,38 @@ static int register_oriented_shutdown_image(const Config *config,
     return success;
 }
 
-void register_shutdown_image(const Config *config)
+void register_lcd_images(const Config *config, int save_preview)
 {
     if (cc_is_stopping())
         return;
-    const char *path = resolve_shutdown_image_path(config);
-    if (!path)
+    const char *shutdown_path = resolve_shutdown_image_path(config);
+    if (!shutdown_path && (!save_preview || !config->paths_image_background[0]))
         return;
 
     char uid[CC_UID_SIZE] = {0};
     int width = 0, height = 0;
-    if (get_cached_lcd_device_data(config, uid, sizeof(uid), NULL, 0, &width, &height) && uid[0])
+    if (!get_cached_lcd_device_data(config, uid, sizeof(uid), NULL, 0, &width, &height) || !uid[0])
     {
-        if (strcmp(path, DEFAULT_SHUTDOWN_IMAGE_PATH) != 0)
-            log_message(LOG_INFO, "Registering custom shutdown image with CoolerControl: %s", path);
-        register_oriented_shutdown_image(config, path, uid, width, height);
+        if (!cc_is_stopping())
+            log_message(LOG_WARNING, "Skipping LCD image registration because no LCD device UID was cached");
+        return;
     }
-    else if (!cc_is_stopping())
-        log_message(LOG_WARNING, "Skipping shutdown image registration because no LCD device UID was cached");
+
+    if (shutdown_path)
+    {
+        if (strcmp(shutdown_path, DEFAULT_SHUTDOWN_IMAGE_PATH) != 0)
+            log_message(LOG_INFO, "Registering custom shutdown image with CoolerControl: %s", shutdown_path);
+        register_oriented_shutdown_image(config, shutdown_path, uid, width, height);
+    }
+    if (!save_preview || cc_is_stopping())
+        return;
+
+    char *background = config->paths_image_background[0] ? realpath(config->paths_image_background, NULL) : NULL;
+    const int use_background = background && image_file_is_supported(background);
+    if (config->paths_image_background[0] && !use_background)
+        log_message(LOG_WARNING, "Cannot use background for LCD preview: %s", config->paths_image_background);
+    const char *preview = use_background ? background : shutdown_path;
+    if (preview)
+        save_lcd_preview_image(config, preview, uid);
+    free(background);
 }

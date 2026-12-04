@@ -89,4 +89,7 @@ int register_lcd_shutdown_image_with_cc(const struct Config *config,
                                         const char *image_path,
                                         const char *device_uid);
 
+/** @brief Save an image for CoolerControl's LCD page when the channel uses Image mode. */
+int save_lcd_preview_image(const struct Config *config, const char *image_path, const char *device_uid);
+
 #endif // CC_MAIN_H

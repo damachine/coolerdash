@@ -139,7 +139,7 @@ void daemon_config_reload(Config *config, const char *config_path,
     int success = activate_display(config, &display);
     cleanup_prepared_display(&display);
     if (success && !stream_selected())
-        register_shutdown_image(config);
+        register_lcd_images(config, 1);
     device_info_update(config);
     plugin_api_refresh_image_action_key(config_path);
     plugin_api_publish_config(config, 1);

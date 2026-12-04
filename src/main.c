@@ -126,7 +126,7 @@ static void refresh_device_cache_if_needed(Config *config, time_t *retry_after)
     update_config_from_device(config);
     reset_display_state();
     device_info_update(config);
-    register_shutdown_image(config);
+    register_lcd_images(config, 0);
 }
 
 /** @brief Main daemon loop: renders display on interval, handles SIGHUP. */
@@ -424,7 +424,7 @@ int main(int argc, char **argv)
     if (!daemon_running())
         goto cleanup;
     if (!stream_selected())
-        register_shutdown_image(&config);
+        register_lcd_images(&config, 1);
 
     if (!daemon_running())
         goto cleanup;

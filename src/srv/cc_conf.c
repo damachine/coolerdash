@@ -740,6 +740,49 @@ static long request_device_data(const Config *config, const char *path,
     return result == CURLE_OK && peer_allowed ? status : 0;
 }
 
+static json_t *fetch_device_settings(const Config *config, const char *uid, int local_only)
+{
+    char path[CC_URL_SIZE];
+    int length = snprintf(path, sizeof(path), "/devices/%s/settings", uid);
+    if (length < 0 || (size_t)length >= sizeof(path))
+        return NULL;
+
+    http_response response = {0};
+    const long status = request_device_data(config, path, &response, local_only, 0);
+    json_t *root = status == 200 ? json_loadb(response.data, response.size, 0, NULL) : NULL;
+    cc_cleanup_response_buffer(&response);
+    json_t *settings = json_object_get(root, "settings");
+    json_incref(settings);
+    json_decref(root);
+    return settings;
+}
+
+json_t *cc_fetch_lcd_setting(const Config *config, const char *uid, const char *channel)
+{
+    json_t *settings = fetch_device_settings(config, uid, 0);
+    if (!json_is_array(settings))
+    {
+        if (!cc_is_stopping())
+            log_message(LOG_WARNING, "Cannot read saved CoolerControl LCD settings for the preview");
+        json_decref(settings);
+        return NULL;
+    }
+    json_t *lcd = NULL;
+    size_t index;
+    json_t *setting;
+    json_array_foreach(settings, index, setting)
+    {
+        const char *name = json_string_value(json_object_get(setting, "channel_name"));
+        if (name && strcmp(name, channel) == 0)
+        {
+            lcd = json_incref(json_object_get(setting, "lcd"));
+            break;
+        }
+    }
+    json_decref(settings);
+    return lcd;
+}
+
 int cc_verify_lcd_write_access(const Config *config, const json_t *lcd)
 {
     char uid[CC_UID_SIZE] = {0};
@@ -865,17 +908,7 @@ const DisplayProfile *cc_released_lcd_profile(const Config *config,
     if (!match)
         return NULL;
 
-    http_response response = {0};
-    char path[CC_URL_SIZE];
-    snprintf(path, sizeof(path), "/devices/%s/settings", uid);
-    if (request_device_data(config, path, &response, 1, 0) != 200)
-    {
-        cc_cleanup_response_buffer(&response);
-        return NULL;
-    }
-    json_t *root = json_loads(response.data, 0, NULL);
-    cc_cleanup_response_buffer(&response);
-    const json_t *settings = json_object_get(root, "settings");
+    json_t *settings = fetch_device_settings(config, uid, 1);
     int released = json_is_array(settings);
     json_array_foreach(settings, index, device)
     {
@@ -887,7 +920,7 @@ const DisplayProfile *cc_released_lcd_profile(const Config *config,
             break;
         }
     }
-    json_decref(root);
+    json_decref(settings);
     return released ? match : NULL;
 }
 

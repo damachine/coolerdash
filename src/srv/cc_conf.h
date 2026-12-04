@@ -57,6 +57,9 @@ const char *get_cached_lcd_firmware_version(const struct Config *config);
 /** @brief Return the cached channel name used by the selected LCD device. */
 const char *get_cached_lcd_channel(const struct Config *config);
 
+/** @brief Read the saved LCD setting for the given channel. The caller owns the result. */
+json_t *cc_fetch_lcd_setting(const struct Config *config, const char *uid, const char *channel);
+
 /** Older CoolerControl versions omit gif_supported. Let the upload decide. */
 int lcd_allows_native_gif(const struct Config *config);
 

@@ -38,8 +38,8 @@ LCD channel.
 
 ## Shutdown Image
 
-Registered at startup and after device cache recovery through CoolerControl's
-shutdown-image API:
+Registered at startup, after configuration reload, and after device cache
+recovery through CoolerControl's shutdown-image API:
 
 ```
 PUT /devices/{uid}/settings/{channel}/lcd/shutdown-image
@@ -48,6 +48,12 @@ PUT /devices/{uid}/settings/{channel}/lcd/shutdown-image
 CoolerControl stores the image and displays it when it stops. Configure a custom
 shutdown image via `paths.image_shutdown`, or keep the default file at
 `/var/lib/coolercontrol/plugins/coolerdash/shutdown.png`.
+
+When the CoolerControl LCD channel is already in Image mode, CoolerDash also
+updates its saved preview at startup and after a successful reload. The preview
+uses the configured background image when available, or the shutdown image
+otherwise. CoolerControl stores this preview in `lcd_images` with its existing
+brightness and orientation settings.
 
 The UI can import a local image into the plugin-owned directory as
 `user-shutdown-image`. Each successful import atomically replaces that one file;
