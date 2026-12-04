@@ -68,7 +68,8 @@
             align-items: start;
             margin: 0;
         }
-        #custom_layout_editor [hidden], #edit_preset[hidden], [id^="legacy_"][hidden] { display: none; }
+        #custom_layout_editor [hidden], #edit_preset[hidden], #open_layout_editor[hidden],
+        [id^="legacy_"][hidden] { display: none; }
         #custom_text_settings[hidden], #text_settings[hidden],
         #text_settings [hidden] { display: none; }
         #custom_layout_editor > * { min-width: 0; }
@@ -156,6 +157,7 @@
             background: rgb(var(--accent)); cursor: nwse-resize;
         }
         .custom-properties .form-group, .custom-layer { margin-bottom: 8px; }
+        .custom-properties .collapsible-details-content { padding: 8px; }
         .custom-layer .form-control { margin-bottom: 6px; }
         #custom_layers { padding: 6px; }
         .custom-geometry { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -870,7 +872,7 @@
                         <div>
                             <div class="custom-actions">
                                 <button type="button" class="btn btn-secondary" id="edit_preset" hidden>Edit as Custom Layout</button>
-                                <button type="button" class="btn btn-secondary" id="open_layout_editor" aria-controls="panel_layout_editor" onclick="switchTab('tab_layout_editor', true)">Open Layout Editor</button>
+                                <button type="button" class="btn btn-secondary" id="open_layout_editor" aria-controls="panel_layout_editor" onclick="switchTab('tab_layout_editor', true)" hidden>Edit custom layout</button>
                             </div>
                             <p class="form-hint" id="edit_preset_status" role="status"></p>
                         </div>
@@ -1122,7 +1124,7 @@
                                 </label>
                                 <button data-help="Replace the selected screen with the chosen source." type="button" class="btn btn-secondary" id="custom_replace_screen" disabled>Replace Screen…</button>
                             </div>
-                            <label class="form-group"><span class="form-label" id="custom_duration_label">Screen 1 Duration (Seconds)</span>
+                            <label class="form-group" id="custom_duration_group" hidden><span class="form-label" id="custom_duration_label">Screen 1 Duration (Seconds)</span>
                                 <input data-help="Set how long this screen stays on the LCD before switching." type="number" class="form-control" id="custom_duration" min="1" max="60" step="1" value="6">
                             </label>
                             <label class="form-group"><span class="form-label">Arrangement</span>
@@ -3271,6 +3273,9 @@
                 return;
             }
             var mode = document.getElementById('display_mode').value;
+            const layoutName = mode === 'custom' ? customLayouts.selectedName() : '';
+            if (mode === 'custom')
+                document.getElementById('open_layout_editor').textContent = layoutName ? 'Edit custom layout' : 'Choose custom layout';
             var color = document.getElementById('color_display_background').value || '#000000';
             document.getElementById('mode_preview_frame').setAttribute('fill', color);
             var descriptions = {
@@ -3279,7 +3284,7 @@
                 circle: 'One sensor at a time; sensors alternate on the device.',
                 terminal: 'Temperatures, processor load, power and RAM.',
                 'circle-rings': 'Liquid, CPU and GPU alternate. The rings show temperature and pump duty or processor load.',
-                custom: customLayouts.selectedName() || 'Custom layout'
+                custom: layoutName || 'Custom layout'
             };
             var modeName = { circle: 'Circle (Bars)', terminal: 'TTY (Terminal)', 'circle-rings': 'Circle (Rings)' }[mode] || mode;
             document.getElementById('mode_preview_title').textContent = modeName + ' layout preview: ' + descriptions[mode];
@@ -3325,6 +3330,7 @@
             var usesSlots = !isCustom && !isTerminal && !isCircleRings;
             var sensorGrid = document.getElementById('sensor_grid');
             document.getElementById('edit_preset').hidden = isCustom;
+            document.getElementById('open_layout_editor').hidden = !isCustom;
             document.getElementById('legacy_sensor_help').hidden = !usesSlots;
             document.getElementById('legacy_display_background').hidden = isCustom;
             document.getElementById('tty_icon_group').style.display = isTerminal ? '' : 'none';
@@ -4735,8 +4741,9 @@
                     target.className = 'custom-target';
                     target.dataset.widget = index;
                     target.dataset.help = columns ? 'Select this widget to edit its column and height.' :
-                        'Drag to move this widget. Drag its corner to resize it when selected.';
+                        'Drag or use the arrow keys to move. Hold Alt with the arrow keys to resize.';
                     target.setAttribute('aria-label', elementLabel(element));
+                    target.setAttribute('aria-pressed', String(index === selected));
                     positionTarget(target, box);
                     if (index === selected) {
                         target.classList.add('selected');
@@ -4793,7 +4800,11 @@
                             const current = element.thresholds;
                             const next = current.map((item, i) => i === index ? { ...item, [key]: setting } : item);
                             if (!apply(next)) control.value = current[index][key];
-                            else if (key === 'value' && element.thresholds[index].value !== setting) render();
+                            else if (key === 'value' && element.thresholds[index].value !== setting) {
+                                const wasFocused = control === document.activeElement;
+                                const { values } = render();
+                                if (wasFocused) values[element.thresholds.findIndex(item => item.value === setting)]?.focus();
+                            }
                         }
                         value.addEventListener('change', () => change('value', value, value.valueAsNumber));
                         swatch.addEventListener('change', () => change('color', swatch, swatch.value));
@@ -4850,6 +4861,7 @@
             function renderProperties() {
                 const element = widget();
                 const properties = byId('properties');
+                const advancedOpen = properties.querySelector('details')?.open || false;
                 properties.replaceChildren();
                 if (!element) {
                     const hint = document.createElement('p');
@@ -4926,6 +4938,16 @@
                     field(parent, title, key, control);
                 }
 
+                const advanced = document.createElement('details');
+                advanced.className = 'collapsible-details';
+                advanced.open = advancedOpen;
+                const summary = document.createElement('summary');
+                summary.textContent = 'Advanced settings';
+                summary.dataset.help = 'Fine-tune widget geometry, range, thresholds and other type-specific settings.';
+                const advancedFields = document.createElement('div');
+                advancedFields.className = 'collapsible-details-content';
+                advanced.append(summary, advancedFields);
+
                 if (bound(element.type)) {
                     const select = document.createElement('select');
                     setWidgetSensorOptions(select, element.source);
@@ -4957,24 +4979,24 @@
                     const weight = document.createElement('select');
                     weight.add(new Option('Normal', 'normal'));
                     weight.add(new Option('Bold', 'bold'));
-                    field(properties, 'Font Weight', 'weight', weight);
+                    field(advancedFields, 'Font Weight', 'weight', weight);
                     const alignment = document.createElement('select');
                     for (const [id, title] of Object.entries(textAlignments)) alignment.add(new Option(title, id));
                     field(properties, 'Text Alignment', 'align', alignment);
                 }
                 if (gauge(element.type)) {
-                    input(properties, 'Minimum', 'min', 'number', { step: 'any' });
-                    input(properties, 'Maximum', 'max', 'number', { step: 'any' });
+                    input(advancedFields, 'Minimum', 'min', 'number', { step: 'any' });
+                    input(advancedFields, 'Maximum', 'max', 'number', { step: 'any' });
                 }
                 if (element.type === 'bar')
-                    input(properties, 'Segments', 'segments', 'number', { min: 1, max: 24 });
+                    input(advancedFields, 'Segments', 'segments', 'number', { min: 1, max: 24 });
                 if (element.type === 'ring')
                     for (const { key, title, min, max } of ringFields)
-                        input(properties, title, key, 'number', { min, max });
+                        input(advancedFields, title, key, 'number', { min, max });
                 if (element.type === 'frame' && (!automatic() || element.column !== -1))
-                    input(properties, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
+                    input(advancedFields, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
                 input(properties, bound(element.type) ? 'Base Color' : 'Color', 'color', 'color');
-                if (bound(element.type)) properties.append(renderThresholds(element));
+                if (bound(element.type)) advancedFields.append(renderThresholds(element));
                 if (automatic()) {
                     const column = document.createElement('select');
                     column.add(new Option('Left', '0'));
@@ -4985,18 +5007,19 @@
                         const grow = document.createElement('select');
                         grow.add(new Option('Preferred height', 'false'));
                         grow.add(new Option('Fill available height', 'true'));
-                        field(properties, 'Height behavior', 'grow', grow);
-                        input(properties, 'Height share (per 1000)', 'h', 'number',
+                        field(advancedFields, 'Height behavior', 'grow', grow);
+                        input(advancedFields, 'Height share (per 1000)', 'h', 'number',
                             { min: 20, max: grid - element.y });
                     }
-                    return;
+                } else {
+                    const geometry = document.createElement('div');
+                    geometry.className = 'custom-geometry';
+                    const titles = { x: 'X', y: 'Y', w: 'Width', h: 'Height' };
+                    for (const [key, title] of Object.entries(titles))
+                        input(geometry, title + ' (per 1000)', key, 'number', { min: 0, max: grid });
+                    advancedFields.append(geometry);
                 }
-                const geometry = document.createElement('div');
-                geometry.className = 'custom-geometry';
-                const titles = { x: 'X', y: 'Y', w: 'Width', h: 'Height' };
-                for (const [key, title] of Object.entries(titles))
-                    input(geometry, title + ' (per 1000)', key, 'number', { min: 0, max: grid });
-                properties.append(geometry);
+                if (advancedFields.childElementCount) properties.append(advanced);
             }
 
             function renderLayers() {
@@ -5067,6 +5090,7 @@
                 }
                 byId('add_screen').disabled = count === screenLimit;
                 byId('remove_screen').disabled = count === 1;
+                byId('duration_group').hidden = count === 1;
                 byId('duration_label').textContent = 'Screen ' + (activeScreen + 1) + ' Duration (Seconds)';
                 byId('duration').value = layout.screens[activeScreen].duration;
                 byId('arrangement').value = layout.screens[activeScreen].arrangement || 'free';
@@ -5311,10 +5335,6 @@
             }
             for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'])
                 screen.addEventListener(event, endDrag);
-            screen.addEventListener('focusin', event => {
-                if (event.target.hasAttribute('data-widget') && !drag)
-                    byId('layers').value = event.target.dataset.widget;
-            });
             screen.addEventListener('click', event => {
                 const target = event.target.closest('[data-widget]');
                 if (target && selected !== Number(target.dataset.widget)) {
