@@ -49,7 +49,7 @@ jobs:
             pre_install: >-
               sed -i 's|^baseurl=.*|baseurl=https://downloadcontent.opensuse.org/tumbleweed/repo/oss/|' /etc/zypp/repos.d/repo-oss.repo &&
               zypper --gpg-auto-import-keys refresh && zypper --non-interactive dup
-            install_deps: "zypper --non-interactive install tar sudo systemd cairo-devel fontconfig-devel libcurl-devel gdk-pixbuf-devel 'pkgconfig(hidapi-hidraw)' 'pkgconfig(libusb-1.0)' gcc make pkg-config libjansson-devel google-roboto-fonts file"
+            install_deps: "zypper --non-interactive install tar sudo systemd cairo-devel fontconfig-devel libcurl-devel gdk-pixbuf-devel 'pkgconfig(hidapi-hidraw)' 'pkgconfig(libusb-1.0)' gcc make gawk pkg-config libjansson-devel google-roboto-fonts file"
 
           - distro: "opensuse/leap:16.0"
             name: "openSUSE Leap 16.0"
