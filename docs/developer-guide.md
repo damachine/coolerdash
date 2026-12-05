@@ -8,61 +8,31 @@ Repository: https://github.com/damachine/coolerdash
 
 ## Architecture
 
-```
-main.c
- ├─ Standalone update check  (exits before plugin setup)
- ├─ Configuration loading    (device/config.c)
- ├─ Session init + auth      (srv/cc_main.c)
- ├─ Device cache setup       (srv/cc_conf.c)
- ├─ Shutdown image register  (srv/cc_main.c, CC4)
- ├─ Main loop
- │   ├─ Temperature reading  (srv/cc_sensor.c)
- │   ├─ Image rendering      (mods/display.c → split.c | dual.c | circle.c)
- │   └─ LCD upload           (srv/cc_main.c)
- ├─ Signal handling          (SIGTERM/SIGINT → graceful stop)
- └─ Cleanup                  (session + image files)
-```
+CoolerControl starts the daemon. The daemon loads the configuration, prepares the selected display, and starts the local HTTP endpoint for the plugin UI. The render loop polls sensors and sends PNG frames through CoolerControl or streams directly to a released USB LCD.
 
-## Module Structure
+The daemon thread owns live configuration and the LCD session. The USB sensor worker receives a configuration snapshot. The HTTP thread reads published state and queues LCD test requests for the daemon thread.
 
-```
-src/
-├── main.c              # Daemon lifecycle and standalone update check
-├── main.h              # Update helper declarations
-├── device/
-│   ├── config.c/h          # JSON config loader + defaults
-│   ├── profile.c/h         # LCD geometry and transport metadata
-│   └── hwreport.c/h        # Sanitized hardware reporting + LCD test
-├── srv/
-│   ├── cc_main.c/h     # Session management, auth, LCD upload
-│   ├── cc_conf.c/h     # Device cache, display detection
-│   └── cc_sensor.c/h   # Temperature monitoring
-└── mods/
-    ├── display.c/h      # Mode dispatcher
-    ├── dual.c/h         # Dual mode (CPU+GPU simultaneous)
-    └── circle.c/h       # Circle mode (alternating sensor)
-```
+| Area | Source and responsibility |
+|------|---------------------------|
+| Daemon | `main.c` schedules rendering. `daemon_config.c` prepares and applies configuration changes. `daemon_process.c` owns signals and the instance lock. |
+| Configuration | `device/config.c` loads display settings. `config_style.c` handles layout, color, and font options. `config_sensors.c` handles sensor settings and legacy keys. `config_storage.c` handles files and credentials. |
+| CoolerControl client | `srv/cc_device_api.c` fetches devices and LCD settings. `cc_discovery.c` selects an LCD and checks USB ownership. `cc_conf.c` owns the device cache. |
+| Requests | `srv/cc_http.c` handles response buffers and request cancellation. `cc_main.c` owns the active LCD session. `cc_sensor.c` polls readings, and `cc_sensor_slots.c` resolves sensor selections. |
+| HTTP plugin endpoint | `srv/plugin_http.c` handles connections. `plugin_api.c` routes requests. `device_info.c` publishes display details. |
+| Rendering and output | `mods/display.c` dispatches display modes. The renderer shares widgets and drawing helpers. `mods/stream.c` and `device/lcd.c` handle direct USB output. |
+| Hardware report | `device/hwreport.c` assembles the report. The other `hwreport_*.c` files collect data, redact it, write the report, and run the optional LCD test. |
 
-| Module | Public API |
-|--------|------------|
-| main.c | `main()`, `update_compare_versions()`, `update_parse_release()` |
-| device/config | `load_plugin_config()` |
-| device/profile | `resolve_display_profile()`, `calculate_circle_chord_bounds()` |
-| device/hwreport | `run_hardware_report()` |
-| srv/cc_main | `init_coolercontrol_session()`, `is_session_initialized()`, `cleanup_coolercontrol_session()`, `send_image_to_lcd()` |
-| srv/cc_conf | `init_device_cache()`, `get_cached_lcd_device_data()`, `update_config_from_device()`, `is_circular_display_device()` |
-| srv/cc_sensor | `get_temperature_monitor_data()` |
-| mods/display | `draw_display_image()` |
-| mods/split | `draw_split_image()` |
-| mods/dual | `draw_dual_image()` |
-| mods/circle | `draw_circle_image()` |
+## Plugin UI
 
----
+The source template is [ui/index.html](../etc/coolercontrol/plugins/coolerdash/ui/index.html). It includes HTML panels, CSS by purpose, and JavaScript for settings, discovery, images, and the layout editor.
+
+Run `make ui` to build `build/index.html`. The build embeds the factory configuration from `config.json`. The installed page uses the CoolerControl SDK and assembles into one HTML file with no browser bundler. Keep the script order in the template when adding a fragment.
 
 ## Build System
 
 ```bash
-make                # C99, -O2
+make                # C99 daemon and assembled plugin UI
+make ui             # Assemble only the plugin UI
 make clean          # Remove build artifacts
 make debug          # Debug build with AddressSanitizer
 make install-deps   # Install dependencies only
@@ -73,9 +43,9 @@ sudo make uninstall # Remove program files and preserve user data
 Compiler flags:
 ```makefile
 CFLAGS ?= -Wall -Wextra -O2
-CFLAGS += -std=c99
+CFLAGS += -std=c99 -pthread
 PKG_DEPS = cairo fontconfig gdk-pixbuf-2.0 jansson libcurl libusb-1.0 hidapi-hidraw
-CPPFLAGS += -Iinclude $(shell pkg-config --cflags $(PKG_DEPS))
+CPPFLAGS += $(shell pkg-config --cflags $(PKG_DEPS))
 LDLIBS = $(shell pkg-config --libs $(PKG_DEPS)) -lm -pthread
 ```
 
@@ -85,28 +55,16 @@ Dependencies: `cairo`, `coolercontrold`, `fontconfig`, `gdk-pixbuf`, `jansson`, 
 
 ## Configuration System
 
-Three-stage loading:
+The loader combines saved values with defaults. During startup and reload, CoolerDash checks the configuration against CoolerControl before applying it. When a managed LCD is available, its reported dimensions take precedence.
 
-1. **Hardcoded defaults** — `set_*_defaults()` in `config.c`
-2. **JSON override** — `load_plugin_config()` from `/var/lib/coolercontrol/plugins/coolerdash/config.json`
-3. **API detection** — `update_config_from_device()` sets width/height if 0
-
-### Adding a Config Option
-
-1. Add field to `Config` struct in `config.h`
-2. Set default in `set_*_defaults()` in `config.c`
-3. Add JSON parsing in `load_*_from_json()` in `config.c`
-4. Add to `config.json`
-5. Update `docs/config-guide.md`
-
----
+Add the field to `Config` and parse it in the module that owns the setting. Update the shipped `config.json` and the [configuration guide](config-guide.md). Keep legacy keys readable when the new field replaces an existing setting.
 
 ## Rendering Pipeline
 
 ```
 draw_display_image(config)
  ├─ get_cached_lcd_device_data()
- ├─ get_temperature_monitor_data()
+ ├─ get_sensor_monitor_data()
  └─ dispatch → draw_dual_image() or draw_circle_image()
       ├─ cairo_image_surface_create(ARGB32, w, h)
       ├─ cairo_create(surface)
@@ -153,15 +111,13 @@ log_message(LOG_ERROR, "...");    // always shown
 ## Testing
 
 ```bash
-# Debug build
-make clean && make debug
+# Isolated build and staged installation
+make -j4 OBJDIR=/tmp/coolerdash-build BINDIR=/tmp/coolerdash-bin
+make install DESTDIR=/tmp/coolerdash-stage REALOS=no \
+    OBJDIR=/tmp/coolerdash-build BINDIR=/tmp/coolerdash-bin
 
-# Manual run
-sudo systemctl stop coolercontrold
-coolerdash --verbose
-
-# Service logs
-journalctl -xeu coolerdash.service -f
+# Service logs on systemd
+journalctl -u coolercontrold.service -f
 ```
 
 ---

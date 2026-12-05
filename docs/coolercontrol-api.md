@@ -5,17 +5,19 @@
 | Module | File | Purpose |
 |--------|------|---------|
 | cc_main | `src/srv/cc_main.c/h` | Session management, auth, LCD upload |
-| cc_conf | `src/srv/cc_conf.c/h` | Device cache, display detection |
+| cc_conf | `src/srv/cc_conf.c/h` | Device cache and geometry |
+| cc_device_api and cc_discovery | `src/srv/cc_device_api.c` and `src/srv/cc_discovery.c` | Device requests, selection, and USB ownership |
+| cc_http | `src/srv/cc_http.c/h` | Response buffers and request cancellation |
 | cc_sensor | `src/srv/cc_sensor.c/h` | Temperature retrieval |
 
 ## API Endpoints
 
 | Endpoint | Method | Description |
 |----------|--------|-------------|
-| `/devices` | GET | Device enumeration (once at startup) |
+| `/devices` | GET | Device enumeration on startup, reload, and recovery |
 | `/status` | POST | Temperature sensor data |
 | `/devices/{uid}/settings/{channel}/lcd` | PUT | Apply generated LCD image path |
-| `/devices/{uid}/settings/{channel}/lcd/images` | PUT | Upload GIF for native playback |
+| `/devices/{uid}/settings/{channel}/lcd/images` | POST | Process a GIF for native playback |
 | `/devices/{uid}/settings/{channel}/lcd/shutdown-image` | PUT | Register shutdown image |
 
 Base URL: `http://localhost:11987` (configurable)
@@ -31,17 +33,15 @@ CoolerDash and CoolerControl to run on the same host.
 
 ```
 1. init_coolercontrol_session()
-   - curl_global_init() + curl_easy_init()
+   - Create a libcurl handle after main initializes libcurl
    - Build "Authorization: Bearer cc_<uuid>" header
-   - session_initialized = 1
 
 2. Main loop (reuse session)
-   - get_temperature_data()  → POST /status
+   - get_sensor_monitor_data()  → POST /status
    - send_image_to_lcd()     → PUT /devices/{uid}/settings/{channel}/lcd
 
-3. cleanup_coolercontrol_session()
-   - curl_easy_cleanup() + curl_global_cleanup()
-   - session_initialized = 0
+3. reset_coolercontrol_session()
+   - Release the libcurl handle before main cleans up libcurl
 ```
 
 ---
@@ -54,7 +54,6 @@ CoolerDash and CoolerControl to run on the same host.
 typedef struct {
     CURL *curl_handle;
     char access_token[CC_BEARER_HEADER_SIZE];
-    int session_initialized;
 } CoolerControlSession;
 ```
 
@@ -64,7 +63,7 @@ typedef struct {
 |----------|---------|
 | `init_coolercontrol_session(config)` | Init CURL + Bearer header |
 | `is_session_initialized()` | Check session state |
-| `cleanup_coolercontrol_session()` | Free CURL resources |
+| `reset_coolercontrol_session()` | Release the LCD session handle |
 | `send_image_to_lcd(config, image_path, device_uid)` | Apply generated PNG path via JSON PUT |
 
 ### LCD Upload
@@ -133,16 +132,16 @@ static struct {
 } device_cache = {0};
 ```
 
-Populated once at startup via `GET /devices`. Device properties don't change at runtime.
+The daemon publishes the cache after device selection. It refreshes the cache after request errors and keeps a working selection if discovery fails.
 
 ### Public API
 
 | Function | Purpose |
 |----------|---------|
-| `init_device_cache(config)` | Fetch + cache device info |
+| `cc_refresh_device_cache(config)` | Refresh the device cache |
 | `get_cached_lcd_device_data(...)` | Read cached UID, name, dimensions |
 | `get_cached_lcd_channel(config)` | Read detected `lcd`, `display`, or `screen` channel |
-| `update_config_from_device(config)` | Set width/height if 0 in config |
+| `update_config_from_device(config)` | Apply the reported LCD width and height |
 | `is_circular_display_device(name, w, h)` | Detect display shape |
 
 ### Device JSON Structure
