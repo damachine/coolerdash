@@ -70,11 +70,17 @@ const char *image_file_mime_type(const char *path)
     return mime_type_for_format(gdk_pixbuf_get_file_info(path, NULL, NULL));
 }
 
-static GdkPixbuf *load_checked_image(const char *path, int preview_size)
+static GdkPixbuf *load_checked_image(const char *path, int preview_size,
+                                    int allow_local_path)
 {
-    if (!path || path[0] != '/' || strlen(path) >= CONFIG_MAX_PATH_LEN)
+    if (!path || !path[0] || (!allow_local_path && path[0] != '/') ||
+        strlen(path) >= CONFIG_MAX_PATH_LEN)
         return NULL;
-    int fd = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
+
+    /* A local configuration may use relative paths and symlinks. */
+    const int flags = O_RDONLY | O_NONBLOCK | O_CLOEXEC |
+                      (allow_local_path ? 0 : O_NOFOLLOW);
+    int fd = open(path, flags);
     if (fd < 0)
         return NULL;
 
@@ -102,7 +108,7 @@ static GdkPixbuf *load_checked_image(const char *path, int preview_size)
 
 int image_file_is_supported(const char *path)
 {
-    GdkPixbuf *pixbuf = load_checked_image(path, 1);
+    GdkPixbuf *pixbuf = load_checked_image(path, 1, 0);
     if (!pixbuf)
         return 0;
     g_object_unref(pixbuf);
@@ -141,7 +147,7 @@ char *rendered_png_data_uri(const char *path)
 
 char *image_file_preview_data_uri(const char *path)
 {
-    GdkPixbuf *pixbuf = load_checked_image(path, 480);
+    GdkPixbuf *pixbuf = load_checked_image(path, 480, 0);
     if (!pixbuf)
         return NULL;
 
@@ -216,17 +222,17 @@ cairo_surface_t *pixbuf_to_cairo_surface(GdkPixbuf *pixbuf)
 
 cairo_surface_t *image_file_load_surface(const char *path, int use_cache)
 {
+    if (!path || !path[0])
+        return NULL;
     if (use_cache)
     {
         if (background_image.surface && strcmp(background_image.path, path) == 0)
             return cairo_surface_reference(background_image.surface);
 
         reset_background_image();
-        if (!image_file_mime_type(path))
-            return NULL;
     }
 
-    GdkPixbuf *pixbuf = use_cache ? gdk_pixbuf_new_from_file(path, NULL) : load_checked_image(path, 0);
+    GdkPixbuf *pixbuf = load_checked_image(path, 0, use_cache);
     if (!pixbuf)
         return NULL;
 

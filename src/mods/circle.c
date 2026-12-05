@@ -14,7 +14,7 @@
 // Include necessary headers
 // cppcheck-suppress-begin missingIncludeSystem
 #include <cairo/cairo.h>
-#include <time.h>
+#include <glib.h>
 // cppcheck-suppress-end missingIncludeSystem
 
 // Include project headers
@@ -22,7 +22,6 @@
 #include "../srv/cc_sensor.h"
 #include "display.h"
 #include "circle.h"
-#include "ring.h"
 #include "circle_render.h"
 #include "render.h"
 
@@ -30,7 +29,7 @@
  * @brief Global state for sensor alternation (slot-based cycling).
  */
 static int current_slot_index = 0; // 0=slot1, 1=slot2, 2=slot3
-static time_t last_switch_time = 0;
+static gint64 last_switch_us;
 
 /**
  * @brief Resets circle mode state for config reload (SIGHUP).
@@ -39,7 +38,7 @@ static time_t last_switch_time = 0;
 void reset_circle_state(void)
 {
     current_slot_index = 0;
-    last_switch_time = 0;
+    last_switch_us = 0;
 }
 
 /**
@@ -107,31 +106,29 @@ static int find_next_active_slot(const struct Config *config, int start_index)
  */
 static void update_sensor_mode(const struct Config *config)
 {
-    time_t current_time = time(NULL);
+    const gint64 now = g_get_monotonic_time();
 
-    if (last_switch_time == 0 ||
+    if (last_switch_us == 0 ||
         !slot_is_active(get_slot_value_by_index(config, current_slot_index)))
     {
         // Initialize to first active slot
         current_slot_index = find_next_active_slot(config, 0);
         if (current_slot_index < 0)
             current_slot_index = 0; // Fallback
-        last_switch_time = current_time;
+        last_switch_us = now;
         return;
     }
 
     // Check if configured interval has elapsed
-    const double interval = (config && config->circle_switch_interval > 0)
-                                ? (double)config->circle_switch_interval
-                                : 5.0; // Fallback: 5 seconds
+    const unsigned interval = config->circle_switch_interval ? config->circle_switch_interval : 5;
 
-    if (difftime(current_time, last_switch_time) >= interval)
+    if (now - last_switch_us >= (gint64)interval * G_USEC_PER_SEC)
     {
         // Find next active slot
         int next_slot = find_next_active_slot(config, (current_slot_index + 1) % 3);
         if (next_slot >= 0)
             current_slot_index = next_slot;
-        last_switch_time = current_time;
+        last_switch_us = now;
 
         // Verbose logging only
         if (verbose_logging)
@@ -140,7 +137,7 @@ static void update_sensor_mode(const struct Config *config)
             char short_name[SENSOR_DEVICE_NAME_LEN];
             const char *label = get_slot_label(config, NULL, slot_value, short_name);
             log_message(LOG_INFO,
-                        "Circle mode: switched to %s display (slot: %s, interval: %.0fs)",
+                        "Circle mode: switched to %s display (slot: %s, interval: %us)",
                         label ? label : "unknown",
                         get_slot_name_by_index(current_slot_index),
                         interval);
@@ -168,9 +165,6 @@ int paint_circle_overlay(cairo_t *cr, const struct Config *config,
         update_sensor_mode(config);
 
     const int slot = displayed_circle_slot(config);
-    if (config->display_rotation == 0 || params->is_circular)
-        draw_sensor_ring_for_slot(cr, config, data, params,
-                                  get_slot_value_by_index(config, slot));
     return paint_circle_sensor(cr, config, params, data, get_slot_value_by_index(config, slot),
                               get_slot_name_by_index(slot));
 }
@@ -206,6 +200,5 @@ int render_circle_preview(const struct Config *config,
                     config->font_face[0] ? config->font_face : "default");
     }
 
-    const FrameRing ring = {.current_slot = displayed_circle_source};
-    return render_frame(config, data, &params, paint_circle_overlay, &ring);
+    return render_frame(config, data, &params, paint_circle_overlay, NULL);
 }

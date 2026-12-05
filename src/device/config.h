@@ -16,6 +16,7 @@
 // Include necessary headers
 // cppcheck-suppress-begin missingIncludeSystem
 #include <stdint.h>
+#include <stddef.h>
 // cppcheck-suppress-end missingIncludeSystem
 
 #include "../mods/elements.h"
@@ -108,8 +109,6 @@ typedef struct Config
     char display_background_image_fit[16];
     uint16_t circle_switch_interval;
     char circle_layout[16]; // "classic" or "centered"
-    int split_ring_by_sensor;
-    int sensor_ring_enabled;
     char sensor_ring_sensor[CONFIG_MAX_SENSOR_SLOT_LEN];
     float display_content_scale_factor;
     float background_image_scale_factor; /**< 0 = fitted size, 0.05..2 = centered zoom */
@@ -130,7 +129,6 @@ typedef struct Config
     float layout_bar_opacity;
     float layout_ring_width;   /**< Logical base units; 0 = automatic. */
     float layout_ring_opacity; /**< Ring opacity from 0.0 to 1.0. */
-    int layout_ring_rounded_corners; /**< 1 = rounded rectangular ring corners. */
     int layout_bar_border_enabled; // 1=enabled, 0=disabled, -1=auto (use default)
     uint8_t layout_bar_width;
     uint8_t layout_label_margin_left;
@@ -211,18 +209,10 @@ int save_image_action_key(const char *config_path, const char *key);
  */
 int load_plugin_config_read_only(Config *config, const char *config_path);
 
-/** Apply the built-in element set for the selected display mode. */
-void config_set_builtin_elements(Config *config);
+/** Load the preview's display configuration directly from the request body. */
+int load_preview_config(Config *config, const char *json, size_t length);
 
 /** @brief Find SensorConfig by sensor_id; returns NULL if not found. */
 const SensorConfig *get_sensor_config(const Config *config, const char *sensor_id);
-
-/**
- * @brief Initialize a SensorConfig with default values for a given category.
- * @param sc SensorConfig to initialize
- * @param sensor_id Sensor identifier to set
- * @param category 0=temp, 1=rpm, 2=duty, 3=watts, 4=freq
- */
-void init_default_sensor_config(SensorConfig *sc, const char *sensor_id, int category);
 
 #endif // CONFIG_H

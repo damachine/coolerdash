@@ -8,7 +8,6 @@
 #include <fontconfig/fontconfig.h>
 #include <jansson.h>
 #include <pthread.h>
-#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -16,7 +15,6 @@
 
 #include "../device/config.h"
 #include "../device/images.h"
-#include "../file_io.h"
 #include "../mods/display.h"
 #include "../mods/elements.h"
 #include "../mods/preview.h"
@@ -149,32 +147,8 @@ static char *render_plugin_preview(const char *json, size_t json_length)
     if (!json || json_length == 0 || json_length > PREVIEW_REQUEST_LIMIT)
         return NULL;
 
-    char temp_dir[] = "/tmp/coolerdash-preview-XXXXXX";
-    if (!mkdtemp(temp_dir))
-        return NULL;
-    char config_path[CONFIG_MAX_PATH_LEN];
-    int path_length = snprintf(config_path, sizeof(config_path), "%s/config.json",
-                               temp_dir);
-    if (path_length <= 0 || (size_t)path_length >= sizeof(config_path))
-    {
-        rmdir(temp_dir);
-        return NULL;
-    }
-    int config_fd = open(config_path, O_WRONLY | O_CREAT | O_EXCL, 0600);
-    if (config_fd < 0)
-    {
-        rmdir(temp_dir);
-        return NULL;
-    }
-
-    Config preview = {0};
-    int written = write_all(config_fd, json, json_length);
-    if (close(config_fd) != 0)
-        written = 0;
-    const int loaded = written && load_plugin_config_read_only(&preview, config_path);
-    unlink(config_path);
-    rmdir(temp_dir);
-    if (!loaded || preview.invalid_custom_layout)
+    Config preview;
+    if (!load_preview_config(&preview, json, json_length) || preview.invalid_custom_layout)
         return NULL;
     if (preview.paths_image_background[0] &&
         !plugin_image_allowed(preview.paths_image_background, 1))
@@ -316,6 +290,8 @@ void plugin_api_handle_request(const PluginHttpConnection *connection)
                 status = "409 Conflict";
             else if (code == 413)
                 status = "413 Content Too Large";
+            else if (code == 500)
+                status = "500 Internal Server Error";
             else if (code == 502)
                 status = "502 Bad Gateway";
             else

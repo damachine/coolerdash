@@ -279,9 +279,12 @@ static int load_custom_screen(json_t *object, CustomScreen *screen, int *needs_s
         CustomElement *element = &screen->elements[index];
         if (!load_custom_element(candidate, element))
             return 0;
-        const CustomSource source = get_custom_source(element->source);
-        if (element->source[0] && source != CUSTOM_SOURCE_RAM_USED && source != CUSTOM_SOURCE_RAM_LOAD)
-            *needs_sensors = 1;
+        if (element->source[0])
+        {
+            const CustomSource source = get_custom_source(element->source);
+            if (source != CUSTOM_SOURCE_RAM_USED && source != CUSTOM_SOURCE_RAM_LOAD)
+                *needs_sensors = 1;
+        }
     }
     screen->count = (int)json_array_size(elements);
     return 1;
@@ -297,6 +300,7 @@ int load_custom_layout(json_t *item, CustomLayout *layout, Color *background)
         !custom_color(item, "background", &color))
         return 0;
 
+    *layout = (CustomLayout){0};
     if (version == 1)
     {
         if (!load_custom_screen(item, &layout->screens[0], &layout->needs_sensors,

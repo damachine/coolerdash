@@ -13,8 +13,14 @@
 #include "ring.h"
 #include "text.h"
 
+static cairo_status_t write_oriented_surface_png(
+    cairo_surface_t *source, const Config *config, int width, int height,
+    const char *path, const monitor_sensor_data_t *ring_data,
+    const ScalingParams *ring_params, const char *const ring_slots[2]);
+
 int render_frame(const Config *config, const monitor_sensor_data_t *data,
-                 const ScalingParams *params, OverlayPainter paint, const FrameRing *ring)
+                 const ScalingParams *params, OverlayPainter paint,
+                 const char *const ring_slots[2])
 {
     cairo_surface_t *surface = NULL;
     cairo_t *cr = create_cairo_context(config, &surface);
@@ -29,15 +35,9 @@ int render_frame(const Config *config, const monitor_sensor_data_t *data,
     else
     {
         const char *path = config->paths_image_coolerdash;
-        cairo_status_t status;
-        if (ring && config->display_rotation != 0 && !params->is_circular)
-        {
-            const char *first = ring->current_slot ? ring->current_slot(config) : ring->first_slot;
-            status = write_display_png_with_ring(surface, config, data, params, ring->split,
-                                                 first, ring->second_slot, path);
-        }
-        else
-            status = write_display_png(surface, config, path);
+        const cairo_status_t status = write_oriented_surface_png(
+            surface, config, config->display_width, config->display_height,
+            path, data, params, ring_slots);
         success = status == CAIRO_STATUS_SUCCESS;
         if (!success)
             log_message(LOG_ERROR, "Failed to write PNG image: %s", path);
@@ -284,10 +284,9 @@ cairo_t *create_cairo_context(const struct Config *config,
  * The configured background color fills corners outside the rotated image.
  */
 static cairo_status_t write_oriented_surface_png(
-    cairo_surface_t *source, const struct Config *config,
-    int width, int height, const char *path,
-    const monitor_sensor_data_t *ring_data, const ScalingParams *ring_params,
-    int split_ring, const char *first_slot, const char *second_slot)
+    cairo_surface_t *source, const Config *config, int width, int height,
+    const char *path, const monitor_sensor_data_t *ring_data,
+    const ScalingParams *ring_params, const char *const ring_slots[2])
 {
     if (!source || !config || !path)
         return CAIRO_STATUS_NULL_POINTER;
@@ -344,16 +343,12 @@ static cairo_status_t write_oriented_surface_png(
                                      ? CAIRO_FILTER_NEAREST
                                      : CAIRO_FILTER_BILINEAR);
         cairo_paint(cr);
-        if (ring_data && ring_params && !ring_params->is_circular)
+        if (ring_slots && !ring_params->is_circular)
         {
             /* The ring uses physical display coordinates after content rotation. */
             cairo_identity_matrix(cr);
-            if (split_ring)
-                draw_split_sensor_ring(cr, config, ring_data, ring_params,
-                                       first_slot, second_slot);
-            else
-                draw_sensor_ring_for_slot(cr, config, ring_data, ring_params,
-                                          first_slot);
+            draw_split_sensor_ring(cr, config, ring_data, ring_params,
+                                   ring_slots[0], ring_slots[1]);
         }
         status = cairo_status(cr);
     }
@@ -368,25 +363,12 @@ cairo_status_t write_display_png(cairo_surface_t *surface,
                                  const struct Config *config,
                                  const char *path)
 {
-    return write_display_png_with_ring(surface, config, NULL, NULL, 0, NULL, NULL, path);
-}
-
-cairo_status_t write_display_png_with_ring(cairo_surface_t *surface,
-                                           const struct Config *config,
-                                           const monitor_sensor_data_t *data,
-                                           const ScalingParams *params,
-                                           int split_ring,
-                                           const char *first_slot,
-                                           const char *second_slot,
-                                           const char *path)
-{
     if (!surface || !config || !path)
         return CAIRO_STATUS_NULL_POINTER;
     return write_oriented_surface_png(surface, config,
                                       config->display_width,
                                       config->display_height, path,
-                                      data, params, split_ring,
-                                      first_slot, second_slot);
+                                      NULL, NULL, NULL);
 }
 
 int render_rotated_image_to_png(const char *source_path,
@@ -402,7 +384,7 @@ int render_rotated_image_to_png(const char *source_path,
         return 0;
     const cairo_status_t status = write_oriented_surface_png(
         source, config, width, height, output_path,
-        NULL, NULL, 0, NULL, NULL);
+        NULL, NULL, NULL);
     cairo_surface_destroy(source);
     return status == CAIRO_STATUS_SUCCESS;
 }

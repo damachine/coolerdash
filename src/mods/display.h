@@ -163,16 +163,6 @@ cairo_status_t write_display_png(cairo_surface_t *surface,
                                  const struct Config *config,
                                  const char *path);
 
-/** Keep a rectangular sensor ring at the display edge during rotation. */
-cairo_status_t write_display_png_with_ring(cairo_surface_t *surface,
-                                           const struct Config *config,
-                                           const monitor_sensor_data_t *data,
-                                           const ScalingParams *params,
-                                           int split_ring,
-                                           const char *first_slot,
-                                           const char *second_slot,
-                                           const char *path);
-
 /** Rotate a static source image into an LCD-sized PNG for shutdown upload. */
 int render_rotated_image_to_png(const char *source_path,
                                 const struct Config *config,
@@ -361,23 +351,6 @@ Color get_slot_bar_color(const struct Config *config, const char *slot_value,
  * @return Maximum scale value
  */
 float get_slot_max_scale(const struct Config *config, const char *slot_value);
-
-/**
- * @brief Get the effective logical bar height for a slot.
- * @param config Configuration with bar height values
- * @param slot_name Slot name: "1", "2", or "3"
- * @return Bar height in logical layout units for the specified slot
- */
-uint16_t get_slot_bar_height(const struct Config *config, const char *slot_name);
-
-/**
- * @brief Get display unit string for a sensor slot.
- * @param data Sensor data collection
- * @param slot_value Slot configuration value
- * @return Unit string ("°C","RPM","%","W","MHz") or "°C" as default
- */
-const char *get_slot_unit(const monitor_sensor_data_t *data,
-                          const char *slot_value);
 
 /**
  * @brief Check if sensor should display decimal values.

@@ -13,7 +13,6 @@
 // cppcheck-suppress-end missingIncludeSystem
 
 #include "dual.h"
-#include "ring.h"
 #include "text.h"
 #include "bar.h"
 #include "render.h"
@@ -284,15 +283,6 @@ int paint_dual_overlay(cairo_t *cr, const Config *config,
     if (!dual_preset_loaded)
         return 0;
 
-    if (config->display_rotation == 0 || params->is_circular)
-    {
-        if (config->split_ring_by_sensor)
-            draw_split_sensor_ring(cr, config, data, params,
-                                   config->sensor_slot_1, config->sensor_slot_3);
-        else
-            draw_sensor_ring(cr, config, data, params);
-    }
-
     DualRow rows[DUAL_ROW_COUNT] = {0};
     if (!calculate_dual_layout(config, data, params, rows))
         return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
@@ -352,10 +342,5 @@ int render_dual_preview(const struct Config *config,
             device_name ? device_name : "unknown", scaling_params.profile_name);
     }
 
-    const FrameRing ring = {
-        .first_slot = config->split_ring_by_sensor ? config->sensor_slot_1 : config->sensor_ring_sensor,
-        .second_slot = config->sensor_slot_3,
-        .split = config->split_ring_by_sensor,
-    };
-    return render_frame(config, data, &scaling_params, paint_dual_overlay, &ring);
+    return render_frame(config, data, &scaling_params, paint_dual_overlay, NULL);
 }

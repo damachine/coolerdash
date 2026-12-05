@@ -14,7 +14,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
-#include <time.h>
 #include <unistd.h>
 
 static struct
@@ -39,8 +38,8 @@ static struct
 
 static int selected;
 static gint64 retry_at;
-static pthread_mutex_t sensor_lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t sensor_changed = PTHREAD_COND_INITIALIZER;
+static GMutex sensor_lock;
+static GCond sensor_changed;
 
 /* Check the encoded GIF before passing it to GdkPixbuf. Limit both the input
  * size and the total decoded canvas area over all frames. */
@@ -117,7 +116,7 @@ static GdkPixbufAnimationIter *open_gif(const char *path)
     struct stat info;
     uint8_t *data = NULL;
     if (fstat(fd, &info) == 0 && S_ISREG(info.st_mode) &&
-        info.st_size > 0 && info.st_size <= 16 * 1024 * 1024)
+        info.st_size > 0 && info.st_size <= DISPLAY_IMAGE_MAX_BYTES)
         data = malloc((size_t)info.st_size);
     const size_t size = data ? fread(data, 1, (size_t)info.st_size, file) : 0;
     fclose(file);
@@ -171,13 +170,13 @@ static void *poll_sensors(void *arg)
 {
     const Config *config = arg;
     const int uses_slots = display_uses_sensor_slots(config);
-    pthread_mutex_lock(&sensor_lock);
+    g_mutex_lock(&sensor_lock);
     while (!animation.sensor_stop)
     {
-        pthread_mutex_unlock(&sensor_lock);
+        g_mutex_unlock(&sensor_lock);
         monitor_sensor_data_t sensors = {0};
         const int success = get_sensor_monitor_data(config, &sensors);
-        pthread_mutex_lock(&sensor_lock);
+        g_mutex_lock(&sensor_lock);
         if (success || !uses_slots)
         {
             if (!success)
@@ -185,28 +184,27 @@ static void *poll_sensors(void *arg)
             animation.sensors = sensors;
             animation.overlay_dirty = 1;
         }
-        struct timespec next;
-        if (clock_gettime(CLOCK_REALTIME, &next) != 0)
-            break;
-        next.tv_sec++;
-        if (!animation.sensor_stop)
-            pthread_cond_timedwait(&sensor_changed, &sensor_lock, &next);
+        const gint64 next = g_get_monotonic_time() + G_USEC_PER_SEC;
+        while (!animation.sensor_stop &&
+               g_cond_wait_until(&sensor_changed, &sensor_lock, next))
+        {
+        }
     }
-    pthread_mutex_unlock(&sensor_lock);
+    g_mutex_unlock(&sensor_lock);
     return NULL;
 }
 
 static int update_overlay(gint64 now)
 {
-    pthread_mutex_lock(&sensor_lock);
+    g_mutex_lock(&sensor_lock);
     if (!animation.overlay_dirty && now < animation.next_overlay)
     {
-        pthread_mutex_unlock(&sensor_lock);
+        g_mutex_unlock(&sensor_lock);
         return 1;
     }
     monitor_sensor_data_t sensors = animation.sensors;
     animation.overlay_dirty = 0;
-    pthread_mutex_unlock(&sensor_lock);
+    g_mutex_unlock(&sensor_lock);
     animation.next_overlay = now + G_USEC_PER_SEC;
 
     cairo_t *cr = cairo_create(animation.overlay);
@@ -247,10 +245,10 @@ static void close_animation(void)
     lcd_stream_close(animation.lcd);
     if (animation.sensor_thread_started)
     {
-        pthread_mutex_lock(&sensor_lock);
+        g_mutex_lock(&sensor_lock);
         animation.sensor_stop = 1;
-        pthread_cond_signal(&sensor_changed);
-        pthread_mutex_unlock(&sensor_lock);
+        g_cond_signal(&sensor_changed);
+        g_mutex_unlock(&sensor_lock);
         pthread_join(animation.sensor_thread, NULL);
     }
     if (animation.gif)

@@ -6,7 +6,7 @@
 #include "../srv/cc_conf.h"
 #include "readings.h"
 
-int reading_is_valid(const sensor_entry_t *sensor)
+static int reading_is_valid(const sensor_entry_t *sensor)
 {
     return sensor && isfinite(sensor->value);
 }
@@ -260,24 +260,6 @@ float get_slot_max_scale(const struct Config *config, const char *slot_value)
         return sc->max_scale;
 
     return 115.0f;
-}
-
-/**
- * @brief Get display unit string for a sensor slot.
- */
-const char *get_slot_unit(const monitor_sensor_data_t *data,
-                          const char *slot_value)
-{
-    if (!data || !slot_value)
-        return "\xC2\xB0"
-               "C";
-
-    const sensor_entry_t *entry = find_sensor_for_slot(data, slot_value);
-    if (entry)
-        return entry->unit;
-
-    return "\xC2\xB0"
-           "C";
 }
 
 /**

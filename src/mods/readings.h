@@ -11,7 +11,6 @@ typedef struct
     int memory_status;
 } WidgetReadings;
 
-int reading_is_valid(const sensor_entry_t *sensor);
 int read_processor_power(const monitor_sensor_data_t *data, double *watts, const char **label);
 int read_used_memory(const Config *config, double *gib, double *progress);
 void format_frequency_mhz(char *buf, size_t buf_size, float mhz);

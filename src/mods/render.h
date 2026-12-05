@@ -7,16 +7,9 @@
 typedef int (*OverlayPainter)(cairo_t *, const Config *, const monitor_sensor_data_t *,
                               const ScalingParams *);
 
-typedef struct
-{
-    const char *first_slot;
-    const char *second_slot;
-    const char *(*current_slot)(const Config *);
-    int split;
-} FrameRing;
-
 int render_frame(const Config *config, const monitor_sensor_data_t *data,
-                 const ScalingParams *params, OverlayPainter paint, const FrameRing *ring);
+                 const ScalingParams *params, OverlayPainter paint,
+                 const char *const ring_slots[2]);
 
 int paint_widget_layout(cairo_t *cr, const Config *config,
                         const monitor_sensor_data_t *data,

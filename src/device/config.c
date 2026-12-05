@@ -10,37 +10,16 @@
  * @brief JSON configuration loader.
  */
 
-#define _GNU_SOURCE
-#define _POSIX_C_SOURCE 200809L
-#define _XOPEN_SOURCE 700
-
-// cppcheck-suppress-begin missingIncludeSystem
-#include <errno.h>
-#include <fcntl.h>
 #include <stdarg.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#include <jansson.h>
-// cppcheck-suppress-end missingIncludeSystem
 
-#include "config.h"
 #include "../srv/cc_conf.h"
-#include "../srv/cc_sensor.h"
+#include "config_internal.h"
 
-#define CONFIG_LAYOUT_U16_UNSET UINT16_MAX
-#define CONFIG_LAYOUT_U8_UNSET UINT8_MAX
 #define LEGACY_LCD_IMAGE_PATH "/etc/coolercontrol/lcd_image.png"
 #define DEFAULT_LCD_IMAGE_PATH DEFAULT_COOLERDASH_PLUGIN_DIR "/coolerdash.png"
-#define DEFAULT_DAEMON_ADDRESS "http://localhost:11987"
 
-// ============================================================================
-// Global Logging Implementation
-// ============================================================================
-
-/** @brief Global log_message implementation for all modules except main.c. */
 void log_message(log_level_t level, const char *format, ...)
 {
     if (level == LOG_INFO && !verbose_logging)
@@ -49,8 +28,6 @@ void log_message(log_level_t level, const char *format, ...)
     }
     const char *prefix[] = {"INFO", "STATUS", "WARNING", "ERROR"};
     FILE *output = (level == LOG_ERROR) ? stderr : stdout;
-    fprintf(output, "[CoolerDash %s] ", prefix[level]);
-
     enum
     {
         LOG_MSG_CAP = 1024
@@ -61,14 +38,9 @@ void log_message(log_level_t level, const char *format, ...)
     va_start(args, format);
     vsnprintf(msg_buf, sizeof(msg_buf), (format ? format : "(null)"), args);
     va_end(args);
-    fputs(msg_buf, output);
-    fputc('\n', output);
+    fprintf(output, "[CoolerDash %s] %s\n", prefix[level], msg_buf);
     fflush(output);
 }
-
-// ============================================================================
-// Default Values Implementation
-// ============================================================================
 
 /**
  * @brief Set daemon default values.
@@ -88,15 +60,11 @@ static void set_paths_defaults(Config *config)
 {
     if (config->paths_images[0] == '\0')
     {
-        SAFE_STRCPY(config->paths_images, "/var/lib/coolercontrol/plugins/coolerdash");
+        SAFE_STRCPY(config->paths_images, DEFAULT_COOLERDASH_PLUGIN_DIR);
     }
     if (config->paths_image_coolerdash[0] == '\0')
     {
         SAFE_STRCPY(config->paths_image_coolerdash, DEFAULT_LCD_IMAGE_PATH);
-    }
-    if (config->paths_image_background[0] == '\0')
-    {
-        SAFE_STRCPY(config->paths_image_background, "");
     }
     if (config->paths_image_shutdown[0] == '\0')
     {
@@ -114,25 +82,12 @@ static void set_device_detection_defaults(Config *config)
         SAFE_STRCPY(config->device_detection_mode, "strict");
     }
 
-    if (config->device_detection_allowlist[0] == '\0')
-    {
-        SAFE_STRCPY(config->device_detection_allowlist, "");
-    }
 
     if (config->device_detection_blocklist[0] == '\0')
     {
         SAFE_STRCPY(config->device_detection_blocklist,
                     "mainboard\nmotherboard\nchipset");
     }
-}
-
-/**
- * @brief Set display default values.
- */
-void config_set_builtin_elements(Config *config)
-{
-    config->split_ring_by_sensor = strcmp(config->display_mode, "split") == 0;
-    config->sensor_ring_enabled = 0;
 }
 
 static void set_display_defaults(Config *config)
@@ -150,7 +105,6 @@ static void set_display_defaults(Config *config)
         config->circle_switch_interval = 8;
     if (strcmp(config->circle_layout, "centered") != 0)
         cc_safe_strcpy(config->circle_layout, sizeof(config->circle_layout), "classic");
-    config_set_builtin_elements(config);
     if (config->sensor_ring_sensor[0] == '\0' ||
         strcmp(config->sensor_ring_sensor, "none") == 0)
         cc_safe_strcpy(config->sensor_ring_sensor,
@@ -164,86 +118,6 @@ static void set_display_defaults(Config *config)
     if (config->display_background_overlay_opacity < 0.0f ||
         config->display_background_overlay_opacity > 1.0f)
         config->display_background_overlay_opacity = 0.0f;
-}
-
-/**
- * @brief Set layout default values.
- */
-static void set_layout_defaults(Config *config)
-{
-    if (config->layout_bar_width == CONFIG_LAYOUT_U8_UNSET)
-        config->layout_bar_width = 98;
-    if (config->layout_label_margin_left == CONFIG_LAYOUT_U8_UNSET)
-        config->layout_label_margin_left = 1;
-    if (config->layout_label_margin_bar == CONFIG_LAYOUT_U8_UNSET)
-        config->layout_label_margin_bar = 1;
-    if (config->layout_bar_height == CONFIG_LAYOUT_U16_UNSET)
-        config->layout_bar_height = 20;
-    if (config->layout_bar_gap == CONFIG_LAYOUT_U16_UNSET)
-        config->layout_bar_gap = 10.0f;
-    // bar_border: -1 = use default (0.6), 0 = explicitly disabled, >0 = custom value
-    if (config->layout_bar_border < 0.0f)
-        config->layout_bar_border = 0.6f;
-    if (config->layout_bar_opacity < 0.0f || config->layout_bar_opacity > 1.0f)
-        config->layout_bar_opacity = 1.0f;
-    if (config->layout_ring_width < 0.0f || config->layout_ring_width > 30.0f)
-        config->layout_ring_width = 0.0f;
-    if (config->layout_ring_opacity < 0.0f ||
-        config->layout_ring_opacity > 1.0f)
-        config->layout_ring_opacity = 1.0f;
-    config->layout_ring_rounded_corners = 1;
-    // bar_border_enabled: -1 = auto (enabled), 0 = disabled, 1 = enabled
-    if (config->layout_bar_border_enabled < 0)
-        config->layout_bar_border_enabled = 1; // Default: enabled
-
-    // Individual bar heights default to inherit-from-global when unspecified.
-    if (config->layout_bar_height_1 == CONFIG_LAYOUT_U16_UNSET)
-        config->layout_bar_height_1 = 0;
-    if (config->layout_bar_height_2 == CONFIG_LAYOUT_U16_UNSET)
-        config->layout_bar_height_2 = 0;
-    if (config->layout_bar_height_3 == CONFIG_LAYOUT_U16_UNSET)
-        config->layout_bar_height_3 = 0;
-}
-
-/**
- * @brief Set display positioning default values.
- */
-static void set_display_positioning_defaults(Config *config)
-{
-    // 0 = automatic positioning (default behavior)
-    // Note: All offset values default to 0, which means automatic positioning
-
-    if (config->display_degree_spacing < 0)
-        config->display_degree_spacing = 12;
-}
-
-/**
- * @brief Set font default values with dynamic scaling.
- */
-static void set_font_defaults(Config *config)
-{
-    if (config->font_face[0] == '\0')
-        SAFE_STRCPY(config->font_face, "Roboto Black");
-    if (config->tty_font_face[0] == '\0')
-        SAFE_STRCPY(config->tty_font_face, "Roboto Black");
-
-    if (config->font_size_temp == 0.0f)
-        log_message(LOG_INFO,
-                    "Font size (temp): automatic renderer sizing enabled");
-
-    if (config->font_size_labels == 0.0f)
-        log_message(LOG_INFO,
-                    "Font size (labels): automatic renderer sizing enabled");
-
-    if (config->font_size_duty == 0.0f)
-        log_message(LOG_INFO,
-                    "Font size (duty): automatic renderer sizing enabled");
-
-    if (config->font_size_watts == 0.0f)
-        log_message(LOG_INFO,
-                    "Font size (watts): automatic renderer sizing enabled");
-
-    set_display_positioning_defaults(config);
 }
 
 /**
@@ -282,293 +156,6 @@ static void load_device_detection_from_json(json_t *root, Config *config)
     }
 }
 
-/** @brief Find or create SensorConfig entry by sensor_id. Returns NULL if full. */
-static SensorConfig *ensure_sensor_config(Config *config, const char *sensor_id)
-{
-    for (int i = 0; i < config->sensor_config_count; i++)
-    {
-        if (strcmp(config->sensor_configs[i].sensor_id, sensor_id) == 0)
-            return &config->sensor_configs[i];
-    }
-    if (config->sensor_config_count >= MAX_SENSOR_CONFIGS)
-        return NULL;
-    SensorConfig *sc = &config->sensor_configs[config->sensor_config_count++];
-    memset(sc, 0, sizeof(SensorConfig));
-    cc_safe_strcpy(sc->sensor_id, sizeof(sc->sensor_id), sensor_id);
-    return sc;
-}
-
-/** @brief Init per-sensor entry with category-specific thresholds. */
-void init_default_sensor_config(SensorConfig *sc, const char *sensor_id,
-                                int category)
-{
-    if (!sc || !sensor_id)
-        return;
-    memset(sc, 0, sizeof(SensorConfig));
-    cc_safe_strcpy(sc->sensor_id, sizeof(sc->sensor_id), sensor_id);
-
-    switch (category)
-    {
-    case 0: /* SENSOR_CATEGORY_TEMP */
-        sc->threshold_1 = 55.0f;
-        sc->threshold_2 = 65.0f;
-        sc->threshold_3 = 75.0f;
-        sc->max_scale = 115.0f;
-        break;
-    case 1: /* SENSOR_CATEGORY_RPM */
-        sc->threshold_1 = 500.0f;
-        sc->threshold_2 = 1000.0f;
-        sc->threshold_3 = 1500.0f;
-        sc->max_scale = 3000.0f;
-        break;
-    case 2: /* SENSOR_CATEGORY_DUTY */
-        sc->threshold_1 = 25.0f;
-        sc->threshold_2 = 50.0f;
-        sc->threshold_3 = 75.0f;
-        sc->max_scale = 100.0f;
-        break;
-    case 3: /* SENSOR_CATEGORY_WATTS */
-        sc->threshold_1 = 50.0f;
-        sc->threshold_2 = 100.0f;
-        sc->threshold_3 = 200.0f;
-        sc->max_scale = 500.0f;
-        break;
-    case 4: /* SENSOR_CATEGORY_FREQ */
-        sc->threshold_1 = 1000.0f;
-        sc->threshold_2 = 2000.0f;
-        sc->threshold_3 = 3000.0f;
-        sc->max_scale = 6000.0f;
-        break;
-    default:
-        sc->threshold_1 = 55.0f;
-        sc->threshold_2 = 65.0f;
-        sc->threshold_3 = 75.0f;
-        sc->max_scale = 115.0f;
-        break;
-    }
-
-    sc->threshold_1_bar = (Color){0, 255, 0, 1};
-    sc->threshold_2_bar = (Color){255, 140, 0, 1};
-    sc->threshold_3_bar = (Color){255, 70, 0, 1};
-    sc->threshold_4_bar = (Color){255, 0, 0, 1};
-}
-
-/**
- * @brief Find sensor configuration by sensor ID (public).
- */
-const SensorConfig *get_sensor_config(const Config *config,
-                                      const char *sensor_id)
-{
-    if (!config || !sensor_id)
-        return NULL;
-    for (int i = 0; i < config->sensor_config_count; i++)
-    {
-        if (strcmp(config->sensor_configs[i].sensor_id, sensor_id) == 0)
-            return &config->sensor_configs[i];
-    }
-    return NULL;
-}
-
-/**
- * @brief Set default sensor configurations.
- * @details Ensures cpu, gpu, liquid configs exist with proper threshold defaults.
- */
-static void set_default_sensor_configs(Config *config)
-{
-    /* Ensure CPU config */
-    SensorConfig *cpu = ensure_sensor_config(config, "cpu");
-    if (cpu)
-    {
-        if (cpu->threshold_1 == 0.0f)
-            cpu->threshold_1 = 55.0f;
-        if (cpu->threshold_2 == 0.0f)
-            cpu->threshold_2 = 65.0f;
-        if (cpu->threshold_3 == 0.0f)
-            cpu->threshold_3 = 75.0f;
-        if (cpu->max_scale == 0.0f)
-            cpu->max_scale = 115.0f;
-    }
-
-    /* Ensure GPU config */
-    SensorConfig *gpu = ensure_sensor_config(config, "gpu");
-    if (gpu)
-    {
-        if (gpu->threshold_1 == 0.0f)
-            gpu->threshold_1 = 55.0f;
-        if (gpu->threshold_2 == 0.0f)
-            gpu->threshold_2 = 65.0f;
-        if (gpu->threshold_3 == 0.0f)
-            gpu->threshold_3 = 75.0f;
-        if (gpu->max_scale == 0.0f)
-            gpu->max_scale = 115.0f;
-    }
-
-    /* Ensure Liquid config (AIO coolant thresholds) */
-    SensorConfig *liquid = ensure_sensor_config(config, "liquid");
-    if (liquid)
-    {
-        if (liquid->threshold_1 == 0.0f)
-            liquid->threshold_1 = 30.0f;
-        if (liquid->threshold_2 == 0.0f)
-            liquid->threshold_2 = 35.0f;
-        if (liquid->threshold_3 == 0.0f)
-            liquid->threshold_3 = 40.0f;
-        if (liquid->max_scale == 0.0f || liquid->max_scale == 45.0f)
-            liquid->max_scale = 60.0f;
-    }
-}
-
-/**
- * @brief Check if color is unset.
- * @details Uses is_set flag - all RGB values (0,0,0 to 255,255,255) are valid.
- */
-static inline int is_color_unset(const Color *color)
-{
-    return (color->is_set == 0);
-}
-
-/**
- * @brief Color default configuration entry.
- */
-typedef struct
-{
-    Color *color_ptr;
-    uint8_t r, g, b;
-} ColorDefault;
-
-/**
- * @brief Set color default values.
- */
-static void set_color_defaults(Config *config)
-{
-    /* Global color defaults */
-    ColorDefault color_defaults[] = {
-        {&config->display_background_color, 0, 0, 0},
-        {&config->layout_bar_color_background, 52, 52, 52},
-        {&config->layout_bar_color_border, 192, 192, 192},
-        {&config->font_color_temp, 255, 255, 255},
-        {&config->font_color_label, 200, 200, 200}};
-
-    const size_t color_count = sizeof(color_defaults) / sizeof(color_defaults[0]);
-    for (size_t i = 0; i < color_count; i++)
-    {
-        if (is_color_unset(color_defaults[i].color_ptr))
-        {
-            color_defaults[i].color_ptr->r = color_defaults[i].r;
-            color_defaults[i].color_ptr->g = color_defaults[i].g;
-            color_defaults[i].color_ptr->b = color_defaults[i].b;
-        }
-    }
-
-    /* Per-sensor color defaults (apply to all sensor configs) */
-    for (int i = 0; i < config->sensor_config_count; i++)
-    {
-        SensorConfig *sc = &config->sensor_configs[i];
-        if (is_color_unset(&sc->threshold_1_bar))
-            sc->threshold_1_bar = (Color){0, 255, 0, 1};
-        if (is_color_unset(&sc->threshold_2_bar))
-            sc->threshold_2_bar = (Color){255, 140, 0, 1};
-        if (is_color_unset(&sc->threshold_3_bar))
-            sc->threshold_3_bar = (Color){255, 70, 0, 1};
-        if (is_color_unset(&sc->threshold_4_bar))
-            sc->threshold_4_bar = (Color){255, 0, 0, 1};
-    }
-}
-
-/**
- * @brief Check if a sensor slot value is valid.
- * @details Accepts legacy ("cpu","gpu","liquid","none") and dynamic ("uid:name").
- */
-static int is_valid_sensor_slot(const char *slot)
-{
-    if (!slot || slot[0] == '\0')
-        return 0;
-
-    /* Legacy values */
-    if (strcmp(slot, "cpu") == 0 ||
-        strcmp(slot, "gpu") == 0 ||
-        strcmp(slot, "liquid") == 0 ||
-        strcmp(slot, "none") == 0)
-        return 1;
-
-    /* Dynamic format: "uid:sensor_name" */
-    const char *sep = strchr(slot, ':');
-    if (sep && sep != slot && *(sep + 1) != '\0')
-        return 1;
-
-    return 0;
-}
-
-/**
- * @brief Check if a sensor slot is active (not "none").
- */
-static int slot_is_active_str(const char *slot)
-{
-    if (!slot || slot[0] == '\0')
-        return 0;
-    return strcmp(slot, "none") != 0;
-}
-
-static const char *const slot_names[] = {
-    "sensor_slot_1", "sensor_slot_2", "sensor_slot_3"};
-
-/**
- * @brief Validate sensor slot configuration.
- * @details Checks for duplicates (excluding "none") and validates slot values.
- *          All slots may be disabled for a background-only display.
- */
-static void validate_sensor_slots(Config *config)
-{
-    if (!config)
-        return;
-
-    int reset_needed = 0;
-
-    const int dual = strcmp(config->display_mode, "dual") == 0;
-    char *slots[] = {config->sensor_slot_1, config->sensor_slot_2, config->sensor_slot_3};
-    const char *defaults[] = {"cpu", dual ? "none" : "gpu", dual ? "gpu" : "none"};
-    for (int i = 0; i < 3; i++)
-    {
-        if (is_valid_sensor_slot(slots[i]))
-            continue;
-        if (slots[i][0])
-            log_message(LOG_WARNING, "Invalid %s value, using '%s'", slot_names[i], defaults[i]);
-        cc_safe_strcpy(slots[i], CONFIG_MAX_SENSOR_SLOT_LEN, defaults[i]);
-    }
-
-    // Check for duplicates (only among active slots, "none" can appear multiple times)
-    for (int i = 0; i < 3; i++)
-    {
-        if (!slot_is_active_str(slots[i]))
-            continue; // Skip "none" slots
-
-        for (int j = i + 1; j < 3; j++)
-        {
-            if (!slot_is_active_str(slots[j]))
-                continue; // Skip "none" slots
-
-            if (strcmp(slots[i], slots[j]) == 0)
-            {
-                log_message(LOG_WARNING, "Duplicate sensor in %s and %s: '%s'. Resetting to defaults.",
-                            slot_names[i], slot_names[j], slots[i]);
-                reset_needed = 1;
-                break;
-            }
-        }
-        if (reset_needed)
-            break;
-    }
-
-    // Reset to defaults if validation failed
-    if (reset_needed)
-    {
-        for (int i = 0; i < 3; i++)
-            cc_safe_strcpy(slots[i], CONFIG_MAX_SENSOR_SLOT_LEN, defaults[i]);
-        log_message(LOG_STATUS, "Sensor slots reset to defaults: 1=%s, 2=%s, 3=%s",
-                    defaults[0], defaults[1], defaults[2]);
-    }
-}
-
 /**
  * @brief Apply all system default values for missing fields.
  */
@@ -581,78 +168,8 @@ static void apply_system_defaults(Config *config)
     set_paths_defaults(config);
     set_device_detection_defaults(config);
     set_display_defaults(config);
-    set_layout_defaults(config);
-    set_font_defaults(config);
-    set_default_sensor_configs(config);
-    set_color_defaults(config);
-    validate_sensor_slots(config);
-}
-
-// ============================================================================
-// JSON Loading Implementation
-// ============================================================================
-
-/**
- * @brief Read color from JSON object.
- */
-static int read_color_from_json(json_t *color_obj, Color *color)
-{
-    if (!color_obj || !json_is_object(color_obj))
-        return 0;
-
-    json_t *r = json_object_get(color_obj, "r");
-    json_t *g = json_object_get(color_obj, "g");
-    json_t *b = json_object_get(color_obj, "b");
-
-    if (!r || !g || !b || !json_is_integer(r) || !json_is_integer(g) || !json_is_integer(b))
-        return 0;
-
-    json_int_t r_val = json_integer_value(r);
-    json_int_t g_val = json_integer_value(g);
-    json_int_t b_val = json_integer_value(b);
-
-    if (r_val < 0 || r_val > 255 || g_val < 0 || g_val > 255 || b_val < 0 || b_val > 255)
-        return 0;
-
-    color->r = (uint8_t)r_val;
-    color->g = (uint8_t)g_val;
-    color->b = (uint8_t)b_val;
-    color->is_set = 1; // Mark as user-defined
-
-    return 1;
-}
-
-/**
- * @brief Try to locate config.json.
- */
-const char *find_plugin_config_path(const char *custom_path)
-{
-    if (custom_path)
-    {
-        FILE *fp = fopen(custom_path, "r");
-        if (fp)
-        {
-            fclose(fp);
-            return custom_path;
-        }
-    }
-
-    static const char *possible_paths[] = {
-        "/var/lib/coolercontrol/plugins/coolerdash/config.json",
-        "/etc/coolercontrol/plugins/coolerdash/config.json", /* symlink fallback */
-        NULL};
-
-    for (int i = 0; possible_paths[i] != NULL; i++)
-    {
-        FILE *fp = fopen(possible_paths[i], "r");
-        if (fp)
-        {
-            fclose(fp);
-            return possible_paths[i];
-        }
-    }
-
-    return NULL;
+    config_apply_style_defaults(config);
+    config_apply_sensor_defaults(config);
 }
 
 /** @brief Load daemon address and stage a token supplied in config.json. */
@@ -674,344 +191,33 @@ static int load_daemon_from_json(json_t *root, Config *config)
 }
 
 /**
- * @brief Derive credentials.json path from config.json path.
- * @param config_json_path Path to config.json
- * @param cred_path Output buffer for credentials.json path
- * @param cred_path_size Size of output buffer
- * @return 1 on success, 0 on failure
- */
-static int get_credentials_path(const char *config_json_path,
-                                char *cred_path, size_t cred_path_size)
-{
-    if (!config_json_path || !cred_path)
-        return 0;
-
-    const char *last_slash = strrchr(config_json_path, '/');
-    size_t dir_len = last_slash ? (size_t)(last_slash - config_json_path + 1) : 0;
-    if (dir_len + 17 > cred_path_size) /* 17 = strlen("credentials.json") + 1 */
-        return 0;
-
-    memcpy(cred_path, config_json_path, dir_len);
-    memcpy(cred_path + dir_len, "credentials.json", 17);
-    return 1;
-}
-
-/**
- * @brief Load access_token from separate credentials.json file.
- * @details Credentials are stored separately so package updates never
- *          overwrite the user's access_token. The credentials file is
- *          expected in the same directory as config.json.
- * @param config_json_path Path to config.json (used to derive credentials path)
- * @param config Config struct to populate
- */
-static void load_credentials_file(const char *config_json_path, Config *config)
-{
-    if (!config_json_path || !config)
-        return;
-
-    /* config.json can carry a pending token. Prefer the persisted token when present. */
-
-    char cred_path[CONFIG_MAX_PATH_LEN];
-    if (!get_credentials_path(config_json_path, cred_path, sizeof(cred_path)))
-        return;
-
-    json_error_t error;
-    json_t *root = json_load_file(cred_path, 0, &error);
-    if (!root)
-    {
-        log_message(LOG_INFO, "No credentials.json at %s", cred_path);
-        return;
-    }
-
-    const char *token = json_string_value(json_object_get(root, "access_token"));
-    if (token && token[0] && strcmp(token, "***") != 0 &&
-        strlen(token) < sizeof(config->access_token) && !strpbrk(token, "\r\n"))
-    {
-        SAFE_STRCPY(config->access_token, token);
-        log_message(LOG_INFO, "Loaded access_token from credentials.json");
-    }
-
-    json_decref(root);
-}
-
-static int open_parent_directory(const char *path)
-{
-    char directory[CONFIG_MAX_PATH_LEN] = ".";
-    const char *slash = strrchr(path, '/');
-    if (slash)
-    {
-        size_t length = (size_t)(slash - path) + 1;
-        if (length >= sizeof(directory))
-        {
-            errno = ENAMETOOLONG;
-            return -1;
-        }
-        memcpy(directory, path, length);
-        directory[length] = '\0';
-    }
-    return open(directory, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
-}
-
-static int dump_json_atomically(const char *path, const json_t *root,
-                               const struct stat *original, int lease_fd, mode_t mode)
-{
-    char temp_path[CONFIG_MAX_PATH_LEN];
-    int written = snprintf(temp_path, sizeof(temp_path), "%s.tmp.XXXXXX", path);
-    if (written < 0 || (size_t)written >= sizeof(temp_path))
-    {
-        log_message(LOG_WARNING, "Temporary path for %s is too long", path);
-        return 0;
-    }
-
-    int dir_fd = open_parent_directory(path);
-    if (dir_fd < 0)
-    {
-        log_message(LOG_WARNING, "Failed to open directory for %s: %s", path, strerror(errno));
-        return 0;
-    }
-
-    int fd = mkstemp(temp_path);
-    if (fd == -1)
-    {
-        log_message(LOG_WARNING, "Failed to create temporary file for %s: %s", path, strerror(errno));
-        close(dir_fd);
-        return 0;
-    }
-
-    int success = 0;
-    int replaced = 0;
-    FILE *fp = NULL;
-    struct stat temp;
-    if ((original &&
-         (fstat(fd, &temp) != 0 ||
-          ((temp.st_uid != original->st_uid || temp.st_gid != original->st_gid) &&
-           fchown(fd, original->st_uid, original->st_gid) != 0))) ||
-        fchmod(fd, mode) != 0)
-    {
-        log_message(LOG_WARNING, "Failed to set permissions for %s: %s", path, strerror(errno));
-        goto cleanup;
-    }
-
-    fp = fdopen(fd, "w");
-    if (!fp)
-    {
-        log_message(LOG_WARNING, "Failed to open temporary file for %s: %s", path, strerror(errno));
-        goto cleanup;
-    }
-    fd = -1;
-
-    if (json_dumpf(root, fp, JSON_INDENT(2) | JSON_PRESERVE_ORDER) != 0 || fputc('\n', fp) == EOF ||
-        fflush(fp) != 0 || fsync(fileno(fp)) != 0)
-    {
-        log_message(LOG_WARNING, "Failed to write %s: %s", path, strerror(errno));
-        goto cleanup;
-    }
-
-    if (fclose(fp) != 0)
-    {
-        fp = NULL;
-        log_message(LOG_WARNING, "Failed to close temporary file for %s: %s", path, strerror(errno));
-        goto cleanup;
-    }
-    fp = NULL;
-
-    /* Detect a replaced file or an interrupted lease before publishing. */
-    struct stat current;
-    if (original &&
-        (fcntl(lease_fd, F_GETLEASE) != F_WRLCK ||
-         stat(path, &current) != 0 || current.st_dev != original->st_dev ||
-         current.st_ino != original->st_ino || current.st_size != original->st_size ||
-         current.st_mtim.tv_sec != original->st_mtim.tv_sec ||
-         current.st_mtim.tv_nsec != original->st_mtim.tv_nsec ||
-         current.st_ctim.tv_sec != original->st_ctim.tv_sec ||
-         current.st_ctim.tv_nsec != original->st_ctim.tv_nsec))
-    {
-        log_message(LOG_WARNING, "%s changed while being loaded; leaving it in place", path);
-        goto cleanup;
-    }
-
-    if (rename(temp_path, path) != 0)
-    {
-        log_message(LOG_WARNING, "Failed to replace %s: %s", path, strerror(errno));
-        goto cleanup;
-    }
-    replaced = 1;
-    if (fsync(dir_fd) != 0)
-    {
-        log_message(LOG_WARNING, "Failed to sync directory for %s: %s", path, strerror(errno));
-        goto cleanup;
-    }
-    success = 1;
-
-cleanup:
-    if (fp)
-        fclose(fp);
-    else if (fd != -1)
-        close(fd);
-    if (!replaced)
-        unlink(temp_path);
-    close(dir_fd);
-    return success;
-}
-
-static int save_credentials_file(const char *config_json_path, const char *token)
-{
-    char cred_path[CONFIG_MAX_PATH_LEN];
-    if (!get_credentials_path(config_json_path, cred_path, sizeof(cred_path)))
-    {
-        log_message(LOG_WARNING, "Could not derive credentials.json path from %s", config_json_path);
-        return 0;
-    }
-
-    json_t *root = json_pack("{s:s}", "access_token", token);
-    if (!root)
-        return 0;
-
-    int saved = dump_json_atomically(cred_path, root, NULL, -1, 0600);
-    json_decref(root);
-    if (saved)
-        log_message(LOG_STATUS, "Access token persisted to credentials.json");
-    return saved;
-}
-
-void load_saved_plugin_token(Config *config, const char *config_path)
-{
-    memset(config->access_token, 0, sizeof(config->access_token));
-    load_credentials_file(config_path, config);
-}
-
-static int lock_plugin_config(const char *target, struct stat *original)
-{
-    /* CoolerControl writes through an O_NONBLOCK descriptor. A write lease
-     * rejects new opens and cannot be acquired while another writer has it open. */
-    const int fd = open(target, O_RDWR | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC);
-    if (fd >= 0 && fstat(fd, original) == 0 && S_ISREG(original->st_mode) &&
-        fcntl(fd, F_SETLEASE, F_WRLCK) == 0 && fstat(fd, original) == 0)
-        return fd;
-    if (fd >= 0)
-        close(fd);
-    return -1;
-}
-
-int commit_plugin_token(const Config *config, const char *config_path)
-{
-    char *target = realpath(config_path, NULL);
-    if (!target)
-        return 0;
-
-    struct stat original;
-    const int fd = lock_plugin_config(target, &original);
-    if (fd < 0)
-    {
-        log_message(LOG_WARNING, "Could not exclusively open config.json for token update");
-        free(target);
-        return 0;
-    }
-
-    int saved = 0;
-    json_t *root = json_loadfd(fd, JSON_REJECT_DUPLICATES, NULL);
-    json_t *daemon = json_object_get(root, "daemon");
-    const char *pending = json_string_value(json_object_get(daemon, "access_token"));
-    const char *address = json_string_value(json_object_get(daemon, "address"));
-    if (!address || !*address)
-        address = DEFAULT_DAEMON_ADDRESS;
-    if (pending && strcmp(pending, config->access_token) == 0 &&
-        strcmp(address, config->daemon_address) == 0 &&
-        fcntl(fd, F_GETLEASE) == F_WRLCK &&
-        save_credentials_file(config_path, config->access_token))
-    {
-        json_object_del(daemon, "access_token");
-        saved = dump_json_atomically(target, root, &original, fd, original.st_mode & 0777);
-    }
-    if (!saved)
-        log_message(LOG_WARNING, "Could not complete token update for %s", config_path);
-
-    json_decref(root);
-    close(fd);
-    free(target);
-    return saved;
-}
-
-/* CoolerControl serves this file through its authenticated plugin config API. */
-int save_image_action_key(const char *config_path, const char *key)
-{
-    char *target = config_path ? realpath(config_path, NULL) : NULL;
-    if (!target)
-        return 0;
-
-    int saved = 0;
-    struct stat original;
-    int fd = lock_plugin_config(target, &original);
-    if (fd >= 0)
-    {
-        json_t *root = json_loadfd(fd, JSON_REJECT_DUPLICATES, NULL);
-        saved = json_object_set_new(root, "image_action_key", json_string(key)) == 0 &&
-                dump_json_atomically(target, root, &original, fd, 0600);
-        json_decref(root);
-        close(fd);
-    }
-    free(target);
-    return saved;
-}
-
-/**
  * @brief Load paths from JSON.
  */
 static void load_paths_from_json(json_t *root, Config *config)
 {
     json_t *paths = json_object_get(root, "paths");
-    if (!paths || !json_is_object(paths))
-        return;
+    const char *images = json_string_value(json_object_get(paths, "images"));
+    if (images)
+        SAFE_STRCPY(config->paths_images, images);
 
-    json_t *images = json_object_get(paths, "images");
-    if (images && json_is_string(images))
+    const char *image = json_string_value(json_object_get(paths, "image_coolerdash"));
+    if (image && strcmp(image, LEGACY_LCD_IMAGE_PATH) == 0)
     {
-        const char *value = json_string_value(images);
-        if (value)
-        {
-            SAFE_STRCPY(config->paths_images, value);
-        }
+        log_message(LOG_WARNING,
+                    "Detected legacy image_coolerdash path '%s'. Using '%s' instead.",
+                    LEGACY_LCD_IMAGE_PATH, DEFAULT_LCD_IMAGE_PATH);
+        image = DEFAULT_LCD_IMAGE_PATH;
     }
+    if (image)
+        SAFE_STRCPY(config->paths_image_coolerdash, image);
 
-    json_t *image_coolerdash = json_object_get(paths, "image_coolerdash");
-    if (image_coolerdash && json_is_string(image_coolerdash))
-    {
-        const char *value = json_string_value(image_coolerdash);
-        if (value)
-        {
-            if (strcmp(value, LEGACY_LCD_IMAGE_PATH) == 0)
-            {
-                log_message(LOG_WARNING,
-                            "Detected legacy image_coolerdash path '%s'. Using '%s' instead.",
-                            LEGACY_LCD_IMAGE_PATH, DEFAULT_LCD_IMAGE_PATH);
-                SAFE_STRCPY(config->paths_image_coolerdash, DEFAULT_LCD_IMAGE_PATH);
-            }
-            else
-            {
-                SAFE_STRCPY(config->paths_image_coolerdash, value);
-            }
-        }
-    }
+    const char *background = json_string_value(json_object_get(paths, "image_background"));
+    if (background)
+        SAFE_STRCPY(config->paths_image_background, background);
 
-    json_t *image_background = json_object_get(paths, "image_background");
-    if (image_background && json_is_string(image_background))
-    {
-        const char *value = json_string_value(image_background);
-        if (value)
-        {
-            SAFE_STRCPY(config->paths_image_background, value);
-        }
-    }
-
-    json_t *image_shutdown = json_object_get(paths, "image_shutdown");
-    if (image_shutdown && json_is_string(image_shutdown))
-    {
-        const char *value = json_string_value(image_shutdown);
-        if (value)
-        {
-            SAFE_STRCPY(config->paths_image_shutdown, value);
-        }
-    }
+    const char *shutdown = json_string_value(json_object_get(paths, "image_shutdown"));
+    if (shutdown)
+        SAFE_STRCPY(config->paths_image_shutdown, shutdown);
 }
 
 /**
@@ -1138,17 +344,6 @@ static void load_display_from_json(json_t *root, Config *config)
         if (val >= 0.5 && val <= 1.0)
             config->display_content_scale_factor = (float)val;
     }
-
-    char *slots[] = {config->sensor_slot_1, config->sensor_slot_2, config->sensor_slot_3};
-    for (size_t i = 0; i < sizeof(slots) / sizeof(slots[0]); i++)
-    {
-        json_t *slot = json_object_get(display, slot_names[i]);
-        if (json_is_string(slot))
-            cc_safe_strcpy(slots[i], CONFIG_MAX_SENSOR_SLOT_LEN, json_string_value(slot));
-        else if (slot)
-            log_message(LOG_WARNING, "%s has non-string type, using default '%s'",
-                        slot_names[i], slots[i]);
-    }
 }
 
 const char *config_json_string(json_t *object, const char *key, size_t limit)
@@ -1163,420 +358,39 @@ const char *config_json_string(json_t *object, const char *key, size_t limit)
     return value;
 }
 
-/**
- * @brief Load layout settings from JSON.
- */
-static void load_layout_from_json(json_t *root, Config *config)
+static void init_config(Config *config)
 {
-    json_t *layout = json_object_get(root, "layout");
-    if (!layout || !json_is_object(layout))
-        return;
+    memset(config, 0, sizeof(Config));
+    /* Brightness accepts zero, so initialize its default before JSON loading. */
+    config->lcd_brightness = 80;
+    config_init_style(config);
+}
 
-    json_t *bar_height = json_object_get(layout, "bar_height");
-    if (bar_height && json_is_integer(bar_height))
+static void read_display_config(json_t *root, Config *config, const char *source)
+{
+    load_paths_from_json(root, config);
+    load_device_detection_from_json(root, config);
+    load_display_from_json(root, config);
+    config_read_style(root, config);
+    config_read_sensors(root, config);
+    if (strcmp(config->display_mode, "custom") == 0 &&
+        !load_active_custom_layout(root, &config->custom_layout,
+                                   &config->display_background_color))
     {
-        json_int_t val = json_integer_value(bar_height);
-        if (val > 0 && val <= 100)
-            config->layout_bar_height = (uint16_t)val;
-    }
-
-    json_t *bar_width = json_object_get(layout, "bar_width");
-    if (bar_width && json_is_integer(bar_width))
-    {
-        json_int_t val = json_integer_value(bar_width);
-        if (val >= 1 && val <= 100)
-            config->layout_bar_width = (uint8_t)val;
-    }
-
-    json_t *bar_gap = json_object_get(layout, "bar_gap");
-    if (bar_gap && json_is_number(bar_gap))
-    {
-        double val = json_number_value(bar_gap);
-        if (val >= 0 && val <= 100)
-            config->layout_bar_gap = (uint16_t)val;
-    }
-
-    json_t *bar_opacity = json_object_get(layout, "bar_opacity");
-    if (bar_opacity && json_is_number(bar_opacity))
-    {
-        double val = json_number_value(bar_opacity);
-        if (val >= 0.0 && val <= 1.0)
-            config->layout_bar_opacity = (float)val;
-    }
-
-    json_t *ring_width = json_object_get(layout, "ring_width");
-    if (ring_width && json_is_number(ring_width))
-    {
-        double val = json_number_value(ring_width);
-        if (val >= 0.0 && val <= 30.0)
-            config->layout_ring_width = (float)val;
-    }
-
-    json_t *ring_opacity = json_object_get(layout, "ring_opacity");
-    if (ring_opacity && json_is_number(ring_opacity))
-    {
-        double val = json_number_value(ring_opacity);
-        if (val >= 0.0 && val <= 1.0)
-            config->layout_ring_opacity = (float)val;
-    }
-
-
-    json_t *bar_border = json_object_get(layout, "bar_border");
-    if (bar_border && json_is_number(bar_border))
-    {
-        double val = json_number_value(bar_border);
-        if (val >= 0.0 && val <= 10.0)
-            config->layout_bar_border = (float)val;
-        // Note: -1 in JSON means "use default" (handled in set_layout_defaults)
-    }
-
-    json_t *bar_border_enabled = json_object_get(layout, "bar_border_enabled");
-    if (bar_border_enabled)
-    {
-        if (json_is_boolean(bar_border_enabled))
-            config->layout_bar_border_enabled = json_is_true(bar_border_enabled) ? 1 : 0;
-        else if (json_is_integer(bar_border_enabled))
-            config->layout_bar_border_enabled = json_integer_value(bar_border_enabled) != 0;
-    }
-
-    json_t *label_margin_left = json_object_get(layout, "label_margin_left");
-    if (label_margin_left && json_is_integer(label_margin_left))
-    {
-        json_int_t val = json_integer_value(label_margin_left);
-        if (val >= 0 && val <= 50)
-            config->layout_label_margin_left = (uint8_t)val;
-    }
-
-    json_t *label_margin_bar = json_object_get(layout, "label_margin_bar");
-    if (label_margin_bar && json_is_integer(label_margin_bar))
-    {
-        json_int_t val = json_integer_value(label_margin_bar);
-        if (val >= 0 && val <= 20)
-            config->layout_label_margin_bar = (uint8_t)val;
-    }
-
-    // Individual bar heights per slot
-    json_t *bar_height_1 = json_object_get(layout, "bar_height_1");
-    if (bar_height_1 && json_is_integer(bar_height_1))
-    {
-        json_int_t val = json_integer_value(bar_height_1);
-        if (val >= 0 && val <= 100)
-            config->layout_bar_height_1 = (uint16_t)val;
-    }
-
-    json_t *bar_height_2 = json_object_get(layout, "bar_height_2");
-    if (bar_height_2 && json_is_integer(bar_height_2))
-    {
-        json_int_t val = json_integer_value(bar_height_2);
-        if (val >= 0 && val <= 100)
-            config->layout_bar_height_2 = (uint16_t)val;
-    }
-
-    json_t *bar_height_3 = json_object_get(layout, "bar_height_3");
-    if (bar_height_3 && json_is_integer(bar_height_3))
-    {
-        json_int_t val = json_integer_value(bar_height_3);
-        if (val >= 0 && val <= 100)
-            config->layout_bar_height_3 = (uint16_t)val;
+        config->invalid_custom_layout = 1;
+        SAFE_STRCPY(config->display_mode, "split");
+        log_message(LOG_WARNING, "Invalid active custom layout in %s", source);
     }
 }
 
-/**
- * @brief Load colors from JSON.
- */
-static void load_colors_from_json(json_t *root, Config *config)
-{
-    json_t *colors = json_object_get(root, "colors");
-    if (!colors || !json_is_object(colors))
-        return;
-
-    read_color_from_json(json_object_get(colors, "display_background"), &config->display_background_color);
-    read_color_from_json(json_object_get(colors, "bar_background"), &config->layout_bar_color_background);
-    read_color_from_json(json_object_get(colors, "bar_border"), &config->layout_bar_color_border);
-    read_color_from_json(json_object_get(colors, "font_temp"), &config->font_color_temp);
-    read_color_from_json(json_object_get(colors, "font_label"), &config->font_color_label);
-}
-
-/**
- * @brief Load font settings from JSON.
- */
-static void load_font_from_json(json_t *root, Config *config)
-{
-    json_t *font = json_object_get(root, "font");
-    if (!font || !json_is_object(font))
-        return;
-
-    const char *face = config_json_string(font, "face", sizeof(config->font_face));
-    if (face)
-        SAFE_STRCPY(config->font_face, face);
-    const char *tty_face = config_json_string(font, "tty_face", sizeof(config->tty_font_face));
-    if (tty_face)
-        SAFE_STRCPY(config->tty_font_face, tty_face);
-    const char *rings_face = config_json_string(font, "rings_face", sizeof(config->rings_font_face));
-    if (rings_face)
-        SAFE_STRCPY(config->rings_font_face, layout_font_family(rings_face));
-
-    json_t *size_temp = json_object_get(font, "size_temp");
-    if (size_temp && json_is_number(size_temp))
-    {
-        double val = json_number_value(size_temp);
-        if (val >= 0.0 && val <= 500.0)
-            config->font_size_temp = (float)val;
-    }
-
-    json_t *size_labels = json_object_get(font, "size_labels");
-    if (size_labels && json_is_number(size_labels))
-    {
-        double val = json_number_value(size_labels);
-        if (val >= 0.0 && val <= 100.0)
-            config->font_size_labels = (float)val;
-    }
-
-    json_t *size_duty = json_object_get(font, "size_duty");
-    if (size_duty && json_is_number(size_duty))
-    {
-        double val = json_number_value(size_duty);
-        if (val >= 0.0 && val <= 100.0)
-            config->font_size_duty = (float)val;
-    }
-
-    json_t *size_watts = json_object_get(font, "size_watts");
-    if (size_watts && json_is_number(size_watts))
-    {
-        double val = json_number_value(size_watts);
-        if (val >= 0.0 && val <= 100.0)
-            config->font_size_watts = (float)val;
-    }
-}
-
-/**
- * @brief Load a single sensor config entry from a JSON object.
- * @details Generic loader for thresholds, max_scale, colors, and offsets.
- */
-static void load_sensor_config_from_json(json_t *obj, SensorConfig *sc)
-{
-    if (!obj || !json_is_object(obj) || !sc)
-        return;
-
-    json_t *val;
-
-    val = json_object_get(obj, "threshold_1");
-    if (val && json_is_number(val))
-        sc->threshold_1 = (float)json_number_value(val);
-
-    val = json_object_get(obj, "threshold_2");
-    if (val && json_is_number(val))
-        sc->threshold_2 = (float)json_number_value(val);
-
-    val = json_object_get(obj, "threshold_3");
-    if (val && json_is_number(val))
-        sc->threshold_3 = (float)json_number_value(val);
-
-    val = json_object_get(obj, "max_scale");
-    if (val && json_is_number(val))
-        sc->max_scale = (float)json_number_value(val);
-
-    read_color_from_json(json_object_get(obj, "threshold_1_color"), &sc->threshold_1_bar);
-    read_color_from_json(json_object_get(obj, "threshold_2_color"), &sc->threshold_2_bar);
-    read_color_from_json(json_object_get(obj, "threshold_3_color"), &sc->threshold_3_bar);
-    read_color_from_json(json_object_get(obj, "threshold_4_color"), &sc->threshold_4_bar);
-
-    val = json_object_get(obj, "offset_x");
-    if (val && json_is_integer(val))
-        sc->offset_x = (int)json_integer_value(val);
-
-    val = json_object_get(obj, "offset_y");
-    if (val && json_is_integer(val))
-        sc->offset_y = (int)json_integer_value(val);
-
-    val = json_object_get(obj, "value_to_bar_gap");
-    if (val && json_is_number(val))
-    {
-        double v = json_number_value(val);
-        if (v >= 0.0 && v <= 100.0)
-            sc->value_to_bar_gap = (float)v;
-    }
-
-    val = json_object_get(obj, "label_to_bar_gap");
-    if (val && json_is_number(val))
-    {
-        double v = json_number_value(val);
-        if (v >= 0.0 && v <= 100.0)
-            sc->label_to_bar_gap = (float)v;
-    }
-
-    val = json_object_get(obj, "font_size_temp");
-    if (val && json_is_number(val))
-        sc->font_size_temp = (float)json_number_value(val);
-
-    val = json_object_get(obj, "label");
-    if (json_is_string(val))
-    {
-        const char *label = json_string_value(val);
-        size_t length = json_string_length(val);
-        if (length >= sizeof(sc->label))
-        {
-            length = sizeof(sc->label) - 1;
-            /* Jansson validates UTF-8. Drop a partial character at the boundary. */
-            while (length > 0 && ((unsigned char)label[length] & 0xc0) == 0x80)
-                length--;
-        }
-        memcpy(sc->label, label, length);
-        sc->label[length] = '\0';
-    }
-}
-
-/**
- * @brief Load sensor configurations from JSON "sensors" map.
- * @details New format: "sensors": { "cpu": {...}, "gpu": {...}, "uid:name": {...} }
- * Also handles legacy format with top-level "cpu", "gpu", "liquid" objects.
- */
-static void load_sensors_from_json(json_t *root, Config *config)
-{
-    /* New format: "sensors" map */
-    json_t *sensors = json_object_get(root, "sensors");
-    if (sensors && json_is_object(sensors))
-    {
-        const char *key;
-        json_t *value;
-        json_object_foreach(sensors, key, value)
-        {
-            if (!json_is_object(value))
-                continue;
-            SensorConfig *sc = ensure_sensor_config(config, key);
-            if (sc)
-                load_sensor_config_from_json(value, sc);
-        }
-        return; /* New format takes priority */
-    }
-
-    /* Legacy backward compatibility: top-level "cpu", "gpu", "liquid" */
-    json_t *cpu = json_object_get(root, "cpu");
-    if (cpu && json_is_object(cpu))
-    {
-        SensorConfig *sc = ensure_sensor_config(config, "cpu");
-        if (sc)
-            load_sensor_config_from_json(cpu, sc);
-    }
-
-    json_t *gpu = json_object_get(root, "gpu");
-    if (gpu && json_is_object(gpu))
-    {
-        SensorConfig *sc = ensure_sensor_config(config, "gpu");
-        if (sc)
-            load_sensor_config_from_json(gpu, sc);
-    }
-
-    json_t *liquid = json_object_get(root, "liquid");
-    if (liquid && json_is_object(liquid))
-    {
-        SensorConfig *sc = ensure_sensor_config(config, "liquid");
-        if (sc)
-            load_sensor_config_from_json(liquid, sc);
-    }
-
-    /* Legacy positioning offsets → migrate to SensorConfig */
-    json_t *positioning = json_object_get(root, "positioning");
-    if (positioning && json_is_object(positioning))
-    {
-        const char *offset_keys[][3] = {
-            {"temp_offset_x_cpu", "temp_offset_y_cpu", "cpu"},
-            {"temp_offset_x_gpu", "temp_offset_y_gpu", "gpu"},
-            {"temp_offset_x_liquid", "temp_offset_y_liquid", "liquid"}};
-
-        for (int i = 0; i < 3; i++)
-        {
-            SensorConfig *sc = ensure_sensor_config(config, offset_keys[i][2]);
-            if (!sc)
-                continue;
-
-            json_t *ox = json_object_get(positioning, offset_keys[i][0]);
-            if (ox && json_is_integer(ox))
-                sc->offset_x = (int)json_integer_value(ox);
-
-            json_t *oy = json_object_get(positioning, offset_keys[i][1]);
-            if (oy && json_is_integer(oy))
-                sc->offset_y = (int)json_integer_value(oy);
-        }
-    }
-}
-
-/**
- * @brief Load global positioning settings from JSON.
- * @details Per-sensor offsets are now handled in load_sensors_from_json().
- */
-static void load_positioning_from_json(json_t *root, Config *config)
-{
-    json_t *positioning = json_object_get(root, "positioning");
-    if (!positioning || !json_is_object(positioning))
-        return;
-
-    json_t *degree_spacing = json_object_get(positioning, "degree_spacing");
-    if (degree_spacing && json_is_integer(degree_spacing))
-    {
-        config->display_degree_spacing = (int)json_integer_value(degree_spacing);
-    }
-
-    json_t *label_offset_x = json_object_get(positioning, "label_offset_x");
-    if (label_offset_x && json_is_integer(label_offset_x))
-    {
-        config->display_label_offset_x = (int)json_integer_value(label_offset_x);
-    }
-
-    json_t *label_offset_y = json_object_get(positioning, "label_offset_y");
-    if (label_offset_y && json_is_integer(label_offset_y))
-    {
-        config->display_label_offset_y = (int)json_integer_value(label_offset_y);
-    }
-
-    json_t *margin_top = json_object_get(positioning, "margin_top");
-    if (margin_top && json_is_integer(margin_top))
-    {
-        config->display_margin_top = (int)json_integer_value(margin_top);
-    }
-
-    json_t *margin_bottom = json_object_get(positioning, "margin_bottom");
-    if (margin_bottom && json_is_integer(margin_bottom))
-    {
-        config->display_margin_bottom = (int)json_integer_value(margin_bottom);
-    }
-}
-
-// ============================================================================
-// Public API Implementation
-// ============================================================================
-
-/**
- * @brief Load complete configuration from config.json with hardcoded defaults.
- */
 static int load_plugin_config_internal(Config *config, const char *json_path,
                                        int *pending_token)
 {
     if (!config)
-    {
         return 0;
-    }
 
-    // Initialize with defaults (memset sets all to 0, including color.is_set = 0)
-    memset(config, 0, sizeof(Config));
-    /* Brightness accepts zero, so initialize its default before JSON loading. */
-    config->lcd_brightness = 80;
-    config->layout_bar_height = CONFIG_LAYOUT_U16_UNSET;
-    config->layout_bar_height_1 = CONFIG_LAYOUT_U16_UNSET;
-    config->layout_bar_height_2 = CONFIG_LAYOUT_U16_UNSET;
-    config->layout_bar_height_3 = CONFIG_LAYOUT_U16_UNSET;
-    config->layout_bar_gap = CONFIG_LAYOUT_U16_UNSET;
-    config->layout_bar_width = CONFIG_LAYOUT_U8_UNSET;
-    config->layout_label_margin_left = CONFIG_LAYOUT_U8_UNSET;
-    config->layout_label_margin_bar = CONFIG_LAYOUT_U8_UNSET;
-    config->layout_bar_border = -1.0f;      // Sentinel for "use default"
-    config->layout_bar_opacity = -1.0f;     // Sentinel for "use default"
-    config->layout_ring_width = -1.0f;      // Sentinel for automatic width
-    config->layout_ring_opacity = -1.0f;    // Sentinel for fully visible
-    config->layout_bar_border_enabled = -1; // Sentinel for "auto" (enabled)
-    config->display_degree_spacing = -1;
-    // Note: All colors have is_set=0 after memset, so defaults will be applied
-
+    init_config(config);
+    int token = 0;
     int loaded_from_json = 0;
 
     if (json_path)
@@ -1588,26 +402,8 @@ static int load_plugin_config_internal(Config *config, const char *json_path,
 
         if (json_is_object(root))
         {
-            const int token = load_daemon_from_json(root, config);
-            if (pending_token)
-                *pending_token = token;
-            load_paths_from_json(root, config);
-            load_device_detection_from_json(root, config);
-            load_display_from_json(root, config);
-            load_layout_from_json(root, config);
-            load_colors_from_json(root, config);
-            load_font_from_json(root, config);
-            load_sensors_from_json(root, config);
-            load_positioning_from_json(root, config);
-            if (strcmp(config->display_mode, "custom") == 0 &&
-                !load_active_custom_layout(root, &config->custom_layout,
-                                           &config->display_background_color))
-            {
-                config->invalid_custom_layout = 1;
-                SAFE_STRCPY(config->display_mode, "split");
-                log_message(LOG_WARNING, "Invalid active custom layout in %s", json_path);
-            }
-
+            token = load_daemon_from_json(root, config);
+            read_display_config(root, config, json_path);
             loaded_from_json = 1;
             log_message(LOG_STATUS, "Plugin configuration loaded from JSON");
         }
@@ -1621,8 +417,8 @@ static int load_plugin_config_internal(Config *config, const char *json_path,
                         json_path, error.text, error.line);
         }
 
-        if (!pending_token || *pending_token <= 0)
-            load_credentials_file(json_path, config);
+        if (!pending_token || token <= 0)
+            config_load_credentials(json_path, config);
         json_decref(root);
     }
     else
@@ -1632,6 +428,8 @@ static int load_plugin_config_internal(Config *config, const char *json_path,
 
     /* LCD dimensions are available after device discovery. */
     apply_system_defaults(config);
+    if (pending_token)
+        *pending_token = token;
 
     return loaded_from_json;
 }
@@ -1644,4 +442,21 @@ int load_plugin_config(Config *config, const char *config_path, int *pending_tok
 int load_plugin_config_read_only(Config *config, const char *config_path)
 {
     return load_plugin_config_internal(config, find_plugin_config_path(config_path), NULL);
+}
+
+int load_preview_config(Config *config, const char *json, size_t length)
+{
+    if (!config || !json)
+        return 0;
+
+    json_t *root = json_loadb(json, length, JSON_REJECT_DUPLICATES, NULL);
+    const int loaded = json_is_object(root);
+    if (loaded)
+    {
+        init_config(config);
+        read_display_config(root, config, "preview request");
+        apply_system_defaults(config);
+    }
+    json_decref(root);
+    return loaded;
 }

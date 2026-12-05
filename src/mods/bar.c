@@ -91,6 +91,7 @@ int calculate_temp_fill_width(float temp_value, int max_width, float max_temp)
 void draw_rounded_rectangle_path(cairo_t *cr, int x, int y, int width,
                                  int height, double radius)
 {
+    radius = fmin(radius, fmin(width, height) * 0.5);
     if (radius <= 0.0)
     {
         cairo_rectangle(cr, x, y, width, height);
@@ -110,7 +111,7 @@ void draw_rounded_rectangle_path(cairo_t *cr, int x, int y, int width,
 /**
  * @brief Get bar height for a specific slot.
  */
-uint16_t get_slot_bar_height(const struct Config *config, const char *slot_name)
+static uint16_t get_slot_bar_height(const Config *config, const char *slot_name)
 {
     if (!config || !slot_name)
         return 20;

@@ -177,10 +177,7 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
     };
     LayoutBox boxes[SPLIT_WIDGETS_PER_COLUMN];
     layout_stack(pane, column->widgets, column->count, boxes);
-    const Color temperature_color = config->split_ring_by_sensor
-                                        ? (Color){255, 255, 255, 1}
-                                        : get_slot_bar_color(config, slot_value,
-                                                             temperature);
+    const Color temperature_color = {255, 255, 255, 1};
     const double offset_x = scale_value_x(
         params, (double)get_slot_offset_x(config, slot_value));
     const double offset_y = scale_value_y(
@@ -257,14 +254,16 @@ static void get_split_slots(const struct Config *config, const char *slots[2])
     }
 }
 
-static int paint_split(cairo_t *cr, const Config *config,
-                       const monitor_sensor_data_t *data,
-                       const ScalingParams *params, const char *const slots[2])
+int paint_split_overlay(cairo_t *cr, const Config *config,
+                        const monitor_sensor_data_t *data,
+                        const ScalingParams *params)
 {
     pthread_once(&split_preset_once, load_split_preset);
     if (!split_preset_loaded)
         return 0;
 
+    const char *slots[2] = {NULL, NULL};
+    get_split_slots(config, slots);
     const unsigned occupied = (slots[0] ? 1U : 0U) | (slots[1] ? 2U : 0U);
     LayoutBox columns[2], divider;
     if (!layout_columns(config, params, occupied, columns, &divider))
@@ -274,28 +273,13 @@ static int paint_split(cairo_t *cr, const Config *config,
     }
 
     if (config->display_rotation == 0 || params->is_circular)
-    {
-        if (config->split_ring_by_sensor)
-            draw_split_sensor_ring(cr, config, data, params,
-                                   slots[0], slots[1]);
-        else
-            draw_sensor_ring(cr, config, data, params);
-    }
+        draw_split_sensor_ring(cr, config, data, params, slots[0], slots[1]);
 
     for (int i = 0; i < SPLIT_COLUMN_COUNT; i++)
         draw_split_pane(cr, config, data, params, &columns[i], &split_columns[i], slots[i]);
     if (split_has_divider)
         render_divider(cr, config, &divider, &config->font_color_label);
     return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
-}
-
-int paint_split_overlay(cairo_t *cr, const Config *config,
-                        const monitor_sensor_data_t *data,
-                        const ScalingParams *params)
-{
-    const char *slots[2] = {NULL, NULL};
-    get_split_slots(config, slots);
-    return paint_split(cr, config, data, params, slots);
 }
 
 int render_split_preview(const struct Config *config,
@@ -307,10 +291,5 @@ int render_split_preview(const struct Config *config,
 
     const char *slots[2] = {NULL, NULL};
     get_split_slots(config, slots);
-    const FrameRing ring = {
-        .first_slot = config->split_ring_by_sensor ? slots[0] : config->sensor_ring_sensor,
-        .second_slot = slots[1],
-        .split = config->split_ring_by_sensor,
-    };
-    return render_frame(config, data, &params, paint_split_overlay, &ring);
+    return render_frame(config, data, &params, paint_split_overlay, slots);
 }
