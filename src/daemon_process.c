@@ -32,15 +32,12 @@ void daemon_request_stop(void)
 
 int daemon_reload_pending(void)
 {
-    return reload_config != 0;
+    return __atomic_load_n(&reload_config, __ATOMIC_RELAXED) != 0;
 }
 
 int daemon_take_reload(void)
 {
-    if (!daemon_reload_pending())
-        return 0;
-    reload_config = 0;
-    return 1;
+    return __atomic_exchange_n(&reload_config, 0, __ATOMIC_RELAXED) != 0;
 }
 
 int daemon_acquire_instance(const char *runtime_dir)
@@ -150,10 +147,12 @@ static void handle_shutdown_signal(int signum)
 static void handle_reload_signal(int signum)
 {
     (void)signum;
+    int saved_errno = errno;
+    __atomic_store_n(&reload_config, 1, __ATOMIC_RELAXED);
     static const char msg[] = "Received SIGHUP - scheduling config reload\n";
     ssize_t written = write(STDERR_FILENO, msg, sizeof(msg) - 1);
     (void)written;
-    reload_config = 1;
+    errno = saved_errno;
 }
 
 /** @brief Install signal handlers for SIGTERM/SIGINT/SIGQUIT/SIGHUP. */

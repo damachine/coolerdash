@@ -58,8 +58,6 @@
 
 int verbose_logging = 0;
 
-const Config *g_config_ptr = NULL;
-
 /**
  * @brief Detect if started by CoolerControl plugin system.
  */
@@ -152,6 +150,7 @@ static int run_daemon(Config *config, const char *config_path,
     time_t next_cache_refresh = 0;
     while (daemon_running())
     {
+        reap_update_worker();
         if (daemon_take_reload())
         {
             daemon_config_reload(config, config_path, mode_override);
@@ -191,7 +190,8 @@ static int run_daemon(Config *config, const char *config_path,
 
         /* Drop missed ticks after a slow render or the five-second LCD test. */
         struct timespec now;
-        if (clock_gettime(CLOCK_MONOTONIC, &now) == 0 &&
+        const int have_time = clock_gettime(CLOCK_MONOTONIC, &now) == 0;
+        if (have_time &&
             (next_time.tv_sec < now.tv_sec ||
              (next_time.tv_sec == now.tv_sec && next_time.tv_nsec < now.tv_nsec)))
         {
@@ -199,7 +199,7 @@ static int run_daemon(Config *config, const char *config_path,
         }
 
         const int64_t screen_deadline = layout_screen_deadline_us(config);
-        if (screen_deadline > 0)
+        if (have_time && screen_deadline > (int64_t)now.tv_sec * 1000000 + now.tv_nsec / 1000)
         {
             const struct timespec switch_time = {screen_deadline / 1000000,
                                                  (screen_deadline % 1000000) * 1000};
@@ -308,6 +308,7 @@ static void initialize_device_info(Config *config)
 
 static void cleanup_daemon_curl(void)
 {
+    stop_update_worker();
     cleanup_sensor_curl_handle();
     reset_coolercontrol_session();
     curl_global_cleanup();
@@ -366,6 +367,7 @@ int main(int argc, char **argv)
     {
         log_message(LOG_ERROR, "Failed to initialize libcurl: %s",
                     curl_easy_strerror(curl_status));
+        stop_update_worker();
         daemon_release_instance();
         return EXIT_FAILURE;
     }
@@ -392,8 +394,6 @@ int main(int argc, char **argv)
     }
 
     daemon_config_apply_mode_override(&config, cli.display_mode_override);
-
-    g_config_ptr = &config;
 
     log_message(LOG_STATUS, "Initializing CoolerControl session...");
     if (!daemon_config_start(&config, config_path, pending_token))

@@ -5,10 +5,12 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <jansson.h>
+#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/prctl.h>
 #include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
@@ -23,6 +25,8 @@
 #define UPDATE_PATH_SIZE 4096
 #define UPDATE_RETRY_ATTEMPTS 4
 #define UPDATE_RETRY_DELAY_SECONDS 5
+
+static pid_t update_worker;
 
 typedef struct
 {
@@ -340,29 +344,51 @@ void reset_update_status(const char *installed)
 
 void refresh_update_status_async(const char *installed)
 {
-    pid_t launcher = fork();
-    if (launcher < 0)
+    pid_t parent = getpid();
+    update_worker = fork();
+    if (update_worker < 0)
     {
         log_message(LOG_INFO, "Could not start background update check: %s",
                     strerror(errno));
         return;
     }
-    if (launcher == 0)
+    if (update_worker == 0)
     {
-        pid_t worker = fork();
-        if (worker == 0)
-        {
-            char latest[UPDATE_VERSION_SIZE] = {0};
-            (void)fetch_latest_version(installed, latest,
-                                       sizeof(latest));
-            write_update_status(installed, latest);
-            _exit(EXIT_SUCCESS);
-        }
-        _exit(worker < 0 ? EXIT_FAILURE : EXIT_SUCCESS);
+        if (prctl(PR_SET_PDEATHSIG, SIGKILL, 0L, 0L, 0L) != 0 || getppid() != parent)
+            _exit(EXIT_FAILURE);
+
+        char latest[UPDATE_VERSION_SIZE] = {0};
+        (void)fetch_latest_version(installed, latest, sizeof(latest));
+        write_update_status(installed, latest);
+        _exit(EXIT_SUCCESS);
+    }
+}
+
+void reap_update_worker(void)
+{
+    if (update_worker > 0)
+    {
+        pid_t result = waitpid(update_worker, NULL, WNOHANG);
+        if (result > 0 || (result < 0 && errno == ECHILD))
+            update_worker = 0;
+    }
+}
+
+void stop_update_worker(void)
+{
+    reap_update_worker();
+    if (update_worker <= 0)
+        return;
+
+    kill(update_worker, SIGKILL);
+    while (waitpid(update_worker, NULL, 0) < 0 && errno == EINTR)
+    {
     }
 
-    int status = 0;
-    while (waitpid(launcher, &status, 0) < 0 && errno == EINTR)
-    {
-    }
+    char temporary[UPDATE_PATH_SIZE];
+    int written = snprintf(temporary, sizeof(temporary), "%s.tmp.%ld",
+                           UPDATE_STATUS_PATH, (long)update_worker);
+    if (written > 0 && (size_t)written < sizeof(temporary))
+        unlink(temporary);
+    update_worker = 0;
 }
