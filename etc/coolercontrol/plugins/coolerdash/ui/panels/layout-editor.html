@@ -1,0 +1,103 @@
+            <div class="panel" id="panel_layout_editor" role="tabpanel" aria-labelledby="tab_layout_editor" tabindex="0" hidden>
+                <section id="custom_layout_editor" aria-label="Custom Layout Editor">
+                    <div class="custom-bank">
+                        <h3 class="section-title" id="custom_saved_layouts_title">Layout Bank</h3>
+                        <p class="form-hint" id="custom_pick_layout" hidden>Select a layout to use it on the LCD.</p>
+                        <div class="custom-layout-list" id="custom_saved_layouts" role="group" aria-labelledby="custom_saved_layouts_title"></div>
+                        <button data-help="Create a blank custom layout." type="button" class="btn btn-secondary" id="custom_new">New layout</button>
+                        <p class="form-hint" id="custom_status" role="status"></p>
+                    </div>
+                    <div class="custom-canvas" id="custom_workspace" tabindex="-1" hidden>
+                        <div class="custom-screen-strip">
+                            <div id="custom_screens" class="custom-screens" role="group" aria-label="Layout screens"></div>
+                            <button data-help="Add a blank screen. A layout can hold up to five screens." type="button" class="btn btn-secondary" id="custom_add_screen">Add Screen</button>
+                        </div>
+                        <div class="custom-screen-scroll">
+                            <div id="custom_screen" class="custom-screen">
+                                <img id="custom_preview_image" alt="LCD preview with sample values" draggable="false" hidden>
+                                <div id="custom_targets"></div>
+                            </div>
+                        </div>
+                        <div class="custom-options">
+                            <label class="display-option"><input data-help="Show the preview at the LCD pixel size." id="custom_actual" type="checkbox">1:1 pixels</label>
+                            <label class="display-option"><input data-help="Preview the configured LCD rotation. Clear this option to move widgets." id="custom_oriented" type="checkbox">LCD orientation</label>
+                        </div>
+                        <span id="custom_preview_status" class="form-hint" role="status"></span>
+                    </div>
+                    <div class="custom-widgets" id="custom_widget_tools" hidden>
+                        <h3 class="section-title">Widgets</h3>
+                        <div class="custom-palette" id="custom_palette"></div>
+                    </div>
+                    <div class="custom-inspector" id="custom_inspector" hidden>
+                        <div class="custom-layer" id="custom_layer_tools">
+                            <label class="section-title" for="custom_layers">Layers (bottom to top)</label>
+                            <select data-help="Select a widget to edit. The list runs from back to front." id="custom_layers" size="5" class="form-control"></select>
+                            <div class="custom-actions">
+                                <button data-help="Move the widget behind the previous layer." type="button" class="btn btn-secondary" id="custom_back">Move Back</button>
+                                <button data-help="Move the widget in front of the next layer." type="button" class="btn btn-secondary" id="custom_front">Move Forward</button>
+                                <button data-help="Remove the selected widget. You can also press Delete." type="button" class="btn btn-secondary" id="custom_remove" aria-keyshortcuts="Delete">Remove</button>
+                            </div>
+                        </div>
+                        <h3 class="section-title">Properties</h3>
+                        <div id="custom_properties" class="custom-properties"></div>
+                        <h3 class="section-title">Layout settings</h3>
+                        <div class="grid grid-2">
+                            <label class="form-group">Layout name <input data-help="Give this layout its own name. Built-in template names are reserved." id="custom_name" class="form-control" maxlength="64"></label>
+                            <label class="form-group">Layout background <input data-help="Choose the background color for every screen in this layout." id="custom_background" class="color-swatch" type="color"></label>
+                        </div>
+                    </div>
+                    <div class="custom-screen-settings" id="custom_screen_settings" hidden>
+                        <h3 class="section-title">Screen settings</h3>
+                        <div class="custom-screen-controls">
+                            <div class="custom-screen-source">
+                                <label class="form-group"><span class="form-label" id="custom_screen_source_label">Replace Screen 1 with</span>
+                                    <select data-help="Choose a template or another screen to copy into the selected screen." class="form-control" id="custom_screen_source"></select>
+                                </label>
+                                <button data-help="Replace the selected screen with the chosen source." type="button" class="btn btn-secondary" id="custom_replace_screen" disabled>Replace Screen…</button>
+                            </div>
+                            <label class="form-group" id="custom_duration_group" hidden><span class="form-label" id="custom_duration_label">Screen 1 Duration (Seconds)</span>
+                                <input data-help="Set how long this screen stays on the LCD before switching." type="number" class="form-control" id="custom_duration" min="1" max="60" step="1" value="6">
+                            </label>
+                            <label class="form-group"><span class="form-label">Arrangement</span>
+                                <select class="form-control" id="custom_arrangement" data-help="Place widgets across the LCD, inside a centered square, or in automatic columns.">
+                                    <option value="free">Free</option>
+                                    <option value="square">Centered Square</option>
+                                    <option value="columns">Automatic Columns</option>
+                                </select>
+                            </label>
+                            <div class="custom-actions">
+                                <button data-help="Remove the selected screen. Each layout needs at least one screen." type="button" class="btn btn-secondary" id="custom_remove_screen">Remove Screen…</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="custom-manage">
+                        <h3 class="section-title">Layout actions</h3>
+                        <div class="custom-actions">
+                            <button data-help="Make an editable copy of this layout and all its screens." type="button" class="btn btn-secondary" id="custom_duplicate">Duplicate</button>
+                            <button data-help="Review the layout before removing it from the bank." type="button" class="btn btn-secondary" id="custom_delete">Delete</button>
+                        </div>
+                        <div class="custom-actions custom-options" id="custom_delete_prompt" hidden>
+                            <span id="custom_delete_label"></span>
+                            <button data-help="Keep this layout and close the confirmation." type="button" class="btn btn-secondary" id="custom_cancel_delete">Cancel</button>
+                            <button data-help="Remove this layout from the draft. Select Apply to LCD to keep the change." type="button" class="btn btn-secondary" id="custom_confirm_delete">Delete Layout</button>
+                        </div>
+                        <div class="custom-options">
+                            <label for="custom_template">Start from</label>
+                            <select data-help="Choose a built-in design as a starting point." id="custom_template" class="form-control" style="width: auto;"></select>
+                            <button data-help="Create a new editable layout from the selected template." type="button" class="btn btn-secondary" id="custom_use_template">Use Template</button>
+                            <button data-help="Add a layout from a CoolerDash JSON file." type="button" class="btn btn-secondary" id="custom_import">Import JSON</button>
+                            <button data-help="Open the selected layout as JSON to back it up or share it." type="button" class="btn btn-secondary" id="custom_export">Export JSON</button>
+                            <input type="file" id="custom_file" accept=".json,application/json" hidden>
+                        </div>
+                        <div id="custom_export_panel" hidden>
+                            <label for="custom_export_text">Layout JSON</label>
+                            <textarea data-help="Copy this text into a JSON file to keep a copy of the layout." id="custom_export_text" class="form-control" rows="7" readonly></textarea>
+                            <div class="custom-actions">
+                                <button data-help="Copy the layout JSON to the clipboard." type="button" class="btn btn-secondary" id="custom_copy">Copy JSON</button>
+                                <button data-help="Save the layout JSON as a file." type="button" class="btn btn-secondary" id="custom_download">Download JSON</button>
+                                <button data-help="Close the JSON panel and return to the editor." type="button" class="btn btn-secondary" id="custom_close_export">Close</button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+            </div>

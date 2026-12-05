@@ -15,7 +15,7 @@ override_dh_install:
 	dh_install --sourcedir=debian/tmp
 
 override_dh_auto_clean:
-	$(MAKE) clean || true
+	$(MAKE) clean
 
 override_dh_installdocs:
 	dh_installdocs

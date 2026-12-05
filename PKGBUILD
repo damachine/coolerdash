@@ -21,47 +21,17 @@ source=()
 sha256sums=()
 
 build() {
-    # For local build: use current directory directly
-    cd "${startdir}"
+    local stage="${srcdir}/coolerdash-stage"
+    local build_dir="${srcdir}/coolerdash-build" bin_dir="${srcdir}/coolerdash-bin"
 
-    rm -f "${pkgname}"-*.pkg.tar.*
-
-    if [[ -f Makefile || -f GNUmakefile ]]; then
-        make clean
-    fi
-
-    # Build
-    make
-
-    # Copy files to srcdir for packaging (fakeroot cannot access startdir)
-    mkdir -p "${srcdir}/bin" "${srcdir}/images" "${srcdir}/var/lib/coolercontrol/plugins/coolerdash/ui"
-    cp -a bin/coolerdash "${srcdir}/bin/coolerdash"
-    cp -a README.md CHANGELOG.md VERSION LICENSE "${srcdir}/"
-    cp -a etc/coolercontrol/plugins/coolerdash/config.json "${srcdir}/var/lib/coolercontrol/plugins/coolerdash/"
-    cp -a etc/coolercontrol/plugins/coolerdash/ui/index.html "${srcdir}/var/lib/coolercontrol/plugins/coolerdash/ui/"
-    cp -a images/shutdown.png "${srcdir}/images/"
-    cp -a etc/coolercontrol/plugins/coolerdash/manifest.toml "${srcdir}/var/lib/coolercontrol/plugins/coolerdash/"
+    # Stage from the source checkout before makepkg enters fakeroot.
+    rm -rf -- "${stage}"
+    make -C "${startdir}" clean OBJDIR="${build_dir}" BINDIR="${bin_dir}"
+    make -C "${startdir}" install REALOS=no DESTDIR="${stage}" \
+        OBJDIR="${build_dir}" BINDIR="${bin_dir}"
 }
 
 package() {
-    # Binary to /usr/libexec, plugin data to /var/lib/coolercontrol/plugins/
-    install -dm711 "${pkgdir}/var/lib/coolercontrol"
-    install -dm755 "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash"
-    install -Dm755 "${srcdir}/bin/coolerdash" "${pkgdir}/usr/libexec/coolerdash/coolerdash"
-    install -dm755 "${pkgdir}/usr/bin"
-    ln -s ../libexec/coolerdash/coolerdash "${pkgdir}/usr/bin/coolerdash"
-    install -Dm644 "${srcdir}/README.md" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/README.md"
-    install -Dm644 "${srcdir}/VERSION" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/VERSION"
-    install -Dm644 "${srcdir}/CHANGELOG.md" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/CHANGELOG.md"
-    install -Dm600 "${srcdir}/var/lib/coolercontrol/plugins/coolerdash/config.json" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/config.json"
-
-    install -dm755 "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/ui"
-    install -m644 "${srcdir}/var/lib/coolercontrol/plugins/coolerdash/ui/index.html" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/ui/index.html"
-    install -Dm644 "${srcdir}/images/shutdown.png" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/shutdown.png"
-    install -Dm644 "${srcdir}/var/lib/coolercontrol/plugins/coolerdash/manifest.toml" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/manifest.toml"
-
-    sed -i "s/{{VERSION}}/${pkgver}/g" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/manifest.toml"
-    sed -i "s/{{VERSION}}/${pkgver}/g" "${pkgdir}/var/lib/coolercontrol/plugins/coolerdash/ui/index.html"
-
-    install -Dm644 "${srcdir}/LICENSE" "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
+    cp -a --no-preserve=ownership -- "${srcdir}/coolerdash-stage/." "${pkgdir}/"
+    chmod 711 "${pkgdir}/var/lib/coolercontrol"
 }

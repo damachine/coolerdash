@@ -1,0 +1,41 @@
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            /* The CoolerControl SDK supplies the active theme as RGB triplets.
+               The defaults are for standalone use. */
+            --bg-one: var(--colors-bg-one, 27 30 35);
+            --bg-two: var(--colors-bg-two, 44 49 60);
+            --text-color: var(--colors-text-color, 234 234 234);
+            --text-color-secondary: var(--colors-text-color-secondary, 166 171 189);
+            --border-one: var(--colors-border-one, 45 66 99);
+            --accent: var(--colors-accent, 86 138 242);
+            --action-bg: rgb(var(--accent));
+            --action-text: black;
+            /* A tint to composite over a surface, not a color of its own: white on dark
+               themes, black on light. CoolerControl applies it at 5%. */
+            --surface-hover: var(--colors-surface-hover, 255 255 255);
+            --success: var(--colors-success, 34 197 94);
+            --error: var(--colors-error, 255 123 143);
+            --warning: var(--colors-warning, 255 140 0);
+            /* Structural — not theme-dependent */
+            --radius: 10px;
+            --radius-sm: 6px;
+        }
+
+        @supports (color: contrast-color(blue)) {
+            :root { --action-text: contrast-color(var(--action-bg)); }
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Inter', sans-serif;
+            background: rgb(var(--bg-one));
+            color: rgb(var(--text-color));
+            line-height: 1.6;
+            padding: 24px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 920px;
+            margin: 0 auto;
+        }

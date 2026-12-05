@@ -1,0 +1,20 @@
+    <dialog class="confirmation-dialog" id="restore_defaults_dialog" aria-labelledby="restore_defaults_title" aria-describedby="restore_defaults_scope restore_defaults_kept">
+        <h2 id="restore_defaults_title">Restore and apply defaults?</h2>
+        <p id="restore_defaults_scope">Restore the default connection address, device detection, display, layout tuning, image selections and sensor settings. This replaces edits in those sections, clears any token typed into this form and restarts CoolerDash.</p>
+        <p id="restore_defaults_kept">Your Layout Bank, stored images and saved access token carry over.</p>
+        <div class="btn-group">
+            <button type="button" class="btn btn-secondary" onclick="this.closest('dialog').close()" autofocus>Cancel</button>
+            <button type="button" class="btn btn-primary" onclick="restoreAndApplyDefaults()">Restore and apply</button>
+        </div>
+    </dialog>
+
+    <dialog class="confirmation-dialog" id="custom_screen_confirmation" aria-labelledby="custom_confirm_title" aria-describedby="custom_confirm_scope">
+        <h2 id="custom_confirm_title"></h2>
+        <p id="custom_confirm_scope"></p>
+        <div class="btn-group">
+            <button type="button" class="btn btn-secondary" id="custom_cancel_screen_change" onclick="this.closest('dialog').close('cancel')" autofocus>Cancel</button>
+            <button type="button" class="btn btn-primary" id="custom_confirm_screen_change" onclick="this.closest('dialog').close('confirm')"></button>
+        </div>
+    </dialog>
+
+    <div id="setting_help" role="tooltip" hidden></div>

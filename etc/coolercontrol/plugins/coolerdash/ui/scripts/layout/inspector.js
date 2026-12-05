@@ -1,0 +1,351 @@
+            const widgetHelp = {
+                source: 'Choose the sensor or reading to show in this widget.',
+                channel: 'Choose a reading from the same device as the selected sensor.',
+                column: 'Place this widget in the left or right column.',
+                grow: 'Use the space left in the column after fitting the other widgets.',
+                text: 'Set the widget text. For a sensor value, it appears beside the reading.',
+                font: 'Type to search system fonts, or clear the field to browse.',
+                weight: 'Choose normal or bold text.',
+                align: 'Align the text within the widget.',
+                size: 'Set the text size in pixels on a 240-pixel display.',
+                min: 'Set the reading at which the gauge is empty.',
+                max: 'Set the reading at which the gauge is full.',
+                segments: 'Divide the gauge into sections. Use 1 for a solid gauge.',
+                ring_thickness: 'Set the stroke width in pixels on a 240-pixel display. Use 0 for automatic sizing.',
+                ring_start: 'Set where the ring begins. Use 0° for the top and 90° for the right.',
+                ring_sweep: 'Set the arc length. Use 360° for a full circle.',
+                fill_opacity: 'Set the opacity of the fill from 0 to 1. Use 0 for an outline.',
+                color: 'Set the color of this widget.',
+                x: 'Set the distance from the left edge. The screen width is 1000 units.',
+                y: 'Set the distance from the top edge. The screen height is 1000 units.',
+                w: 'Set the widget width. The screen width is 1000 units.',
+                h: 'Set the widget height. The screen height is 1000 units.'
+            };
+
+            function elementLabel(element) {
+                if (element.text) return element.text;
+                if (element.channel) return labels[element.type] + ' · ' + channelLabels[element.channel];
+                if (portable(element.source)) return labels[element.type] + ' · ' + sources[element.source];
+                return labels[element.type];
+            }
+
+            function positionTarget(target, element) {
+                Object.assign(target.style, {
+                    left: element.x / 10 + '%', top: element.y / 10 + '%',
+                    width: element.w / 10 + '%', height: element.h / 10 + '%'
+                });
+            }
+
+            function activeBoxes() {
+                const result = screenCards[activeScreen].result;
+                return result && result.widgetsKey === JSON.stringify(screenElements()) ? result.boxes : null;
+            }
+
+            function renderTargets() {
+                const elements = screenElements() || [];
+                const columns = automatic();
+                const boxes = columns ? activeBoxes() : null;
+                const targets = byId('targets');
+                targets.hidden = byId('oriented').checked;
+                targets.replaceChildren(...elements.flatMap((element, index) => {
+                    const box = columns ? boxes?.[index] : element;
+                    if (!box?.w || !box.h) return [];
+                    const target = document.createElement('button');
+                    target.type = 'button';
+                    target.className = 'custom-target';
+                    target.dataset.widget = index;
+                    target.dataset.help = columns ? 'Select this widget to edit its column and height.' :
+                        'Drag or use the arrow keys to move. Hold Alt with the arrow keys to resize.';
+                    target.setAttribute('aria-label', elementLabel(element));
+                    target.setAttribute('aria-pressed', String(index === selected));
+                    positionTarget(target, box);
+                    if (index === selected) {
+                        target.classList.add('selected');
+                        target.style.zIndex = '1';
+                        if (!columns) {
+                            const handle = document.createElement('span');
+                            handle.dataset.resize = 'true';
+                            handle.setAttribute('aria-hidden', 'true');
+                            target.append(handle);
+                        }
+                    }
+                    return target;
+                }));
+            }
+
+            function renderThresholds(element) {
+                const section = document.createElement('fieldset');
+                section.className = 'display-elements';
+                const title = document.createElement('legend');
+                title.className = 'form-label';
+                title.textContent = 'Color Thresholds';
+
+                function apply(thresholds) {
+                    try {
+                        const next = cleanThresholds(thresholds.sort((a, b) => a.value - b.value));
+                        if (next.length) element.thresholds = next;
+                        else delete element.thresholds;
+                        say('');
+                        schedulePreview();
+                        return true;
+                    } catch (error) {
+                        say(error.message);
+                        return false;
+                    }
+                }
+
+                function render() {
+                    section.replaceChildren(title);
+                    const thresholds = element.thresholds || [];
+                    const values = thresholds.map((threshold, index) => {
+                        const row = document.createElement('div');
+                        row.className = 'custom-threshold-row';
+                        const value = document.createElement('input');
+                        Object.assign(value, { type: 'number', step: 'any', min: -readingLimit, max: readingLimit,
+                            value: threshold.value, className: 'form-control' });
+                        value.setAttribute('aria-label', 'Threshold ' + (index + 1) + ' value');
+                        value.dataset.help = 'Use the threshold color at or above this sensor reading.';
+                        const swatch = document.createElement('input');
+                        Object.assign(swatch, { type: 'color', value: threshold.color, className: 'color-swatch' });
+                        swatch.setAttribute('aria-label', 'Threshold ' + (index + 1) + ' color');
+                        swatch.dataset.help = 'Set the color for this threshold.';
+
+                        function change(key, control, setting) {
+                            const current = element.thresholds;
+                            const next = current.map((item, i) => i === index ? { ...item, [key]: setting } : item);
+                            if (!apply(next)) control.value = current[index][key];
+                            else if (key === 'value' && element.thresholds[index].value !== setting) {
+                                const wasFocused = control === document.activeElement;
+                                const { values } = render();
+                                if (wasFocused) values[element.thresholds.findIndex(item => item.value === setting)]?.focus();
+                            }
+                        }
+                        value.addEventListener('change', () => change('value', value, value.valueAsNumber));
+                        swatch.addEventListener('change', () => change('color', swatch, swatch.value));
+
+                        const remove = document.createElement('button');
+                        Object.assign(remove, { type: 'button', className: 'btn btn-secondary', textContent: 'Remove' });
+                        remove.setAttribute('aria-label', 'Remove threshold ' + (index + 1));
+                        remove.addEventListener('click', () => {
+                            if (apply(element.thresholds.filter((_, i) => i !== index)))
+                                render().add.focus();
+                        });
+                        row.append(value, swatch, remove);
+                        section.append(row);
+                        return value;
+                    });
+                    const add = document.createElement('button');
+                    Object.assign(add, { type: 'button', className: 'btn btn-secondary', textContent: 'Add Threshold',
+                        disabled: thresholds.length >= thresholdLimit });
+                    add.dataset.help = 'Change the widget color when the sensor reaches a threshold.';
+                    add.addEventListener('click', () => {
+                        const current = element.thresholds || [];
+                        const candidates = gauge(element.type)
+                            ? [(element.min + element.max) / 2, element.max, element.min, 0, 1, -1]
+                            : [0, 1, -1];
+                        const value = candidates
+                            .find(candidate => !current.some(threshold => threshold.value === candidate));
+                        if (apply([...current, { value, color: element.color }])) {
+                            const index = element.thresholds.findIndex(threshold => threshold.value === value);
+                            render().values[index].focus();
+                        }
+                    });
+                    section.append(add);
+                    return { values, add };
+                }
+
+                render();
+                return section;
+            }
+
+            function setWidgetSensorOptions(select, source) {
+                const options = new Map([['', 'Assign a sensor'], ...Object.entries(sources)]);
+                for (const sensor of discoveredSensors) options.set(sensor.id, sensor.label);
+                if (!options.has(source))
+                    options.set(source, 'Unavailable · ' + source.split(':').slice(1).join(':'));
+                select.replaceChildren(...Array.from(options, ([id, title]) => new Option(title, id)));
+                select.value = source;
+            }
+
+            function refreshSensorOptions() {
+                const select = byId('properties').querySelector('[data-property="source"]');
+                if (select) setWidgetSensorOptions(select, select.value);
+            }
+
+            function renderProperties() {
+                const element = widget();
+                const properties = byId('properties');
+                const advancedOpen = properties.querySelector('details')?.open || false;
+                properties.replaceChildren();
+                if (!element) {
+                    const hint = document.createElement('p');
+                    hint.className = 'form-hint';
+                    hint.textContent = 'Select a widget to edit its properties.';
+                    properties.append(hint);
+                    return;
+                }
+
+                function field(parent, title, key, control) {
+                    const label = document.createElement('label');
+                    label.className = 'form-group';
+                    label.textContent = title + ' ';
+                    control.className = control.type === 'color' ? 'color-swatch' : 'form-control';
+                    const fieldValue = () => {
+                        if (key === 'grow') return String(Boolean(element.grow));
+                        if (key === 'align') return element.align ?? 'auto';
+                        if (key === 'weight') return element.weight ?? 'normal';
+                        return element[key] ?? (key === 'column' || key === 'fill_opacity' ? 0 : '');
+                    };
+                    control.value = fieldValue();
+                    control.dataset.property = key;
+                    control.dataset.help = widgetHelp[key];
+                    control.addEventListener('change', () => {
+                        let value = control.type === 'number' ? control.valueAsNumber : control.value;
+                        if (key === 'column') value = Number(value);
+                        if (key === 'grow') value = value === 'true';
+                        if (key === 'x') value = clamp(value, 0, grid - element.w);
+                        if (key === 'y') value = clamp(value, 0, grid - element.h);
+                        if (key === 'w') value = clamp(value, 20, grid - element.x);
+                        if (key === 'h') value = clamp(value, 20, grid - element.y);
+                        const next = { ...element, [key]: value };
+                        const updateChannelPicker = key === 'source' &&
+                            channelSource(element.source) !== channelSource(value);
+                        if (key === 'source' && !channelSource(value)) delete next.channel;
+                        if (key === 'source' && gauge(element.type) && value) {
+                            const category = discoveredSensors.find(sensor => sensor.id === value)?.category;
+                            Object.assign(next, { min: 0, max: { rpm: 3000, watts: 250, freq: 6000 }[category] || 100 });
+                        }
+                        try {
+                            const cleaned = cleanElement(next);
+                            if (!cleaned.channel) delete element.channel;
+                            if (!cleaned.grow) delete element.grow;
+                            if (!cleaned.align) delete element.align;
+                            if (!cleaned.weight) delete element.weight;
+                            if (!cleaned.fill_opacity) delete element.fill_opacity;
+                            Object.assign(element, cleaned);
+                            control.value = fieldValue();
+                            if (key === 'source' && gauge(element.type)) {
+                                properties.querySelector('[data-property="min"]').value = element.min;
+                                properties.querySelector('[data-property="max"]').value = element.max;
+                            }
+                            say('');
+                            renderLayers();
+                            renderTargets();
+                            if (updateChannelPicker || key === 'column') {
+                                renderProperties();
+                                properties.querySelector('[data-property="' + key + '"]')?.focus({ preventScroll: true });
+                            }
+                            schedulePreview();
+                        } catch (error) {
+                            say(error.message);
+                            control.value = fieldValue();
+                        }
+                    });
+                    label.append(control);
+                    parent.append(label);
+                }
+
+                function input(parent, title, key, type, attrs) {
+                    const control = document.createElement('input');
+                    control.type = type;
+                    Object.assign(control, attrs);
+                    field(parent, title, key, control);
+                }
+
+                const advanced = document.createElement('details');
+                advanced.className = 'collapsible-details';
+                advanced.open = advancedOpen;
+                const summary = document.createElement('summary');
+                summary.textContent = 'Advanced settings';
+                summary.dataset.help = 'Fine-tune widget geometry, range, thresholds and other type-specific settings.';
+                const advancedFields = document.createElement('div');
+                advancedFields.className = 'collapsible-details-content';
+                advanced.append(summary, advancedFields);
+
+                if (bound(element.type)) {
+                    const select = document.createElement('select');
+                    setWidgetSensorOptions(select, element.source);
+                    field(properties, 'Sensor', 'source', select);
+                    if (channelSource(element.source)) {
+                        const channel = document.createElement('select');
+                        channel.add(new Option('Selected reading', ''));
+                        for (const [id, title] of Object.entries(channelLabels)) channel.add(new Option(title, id));
+                        field(properties, 'Channel', 'channel', channel);
+                    }
+                }
+                if (typing(element.type)) {
+                    if (element.type !== 'clock')
+                        input(properties, element.type === 'value' ? 'Label' : 'Text', 'text', 'text', { maxLength: 96 });
+                    const picker = document.createElement('div');
+                    picker.className = 'font-picker';
+                    const font = document.createElement('input');
+                    font.type = 'text';
+                    const options = document.createElement('select');
+                    options.id = 'custom_font_options';
+                    options.className = 'form-control font-picker-options';
+                    options.hidden = true;
+                    options.setAttribute('aria-label', 'Matching system fonts');
+                    field(picker, 'Font', 'font', font);
+                    picker.append(options);
+                    properties.append(picker);
+                    bindFontPicker(picker, font, options, [['sans', 'Sans-serif'], ['mono', 'Monospace']]);
+                    input(properties, 'Font size at 240 px', 'size', 'number', { min: 8, max: 120 });
+                    const weight = document.createElement('select');
+                    weight.add(new Option('Normal', 'normal'));
+                    weight.add(new Option('Bold', 'bold'));
+                    field(advancedFields, 'Font Weight', 'weight', weight);
+                    const alignment = document.createElement('select');
+                    for (const [id, title] of Object.entries(textAlignments)) alignment.add(new Option(title, id));
+                    field(properties, 'Text Alignment', 'align', alignment);
+                }
+                if (gauge(element.type)) {
+                    input(advancedFields, 'Minimum', 'min', 'number', { step: 'any' });
+                    input(advancedFields, 'Maximum', 'max', 'number', { step: 'any' });
+                }
+                if (element.type === 'bar')
+                    input(advancedFields, 'Segments', 'segments', 'number', { min: 1, max: 24 });
+                if (element.type === 'ring')
+                    for (const { key, title, min, max } of ringFields)
+                        input(advancedFields, title, key, 'number', { min, max });
+                if (element.type === 'frame' && (!automatic() || element.column !== -1))
+                    input(advancedFields, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
+                input(properties, bound(element.type) ? 'Base Color' : 'Color', 'color', 'color');
+                if (bound(element.type)) advancedFields.append(renderThresholds(element));
+                if (automatic()) {
+                    const column = document.createElement('select');
+                    column.add(new Option('Left', '0'));
+                    column.add(new Option('Right', '1'));
+                    if (element.type === 'frame') column.add(new Option('Divider', '-1'));
+                    field(properties, 'Column', 'column', column);
+                    if (element.column !== -1) {
+                        const grow = document.createElement('select');
+                        grow.add(new Option('Preferred height', 'false'));
+                        grow.add(new Option('Fill available height', 'true'));
+                        field(advancedFields, 'Height behavior', 'grow', grow);
+                        input(advancedFields, 'Height share (per 1000)', 'h', 'number',
+                            { min: 20, max: grid - element.y });
+                    }
+                } else {
+                    const geometry = document.createElement('div');
+                    geometry.className = 'custom-geometry';
+                    const titles = { x: 'X', y: 'Y', w: 'Width', h: 'Height' };
+                    for (const [key, title] of Object.entries(titles))
+                        input(geometry, title + ' (per 1000)', key, 'number', { min: 0, max: grid });
+                    advancedFields.append(geometry);
+                }
+                if (advancedFields.childElementCount) properties.append(advanced);
+            }
+
+            function renderLayers() {
+                const layers = byId('layers');
+                const elements = screenElements();
+                byId('layer_tools').hidden = !elements.length;
+                layers.replaceChildren(new Option('Select a widget', '-1'),
+                    ...elements.map((element, index) => new Option(elementLabel(element), index)));
+                layers.value = selected;
+                byId('back').textContent = automatic() ? 'Move Up' : 'Send Backward';
+                byId('front').textContent = automatic() ? 'Move Down' : 'Bring Forward';
+                byId('back').disabled = adjacentWidget(-1) < 0;
+                byId('front').disabled = adjacentWidget(1) < 0;
+                byId('remove').disabled = selected < 0;
+            }

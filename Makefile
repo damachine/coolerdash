@@ -1,6 +1,7 @@
-.PHONY: all clean install uninstall debug help detect-distro install-deps check-deps
+.PHONY: all ui clean install uninstall debug help detect-distro install-deps check-deps
 .DELETE_ON_ERROR:
 VERSION := $(shell cat VERSION)
+PLUGIN_VERSION ?= $(VERSION)
 
 # Auto-detect: skip sudo when running as root (e.g. sudo make install)
 ifeq ($(shell id -u),0)
@@ -25,7 +26,7 @@ LDFLAGS ?=
 
 # Required project flags (always applied)
 override CFLAGS += -std=c99 -pthread
-override CPPFLAGS += -Iinclude $(PKG_CFLAGS)
+override CPPFLAGS += $(PKG_CFLAGS)
 override CPPFLAGS += -DCOOLERDASH_VERSION='"$(VERSION)"'
 LDLIBS = $(PKG_LIBS) -lm -pthread
 
@@ -43,41 +44,28 @@ OBJDIR = build
 BINDIR = bin
 PROGRAM = $(BINDIR)/$(TARGET)
 
-# Source code files
-MAIN_SOURCE = $(SRCDIR)/main.c
-SRC_MODULES = $(SRCDIR)/device/config.c $(SRCDIR)/device/profile.c $(SRCDIR)/device/hwreport.c $(SRCDIR)/device/images.c $(SRCDIR)/srv/cc_main.c $(SRCDIR)/srv/cc_conf.c $(SRCDIR)/srv/cc_sensor.c $(SRCDIR)/mods/display.c $(SRCDIR)/mods/dual.c $(SRCDIR)/mods/circle.c $(SRCDIR)/mods/split.c
-HEADERS = $(SRCDIR)/device/config.h $(SRCDIR)/device/profile.h $(SRCDIR)/device/hwreport.h $(SRCDIR)/device/images.h $(SRCDIR)/srv/cc_main.h $(SRCDIR)/srv/cc_conf.h $(SRCDIR)/srv/cc_sensor.h $(SRCDIR)/mods/display.h $(SRCDIR)/mods/dual.h $(SRCDIR)/mods/circle.h $(SRCDIR)/mods/split.h
-SRC_MODULES += $(SRCDIR)/cli.c $(SRCDIR)/daemon_config.c $(SRCDIR)/daemon_process.c
-SRC_MODULES += $(SRCDIR)/mods/custom.c $(SRCDIR)/mods/tty.c $(SRCDIR)/mods/rings.c $(SRCDIR)/mods/stream.c $(SRCDIR)/device/lcd.c
-SRC_MODULES += $(SRCDIR)/mods/bar.c $(SRCDIR)/mods/elements.c $(SRCDIR)/mods/layout.c $(SRCDIR)/mods/render.c
-SRC_MODULES += $(SRCDIR)/mods/preview.c
-SRC_MODULES += $(SRCDIR)/mods/shutdown.c
-SRC_MODULES += $(SRCDIR)/mods/shutdown_test.c
-SRC_MODULES += $(SRCDIR)/srv/device_info.c
-SRC_MODULES += $(SRCDIR)/srv/plugin_api.c
-SRC_MODULES += $(SRCDIR)/srv/plugin_http.c
-SRC_MODULES += $(SRCDIR)/srv/update.c
-SRC_MODULES += $(SRCDIR)/mods/readings.c
-SRC_MODULES += $(SRCDIR)/mods/background.c $(SRCDIR)/mods/ring.c $(SRCDIR)/mods/text.c
-SRC_MODULES += $(SRCDIR)/mods/circle_render.c $(SRCDIR)/mods/circle_text.c
-HEADERS += $(SRCDIR)/cli.h $(SRCDIR)/daemon_config.h $(SRCDIR)/daemon_process.h
-HEADERS += $(SRCDIR)/mods/custom.h $(SRCDIR)/mods/tty.h $(SRCDIR)/mods/rings.h $(SRCDIR)/mods/stream.h $(SRCDIR)/device/lcd.h
-HEADERS += $(SRCDIR)/mods/bar.h $(SRCDIR)/mods/elements.h $(SRCDIR)/mods/layout.h $(SRCDIR)/mods/render.h
-HEADERS += $(SRCDIR)/mods/preview.h
-HEADERS += $(SRCDIR)/mods/shutdown.h
-HEADERS += $(SRCDIR)/mods/shutdown_test.h
-HEADERS += $(SRCDIR)/srv/device_info.h
-HEADERS += $(SRCDIR)/srv/plugin_api.h
-HEADERS += $(SRCDIR)/srv/plugin_http.h
-HEADERS += $(SRCDIR)/srv/update.h $(SRCDIR)/file_io.h
-HEADERS += $(SRCDIR)/mods/readings.h
-HEADERS += $(SRCDIR)/mods/background.h $(SRCDIR)/mods/ring.h $(SRCDIR)/mods/text.h
-SRC_MODULES += $(SRCDIR)/device/config_sensors.c $(SRCDIR)/device/config_storage.c $(SRCDIR)/device/config_style.c
-SRC_MODULES += $(SRCDIR)/srv/cc_device_api.c $(SRCDIR)/srv/cc_discovery.c $(SRCDIR)/srv/cc_http.c $(SRCDIR)/srv/cc_sensor_slots.c
-SRC_MODULES += $(SRCDIR)/device/hwreport_devices.c $(SRCDIR)/device/hwreport_io.c $(SRCDIR)/device/hwreport_lcd.c $(SRCDIR)/device/hwreport_output.c $(SRCDIR)/device/hwreport_redact.c $(SRCDIR)/device/hwreport_system.c
-HEADERS += $(SRCDIR)/mods/circle_render.h $(SRCDIR)/mods/circle_text.h
-
+# Keep main separate so renderer tests can link the same production modules.
+MAIN_OBJECT = $(OBJDIR)/main.o
+SRC_MODULES = $(addprefix $(SRCDIR)/, \
+    cli.c daemon_config.c daemon_process.c \
+    device/config.c device/config_sensors.c device/config_storage.c device/config_style.c \
+    device/profile.c device/images.c device/lcd.c \
+    device/hwreport.c device/hwreport_devices.c device/hwreport_io.c device/hwreport_lcd.c \
+    device/hwreport_output.c device/hwreport_redact.c device/hwreport_system.c \
+    srv/cc_main.c srv/cc_conf.c srv/cc_device_api.c srv/cc_discovery.c srv/cc_http.c \
+    srv/cc_sensor.c srv/cc_sensor_slots.c srv/device_info.c \
+    srv/plugin_api.c srv/plugin_http.c srv/update.c \
+    mods/background.c mods/bar.c mods/circle.c mods/circle_render.c mods/circle_text.c \
+    mods/custom.c mods/display.c mods/dual.c mods/elements.c mods/layout.c \
+    mods/preview.c mods/readings.c mods/render.c mods/ring.c mods/rings.c \
+    mods/shutdown.c mods/shutdown_test.c mods/split.c mods/stream.c mods/text.c mods/tty.c)
 OBJECTS = $(patsubst $(SRCDIR)/%.c,$(OBJDIR)/%.o,$(SRC_MODULES)) $(OBJDIR)/presets.o
+
+UI_DIR = etc/coolercontrol/plugins/coolerdash/ui
+UI_FILE = $(OBJDIR)/index.html
+UI_DIRS = $(addprefix $(UI_DIR)/, panels styles scripts scripts/layout)
+UI_SOURCES = $(UI_DIR)/index.html $(UI_DIR)/../config.json \
+    $(foreach dir,$(UI_DIRS),$(wildcard $(dir)/*.html $(dir)/*.css $(dir)/*.js))
 
 MANIFEST = etc/coolercontrol/plugins/coolerdash/manifest.toml
 PRESETS = etc/coolercontrol/plugins/coolerdash/presets.json
@@ -92,6 +80,7 @@ INSTALLED_PROGRAM = $(libexecdir)/coolerdash/coolerdash
 sysconfdir ?= /etc
 datarootdir ?= $(prefix)/share
 datadir ?= $(datarootdir)
+licensedir ?= $(datarootdir)/licenses/coolerdash
 
 # Install commands
 INSTALL ?= install
@@ -114,16 +103,17 @@ WHITE = \033[1;37m
 RESET = \033[0m
 
 # Default target (GNU convention)
-all: $(PROGRAM)
+all: $(PROGRAM) $(UI_FILE)
 
-# Standard Build Target - Standard C99 project structure
-$(PROGRAM): $(OBJECTS) $(MAIN_SOURCE) VERSION | $(BINDIR)
-	@printf "$(CYAN)Compiling $(TARGET) (Standard C99 structure)...$(RESET)\n"
-	@printf "$(BLUE)Structure:$(RESET) src/ include/ build/ bin/\n"
-	@printf "$(BLUE)CPPFLAGS:$(RESET) $(CPPFLAGS)\n"
-	@printf "$(BLUE)CFLAGS:$(RESET) $(CFLAGS)\n"
-	@printf "$(BLUE)LDLIBS:$(RESET) $(LDLIBS)\n"
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(LDFLAGS) -o $@ $(MAIN_SOURCE) $(OBJECTS) $(LDLIBS)
+ui: $(UI_FILE)
+
+$(UI_FILE): packaging/assemble-ui.sh $(UI_SOURCES) $(UI_DIRS) | $(OBJDIR)
+	@sh packaging/assemble-ui.sh "$(UI_DIR)" > "$@"
+
+$(MAIN_OBJECT): VERSION
+
+$(PROGRAM): $(MAIN_OBJECT) $(OBJECTS) | $(BINDIR)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 	@printf "$(GREEN)Build successful: $@$(RESET)\n"
 
 $(PLUGIN_FILES_TOOL): packaging/plugin-files.c | $(OBJDIR)
@@ -132,9 +122,6 @@ $(PLUGIN_FILES_TOOL): packaging/plugin-files.c | $(OBJDIR)
 # Create build directory
 $(OBJDIR):
 	@mkdir -p $(OBJDIR)
-	@mkdir -p $(OBJDIR)/device
-	@mkdir -p $(OBJDIR)/srv
-	@mkdir -p $(OBJDIR)/mods
 
 # Create bin directory
 $(BINDIR):
@@ -154,16 +141,12 @@ $(OBJDIR)/%.o: $(SRCDIR)/%.c | $(OBJDIR)
 	@printf "$(YELLOW)Compiling module: $<$(RESET)\n"
 	@$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
 
--include $(OBJECTS:.o=.d)
-
-# Dependencies for header changes
-$(OBJECTS): $(HEADERS)
+-include $(MAIN_OBJECT:.o=.d) $(OBJECTS:.o=.d)
 
 # Clean Target
 clean:
 	@printf "$(YELLOW)Cleaning up...$(RESET)\n"
-	rm -f $(PROGRAM) $(OBJECTS) *.o
-	rm -rf $(OBJDIR) $(BINDIR)
+	rm -rf -- "$(OBJDIR)" "$(BINDIR)"
 	@printf "$(GREEN)Cleanup completed$(RESET)\n"
 
 # Detect Linux distro via release files, os-release as fallback
@@ -280,6 +263,25 @@ check-deps:
 		printf "$(GREEN)All dependencies found$(RESET)\n"; \
 	fi
 
+define restart_coolercontrol
+@if [ -z "$(DESTDIR)" ] && [ "$(REALOS)" = "yes" ]; then \
+		if command -v systemctl >/dev/null 2>&1; then \
+			if $(SUDO) systemctl is-active --quiet $(COOLERCONTROL_SERVICE).service; then \
+				$(SUDO) systemctl restart $(COOLERCONTROL_SERVICE).service || \
+					printf "Note: CoolerControl restart failed.\n" >&2; \
+			fi; \
+		elif command -v rc-service >/dev/null 2>&1; then \
+			for service in $(COOLERCONTROL_SERVICE) coolercontrol; do \
+				if $(SUDO) rc-service $$service status >/dev/null 2>&1; then \
+					$(SUDO) rc-service $$service restart || \
+						printf "Note: CoolerControl restart failed.\n" >&2; \
+					break; \
+				fi; \
+			done; \
+		fi; \
+	fi
+endef
+
 # Install the binary to libexecdir and the plugin data to PLUGINDIR.
 install:
 	@printf "Installing CoolerDash %s...\n" "$(VERSION)"
@@ -291,7 +293,7 @@ install:
 	@if [ -z "$(DESTDIR)" ] && [ "$(REALOS)" = "yes" ]; then \
 		$(MAKE) install-deps; \
 	fi
-	@$(MAKE) $(PROGRAM) $(PLUGIN_FILES_TOOL)
+	@$(MAKE) $(PROGRAM) $(PLUGIN_FILES_TOOL) $(UI_FILE)
 	@printf "$(CYAN)Installing plugin files...$(RESET)\n"
 	@$(INSTALL_PROGRAM) -D $(BINDIR)/$(TARGET) "$(DESTDIR)$(INSTALLED_PROGRAM)"
 	@$(INSTALL) -d "$(DESTDIR)$(bindir)"
@@ -303,11 +305,11 @@ install:
 		$(INSTALL) -m 600 etc/coolercontrol/plugins/coolerdash/config.json "$$work" && \
 		executable="$$(printf '%s' "$(INSTALLED_PROGRAM)" | \
 		sed -e 's/[\\"]/\\&/g' -e 's/[\\&|]/\\&/g')" && \
-		sed -e 's/{{VERSION}}/$(VERSION)/g' \
+		sed -e 's/{{VERSION}}/$(PLUGIN_VERSION)/g' \
 			-e "s|^executable = .*|executable = \"$$executable\"|" \
 			"$(MANIFEST)" > "$$work/manifest.toml" && \
-		sed 's/{{VERSION}}/$(VERSION)/g' \
-			etc/coolercontrol/plugins/coolerdash/ui/index.html > "$$work/index.html" && \
+		sed 's/{{VERSION}}/$(PLUGIN_VERSION)/g' \
+			"$(UI_FILE)" > "$$work/index.html" && \
 		"$(PLUGIN_FILES_TOOL)" install "$(DESTDIR)$(PLUGINDIR)" "$$work"
 	@printf "  $(GREEN)Binary:$(RESET)       $(DESTDIR)$(INSTALLED_PROGRAM)\n"
 	@printf "  $(GREEN)CLI:$(RESET)          $(DESTDIR)$(bindir)/coolerdash\n"
@@ -321,26 +323,13 @@ install:
 	@printf "$(CYAN)Note: Plugin binary is available at $(INSTALLED_PROGRAM)$(RESET)\\n"
 	@printf "\n"
 	@printf "$(CYAN)Installing license...$(RESET)\n"
-	@$(INSTALL_DATA) -D LICENSE "$(DESTDIR)$(datarootdir)/licenses/coolerdash/LICENSE"
-	@printf "  $(GREEN)License:$(RESET) $(DESTDIR)$(datarootdir)/licenses/coolerdash/LICENSE\n"
+	@$(INSTALL_DATA) -D LICENSE "$(DESTDIR)$(licensedir)/LICENSE"
+	@printf "  $(GREEN)License:$(RESET) $(DESTDIR)$(licensedir)/LICENSE\n"
 	@printf "\n"
 	@printf "$(WHITE)INSTALLATION SUCCESSFUL$(RESET)\n"
 	@printf "\n"
 	@printf "$(YELLOW)Next steps:$(RESET)\n"
-	@if [ -z "$(DESTDIR)" ] && [ "$(REALOS)" = "yes" ]; then \
-		if command -v systemctl >/dev/null 2>&1; then \
-			if $(SUDO) systemctl is-active --quiet $(COOLERCONTROL_SERVICE).service; then \
-				$(SUDO) systemctl restart $(COOLERCONTROL_SERVICE).service 2>/dev/null || true; \
-			fi; \
-		elif command -v rc-service >/dev/null 2>&1; then \
-			for service in $(COOLERCONTROL_SERVICE) coolercontrol; do \
-				if $(SUDO) rc-service $$service status >/dev/null 2>&1; then \
-					$(SUDO) rc-service $$service restart >/dev/null 2>&1 || true; \
-					break; \
-				fi; \
-			done; \
-		fi; \
-	fi
+	$(restart_coolercontrol)
 	@if command -v systemctl >/dev/null 2>&1; then \
 		printf "  $(PURPLE)Restart CoolerControl:$(RESET) systemctl restart $(COOLERCONTROL_SERVICE).service\n"; \
 	elif command -v rc-service >/dev/null 2>&1; then \
@@ -366,25 +355,12 @@ uninstall:
 	@rm -f "$(DESTDIR)$(INSTALLED_PROGRAM)"
 	@rmdir "$(DESTDIR)$(libexecdir)/coolerdash" 2>/dev/null || true
 	@rm -f "$(DESTDIR)$(bindir)/coolerdash"
-	@rm -f "$(DESTDIR)$(datarootdir)/licenses/coolerdash/LICENSE"
-	@rmdir "$(DESTDIR)$(datarootdir)/licenses/coolerdash" 2>/dev/null || true
+	@rm -f "$(DESTDIR)$(licensedir)/LICENSE"
+	@rmdir "$(DESTDIR)$(licensedir)" 2>/dev/null || true
 	@if [ -d "$(DESTDIR)$(PLUGINDIR)" ]; then \
 		printf "$(YELLOW)Runtime data preserved in $(DESTDIR)$(PLUGINDIR)$(RESET)\n"; \
 	fi
-	@if [ -z "$(DESTDIR)" ] && [ "$(REALOS)" = "yes" ]; then \
-		if command -v systemctl >/dev/null 2>&1; then \
-			if $(SUDO) systemctl is-active --quiet $(COOLERCONTROL_SERVICE).service; then \
-				$(SUDO) systemctl restart $(COOLERCONTROL_SERVICE).service >/dev/null 2>&1 || true; \
-			fi; \
-		elif command -v rc-service >/dev/null 2>&1; then \
-			for service in $(COOLERCONTROL_SERVICE) coolercontrol; do \
-				if $(SUDO) rc-service $$service status >/dev/null 2>&1; then \
-					$(SUDO) rc-service $$service restart >/dev/null 2>&1 || true; \
-					break; \
-				fi; \
-			done; \
-		fi; \
-	fi
+	$(restart_coolercontrol)
 	@printf "\n$(GREEN)Uninstallation completed successfully$(RESET)\n"
 	@printf "\n"
 
