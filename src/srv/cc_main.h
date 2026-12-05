@@ -20,8 +20,8 @@
 #include <curl/curl.h>
 // cppcheck-suppress-end missingIncludeSystem
 
-// Include project headers
 #include "../device/config.h"
+#include "cc_http.h"
 
 // Basic constants
 #define CC_UID_SIZE 128
@@ -30,39 +30,9 @@
 #define CC_CONNECT_TIMEOUT_SECONDS 3L
 #define CC_REQUEST_TIMEOUT_SECONDS 10L
 
-// Maximum safe allocation size to prevent overflow
-#define CC_MAX_SAFE_ALLOC_SIZE (SIZE_MAX / 2)
-
-// Forward declarations to reduce compilation dependencies
-struct Config;
-struct curl_slist;
-
-/** @brief Dynamic buffer for libcurl HTTP response data. */
-typedef struct http_response
-{
-    char *data;
-    size_t size;
-    size_t capacity;
-} http_response;
-
-/** @brief Install the daemon's running check before starting any request threads. */
-void cc_set_running_check(int (*check)(void));
-
-int cc_is_stopping(void);
-CURLcode cc_perform_request(CURL *curl);
 void cc_note_device_request_result(CURLcode result, long status);
 int cc_cache_refresh_pending(void);
 void cc_clear_cache_refresh(void);
-
-/** @brief Init HTTP response buffer. */
-int cc_init_response_buffer(http_response *response, size_t initial_capacity);
-
-/** @brief Free HTTP response buffer. */
-void cc_cleanup_response_buffer(http_response *response);
-
-/** @brief libcurl write callback — appends received data to response buffer. */
-size_t write_callback(const void *contents, size_t size, size_t nmemb,
-                      http_response *response);
 
 /** @brief Create or update the session with libcurl already initialized by main. */
 int init_coolercontrol_session(const struct Config *config);

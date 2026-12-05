@@ -73,6 +73,7 @@ HEADERS += $(SRCDIR)/srv/update.h $(SRCDIR)/file_io.h
 HEADERS += $(SRCDIR)/mods/readings.h
 HEADERS += $(SRCDIR)/mods/background.h $(SRCDIR)/mods/ring.h $(SRCDIR)/mods/text.h
 SRC_MODULES += $(SRCDIR)/device/config_sensors.c $(SRCDIR)/device/config_storage.c $(SRCDIR)/device/config_style.c
+SRC_MODULES += $(SRCDIR)/srv/cc_device_api.c $(SRCDIR)/srv/cc_discovery.c $(SRCDIR)/srv/cc_http.c $(SRCDIR)/srv/cc_sensor_slots.c
 HEADERS += $(SRCDIR)/mods/circle_render.h $(SRCDIR)/mods/circle_text.h
 
 OBJECTS = $(patsubst $(SRCDIR)/%.c,$(OBJDIR)/%.o,$(SRC_MODULES)) $(OBJDIR)/presets.o

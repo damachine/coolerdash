@@ -32,7 +32,6 @@
 
 #define CC_GIF_UPLOAD_TIMEOUT_SECONDS 15L
 
-static int (*running_check)(void);
 static int cache_refresh_pending;
 static int lcd_settings_applied;
 
@@ -55,174 +54,13 @@ void cc_clear_cache_refresh(void)
     __atomic_store_n(&cache_refresh_pending, 0, __ATOMIC_RELAXED);
 }
 
-void cc_set_running_check(int (*check)(void))
-{
-    running_check = check;
-}
-
-int cc_is_stopping(void)
-{
-    return running_check && !running_check();
-}
-
-static int abort_on_shutdown(void *userdata, curl_off_t download_total,
-                             curl_off_t downloaded, curl_off_t upload_total,
-                             curl_off_t uploaded)
-{
-    (void)userdata;
-    (void)download_total;
-    (void)downloaded;
-    (void)upload_total;
-    (void)uploaded;
-    return cc_is_stopping();
-}
-
-CURLcode cc_perform_request(CURL *curl)
-{
-    if (cc_is_stopping())
-        return CURLE_ABORTED_BY_CALLBACK;
-
-    CURLcode status = curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, abort_on_shutdown);
-    if (status == CURLE_OK)
-        status = curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
-    return status == CURLE_OK ? curl_easy_perform(curl) : status;
-}
-
-/**
- * @brief Initialize HTTP response buffer with specified capacity.
- * @details Allocates memory for HTTP response data with proper initialization.
- */
-int cc_init_response_buffer(http_response *response, size_t initial_capacity)
-{
-    if (!response || initial_capacity == 0 ||
-        initial_capacity > CC_MAX_SAFE_ALLOC_SIZE)
-    {
-        return 0;
-    }
-
-    response->data = malloc(initial_capacity);
-    if (!response->data)
-    {
-        response->size = 0;
-        response->capacity = 0;
-        return 0;
-    }
-
-    response->size = 0;
-    response->capacity = initial_capacity;
-    response->data[0] = '\0';
-    return 1;
-}
-
-/**
- * @brief Cleanup HTTP response buffer and free memory.
- * @details Properly frees allocated memory and resets buffer state.
- */
-void cc_cleanup_response_buffer(http_response *response)
-{
-    if (!response)
-    {
-        return;
-    }
-
-    if (response->data)
-    {
-        free(response->data);
-        response->data = NULL;
-    }
-    response->size = 0;
-    response->capacity = 0;
-}
-
-/**
- * @brief Structure to hold CoolerControl session state.
- * @details Contains the CURL handle, cookie jar path, and session
- * initialization status.
- */
 typedef struct
 {
     CURL *curl_handle;
     char access_token[CC_BEARER_HEADER_SIZE];
-    int session_initialized;
 } CoolerControlSession;
 
-/**
- * @brief Global CoolerControl session state.
- * @details Holds the state of the CoolerControl session, including the CURL
- * handle and session initialization status.
- */
-static CoolerControlSession cc_session = {
-    .curl_handle = NULL, .access_token = {0}, .session_initialized = 0};
-
-/**
- * @brief Reallocate response buffer if needed.
- * @details Grows buffer capacity using exponential growth strategy.
- */
-static int reallocate_response_buffer(http_response *response,
-                                      size_t required_size)
-{
-    const size_t new_capacity = (required_size > response->capacity * 3 / 2)
-                                    ? required_size
-                                    : response->capacity * 3 / 2;
-
-    char *ptr = realloc(response->data, new_capacity);
-    if (!ptr)
-    {
-        log_message(LOG_ERROR,
-                    "Memory allocation failed for response data: %zu bytes",
-                    new_capacity);
-        free(response->data);
-        response->data = NULL;
-        response->size = 0;
-        response->capacity = 0;
-        return 0;
-    }
-
-    response->data = ptr;
-    response->capacity = new_capacity;
-    return 1;
-}
-
-/**
- * @brief Callback for libcurl to write received data into a buffer.
- * @details This function is called by libcurl to write the response data into a
- * dynamically allocated buffer with automatic reallocation when needed.
- */
-size_t write_callback(const void *contents, size_t size, size_t nmemb,
-                      http_response *response)
-{
-    const size_t realsize = size * nmemb;
-    const size_t new_size = response->size + realsize + 1;
-
-    if (new_size > response->capacity)
-    {
-        if (!reallocate_response_buffer(response, new_size))
-            return 0;
-    }
-
-    if (realsize > 0)
-    {
-        memmove(response->data + response->size, contents, realsize);
-        response->size += realsize;
-        response->data[response->size] = '\0';
-    }
-
-    return realsize;
-}
-
-/**
- * @brief Validate snprintf result for buffer overflow.
- * @details Checks if snprintf truncated output.
- */
-static int validate_snprintf(int written, size_t buffer_size, char *buffer)
-{
-    if (written < 0 || (size_t)written >= buffer_size)
-    {
-        buffer[buffer_size - 1] = '\0';
-        return 0;
-    }
-    return 1;
-}
+static CoolerControlSession cc_session;
 
 /**
  * @brief Creates the CoolerControl Easy handle and stores its Bearer header.
@@ -239,7 +77,7 @@ int init_coolercontrol_session(const Config *config)
     char bearer[CC_BEARER_HEADER_SIZE];
     int written = snprintf(bearer, sizeof(bearer), "Authorization: Bearer %s",
                            config->access_token);
-    if (!validate_snprintf(written, sizeof(bearer), bearer))
+    if (written < 0 || (size_t)written >= sizeof(bearer))
     {
         log_message(LOG_ERROR, "Access token header exceeds maximum size");
         return 0;
@@ -251,17 +89,11 @@ int init_coolercontrol_session(const Config *config)
         return 0;
 
     SAFE_STRCPY(cc_session.access_token, bearer);
-    cc_session.session_initialized = 1;
     log_message(LOG_STATUS, "Session initialized using Bearer token");
     return 1;
 }
 
-/**
- * @brief Checks if the CoolerControl session is initialized.
- * @details This function returns whether the session has been successfully
- * initialized and is ready for use.
- */
-int is_session_initialized(void) { return cc_session.session_initialized; }
+int is_session_initialized(void) { return cc_session.curl_handle != NULL; }
 
 /**
  * @brief Clears the CoolerControl session for reload or shutdown.
@@ -274,7 +106,6 @@ void reset_coolercontrol_session(void)
         cc_session.curl_handle = NULL;
     }
 
-    cc_session.session_initialized = 0;
     cc_session.access_token[0] = '\0';
 }
 
@@ -298,17 +129,13 @@ static void reset_curl_request_options(void)
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEFUNCTION, NULL);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEDATA, NULL);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_HTTPHEADER, NULL);
+    curl_easy_setopt(cc_session.curl_handle, CURLOPT_USERAGENT, NULL);
 }
 
-/**
- * @brief Validate upload request parameters.
- * @details Checks all required parameters for LCD upload.
- */
 static int validate_upload_params(const char *image_path,
                                   const char *device_uid)
 {
-    if (!cc_session.curl_handle || !image_path || !device_uid ||
-        !cc_session.session_initialized)
+    if (!cc_session.curl_handle || !image_path || !device_uid)
     {
         log_message(LOG_ERROR, "Invalid parameters or session not initialized");
         return 0;
@@ -373,9 +200,7 @@ static int send_lcd_frame(const char *upload_url, const char *image_path,
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_URL, upload_url);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_CUSTOMREQUEST, "PUT");
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_POSTFIELDS, json_str);
-    curl_easy_setopt(
-        cc_session.curl_handle, CURLOPT_WRITEFUNCTION,
-        (size_t (*)(const void *, size_t, size_t, void *))write_callback);
+    curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEFUNCTION, cc_write_response);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_WRITEDATA, &response);
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_CONNECTTIMEOUT,
                      CC_CONNECT_TIMEOUT_SECONDS);
@@ -384,11 +209,18 @@ static int send_lcd_frame(const char *upload_url, const char *image_path,
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_NOSIGNAL, 1L);
 
     struct curl_slist *headers = NULL;
-    headers = curl_slist_append(headers, "Content-Type: application/json");
-    headers = curl_slist_append(headers, "User-Agent: CoolerDash/1.0");
-    headers = curl_slist_append(headers, "Accept: application/json");
-    headers = curl_slist_append(headers, cc_session.access_token);
+    if (!cc_append_header(&headers, "Content-Type: application/json") ||
+        !cc_append_header(&headers, "Accept: application/json") ||
+        !cc_append_header(&headers, cc_session.access_token))
+    {
+        reset_curl_request_options();
+        curl_slist_free_all(headers);
+        cc_cleanup_response_buffer(&response);
+        free(json_str);
+        return 0;
+    }
     curl_easy_setopt(cc_session.curl_handle, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(cc_session.curl_handle, CURLOPT_USERAGENT, "CoolerDash/1.0");
 
     CURLcode res = cc_perform_request(cc_session.curl_handle);
     long http_response_code = -1;
@@ -399,8 +231,7 @@ static int send_lcd_frame(const char *upload_url, const char *image_path,
 
     // Cleanup
     cc_cleanup_response_buffer(&response);
-    if (headers)
-        curl_slist_free_all(headers);
+    curl_slist_free_all(headers);
     free(json_str);
     reset_curl_request_options();
 
@@ -419,7 +250,7 @@ static int live_lcd_url(const Config *config, const char *device_uid, char url[C
     int written = snprintf(url, CC_URL_SIZE,
                            "%s/devices/%s/settings/%s/lcd?log=false",
                            config->daemon_address, device_uid, lcd_channel);
-    if (!validate_snprintf(written, CC_URL_SIZE, url))
+    if (written < 0 || written >= CC_URL_SIZE)
     {
         log_message(LOG_ERROR, "LCD settings URL truncated");
         return 0;
@@ -462,7 +293,7 @@ static size_t write_lcd_image_response(char *contents, size_t size,
     http_response *response = userdata;
     if (size && count > (DISPLAY_IMAGE_MAX_BYTES - response->size) / size)
         return 0;
-    return write_callback(contents, size, count, response);
+    return cc_write_response(contents, size, count, response);
 }
 
 typedef enum
@@ -516,7 +347,7 @@ static int upload_lcd_image(const Config *config, const char *image_path,
                            "%s/devices/%s/settings/%s/lcd/%s",
                            config->daemon_address, device_uid, lcd_channel,
                            shutdown ? "shutdown-image" : "images");
-    if (!validate_snprintf(written, sizeof(url), url))
+    if (written < 0 || (size_t)written >= sizeof(url))
     {
         log_message(LOG_ERROR, "LCD image upload URL truncated");
         return 0;

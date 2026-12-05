@@ -75,12 +75,6 @@ void cc_set_device_cache(const json_t *devices, const json_t *lcd);
 const DisplayProfile *cc_released_lcd_profile(const struct Config *config,
                                              const json_t *devices);
 
-/**
- * @brief Initialize device information cache.
- * @details Fetches and caches device information once at startup for better
- * performance.
- */
-int init_device_cache(const struct Config *config);
 int cc_refresh_device_cache(const struct Config *config);
 int cc_verify_lcd_write_access(const struct Config *config, const json_t *lcd);
 
@@ -103,19 +97,11 @@ int is_circular_display_device(const char *device_name, int screen_width,
 /**
  * @brief Get device display name by UID.
  * @details Retrieves the cached device name for a given UID.
- * Cache is populated during init_device_cache().
+ * The cache is refreshed when the selected LCD changes.
  * @param device_uid Device UID to look up
  * @return Device name string, or empty string if not found
  */
 const char *get_device_name_by_uid(const char *device_uid);
-
-/**
- * @brief Get device type string by UID.
- * @param device_uid Device UID to look up
- * @return Device type string ("CPU","GPU","Liquidctl","Hwmon","CustomSensors"),
- *         or NULL if not found
- */
-const char *get_device_type_by_uid(const char *device_uid);
 
 /**
  * @brief Extract device type from JSON device object.
