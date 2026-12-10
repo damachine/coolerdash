@@ -17,7 +17,13 @@
             font-size: 22px;
         }
 
-        .header .btn { flex: 0 1 auto; padding-inline: 16px; }
+        .header-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .header-actions .btn { flex: 0 1 auto; padding-inline: 16px; }
         #config_action_status {
             flex-basis: 100%; margin: 4px 0 0;
             color: rgb(var(--text-color)); overflow-wrap: anywhere;
@@ -25,7 +31,10 @@
         #config_action_status:empty { margin: 0; }
         #apply_config[aria-disabled="true"] { cursor: progress; }
 
-        @media (max-width: 440px) { .header { margin-bottom: 12px; } }
+        @media (max-width: 440px) {
+            .header { margin-bottom: 12px; }
+            .header-actions .btn { padding-inline: 10px; }
+        }
 
         /* Device Tab */
         .device-info-card {

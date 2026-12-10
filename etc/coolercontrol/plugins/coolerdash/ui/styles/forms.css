@@ -364,13 +364,13 @@
             color: rgb(var(--text-color-secondary));
         }
 
-        .sensor-details[open] summary::before,
-        .collapsible-details[open] summary::before {
+        .sensor-details[open] > summary::before,
+        .collapsible-details[open] > summary::before {
             transform: rotate(90deg);
         }
 
-        .sensor-details[open] summary,
-        .collapsible-details[open] summary {
+        .sensor-details[open] > summary,
+        .collapsible-details[open] > summary {
             border-bottom: 1px solid rgb(var(--border-one));
         }
 
