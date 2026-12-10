@@ -87,6 +87,7 @@
             position: relative; width: 240px; max-width: 100%; aspect-ratio: 1;
             margin-inline: auto; touch-action: none;
         }
+        .custom-screen:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; }
         .custom-screen img {
             position: absolute; inset: 0; width: 100%; height: 100%;
             pointer-events: none; user-select: none;

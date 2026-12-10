@@ -53,9 +53,8 @@
                     target.type = 'button';
                     target.className = 'custom-target';
                     target.dataset.widget = index;
-                    target.dataset.help = columns ? 'Select this widget to edit its column and height.' :
-                        'Drag or use the arrow keys to move. Hold Alt with the arrow keys to resize.';
                     target.setAttribute('aria-label', elementLabel(element));
+                    target.setAttribute('aria-describedby', 'custom_keyboard_help');
                     target.setAttribute('aria-pressed', String(index === selected));
                     positionTarget(target, box);
                     if (index === selected) {

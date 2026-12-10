@@ -1,6 +1,7 @@
         // ===== UI FUNCTIONS =====
         function setupSettingHelp() {
             const tooltip = document.getElementById('setting_help');
+            const preview = document.querySelector('.custom-preview');
             const controls = 'input:not([type="hidden"]):not([hidden]), select:not([hidden]), textarea, button, summary, a[data-help]';
             let hovered = null;
             let focused = null;
@@ -46,11 +47,22 @@
                 tooltip.hidden = false;
                 const margin = 8;
                 const gap = 5;
-                const left = Math.max(margin, Math.min(rect.left, window.innerWidth - tooltip.offsetWidth - margin));
-                const above = rect.top - tooltip.offsetHeight - gap;
-                const top = above >= margin ? above : rect.bottom + gap;
+                const width = tooltip.offsetWidth;
+                const height = tooltip.offsetHeight;
+                const left = Math.max(margin, Math.min(rect.left, window.innerWidth - width - margin));
+                const above = rect.top - height - gap;
+                const canvas = preview.getBoundingClientRect();
+                const crossesCanvas = canvas.width && canvas.height &&
+                    left < canvas.right && left + width > canvas.left;
+                const y = [above, rect.bottom + gap].find(top =>
+                    top >= margin && top + height <= window.innerHeight - margin &&
+                    (!crossesCanvas || top >= canvas.bottom || top + height <= canvas.top));
+                if (y === undefined) {
+                    tooltip.hidden = true;
+                    return;
+                }
                 tooltip.style.left = left + 'px';
-                tooltip.style.top = Math.max(margin, Math.min(top, window.innerHeight - tooltip.offsetHeight - margin)) + 'px';
+                tooltip.style.top = y + 'px';
             }
 
             function refresh(delay = 0) {
@@ -73,6 +85,11 @@
 
             function movePointer(node) {
                 clearTimeout(leaveTimer);
+                if (node && preview.contains(node)) {
+                    hovered = null;
+                    dismiss();
+                    return;
+                }
                 if (tooltip.contains(node)) return;
                 const target = helpControl(node);
                 if (target === hovered) return;

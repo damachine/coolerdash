@@ -11,6 +11,7 @@
             let selected = -1;
             let drag = null;
             let confirmingScreenChange = false;
+            let copiedWidget = null;
             const current = () => bank.items.find(item => item.id === bank.active_id);
             const currentScreen = () => current()?.screens[activeScreen];
             const screenElements = () => currentScreen()?.elements;
@@ -121,12 +122,20 @@
 
     <!-- @include scripts/layout/inspector.js -->
     <!-- @include scripts/layout/screens.js -->
-            function addWidget(key, point = { x: 500, y: 500 }) {
+            function insertWidget(element, index = screenElements().length) {
                 const elements = screenElements();
                 if (elements.length >= elementLimit) {
-                    say('This screen already has 24 widgets.');
-                    return;
+                    say('This screen already has ' + elementLimit + ' widgets.');
+                    return false;
                 }
+                elements.splice(index, 0, element);
+                selected = index;
+                say('');
+                update();
+                return true;
+            }
+
+            function addWidget(key, point = { x: 500, y: 500 }) {
                 const source = portable(key) ? key : '';
                 const type = source ? 'value' : key;
                 const [w, h] = { ring: [500, 500], frame: [420, 220], bar: [420, 70] }[type] || [520, 150];
@@ -137,10 +146,7 @@
                     element.source = source;
                     element.text = source === 'liquid' ? 'Liquid' : source.toUpperCase();
                 }
-                elements.push(element);
-                selected = elements.length - 1;
-                say('');
-                update();
+                insertWidget(element);
             }
 
             function pointAt(event) {
@@ -158,6 +164,26 @@
                 } else {
                     element.x = clamp(origin.x + dx, 0, grid - origin.w);
                     element.y = clamp(origin.y + dy, 0, grid - origin.h);
+                }
+            }
+
+            function focusPreviewWidget() {
+                (screen.querySelector('.selected') || screen).focus({ preventScroll: true });
+            }
+
+            function pasteWidget(source, index) {
+                const element = cloneConfig(source);
+                if (automatic()) {
+                    element.column ??= element.x + element.w / 2 < grid / 2 ? 0 : 1;
+                } else {
+                    const step = 20;
+                    const dx = element.x + element.w + step <= grid ? step : -step;
+                    const dy = element.y + element.h + step <= grid ? step : -step;
+                    moveElement(element, element, dx, dy, false);
+                }
+                if (insertWidget(element, index)) {
+                    focusPreviewWidget();
+                    say('Widget added to the draft.');
                 }
             }
 
@@ -196,24 +222,54 @@
                     screen.querySelector('.selected')?.focus({ preventScroll: true });
                 }
             });
-            screen.addEventListener('keydown', event => {
-                const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
-                if (automatic() || !direction || !event.target.hasAttribute('data-widget')) return;
-                event.preventDefault();
-                selected = Number(event.target.dataset.widget);
-                const step = event.shiftKey ? 40 : 10;
-                moveElement(widget(), { ...widget() }, direction[0] * step, direction[1] * step, event.altKey);
-                update();
-                screen.querySelector('.selected')?.focus({ preventScroll: true });
-            });
             editor.addEventListener('keydown', event => {
-                if (event.key !== 'Delete' || event.repeat || drag) return;
+                if (event.defaultPrevented || drag) return;
                 const target = event.target.closest('[data-widget]');
-                if (!target && event.target !== byId('layers')) return;
+                const onPreview = Boolean(target) || event.target === screen;
+                if (!onPreview && event.target !== byId('layers')) return;
+                const elements = screenElements();
+                if (!elements) return;
                 const index = target ? Number(target.dataset.widget) : selected;
-                if (!screenElements()?.[index]) return;
-                event.preventDefault();
-                removeWidget(index);
+                const element = elements[index];
+                if (event.ctrlKey || event.metaKey) {
+                    if (event.altKey || event.shiftKey) return;
+                    const key = event.key.toLowerCase();
+                    if ((key === 'c' || key === 'd') && element) {
+                        event.preventDefault();
+                        if (event.repeat) return;
+                        if (key === 'c') {
+                            copiedWidget = cloneConfig(element);
+                            say('Widget copied. Use the Paste shortcut in this editor.');
+                        } else {
+                            pasteWidget(element, index + 1);
+                        }
+                    } else if (key === 'v' && copiedWidget) {
+                        event.preventDefault();
+                        if (!event.repeat) pasteWidget(copiedWidget, element ? index + 1 : elements.length);
+                    }
+                    return;
+                }
+                if (!element) return;
+                if (event.key === 'Delete' && !event.altKey && !event.shiftKey) {
+                    event.preventDefault();
+                    if (!event.repeat) removeWidget(index, onPreview);
+                    return;
+                }
+                if (!onPreview) return;
+                const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+                if (!direction) return;
+                if (automatic()) {
+                    if (!direction[1] || event.altKey) return;
+                    event.preventDefault();
+                    if (!reorder(direction[1], index)) return;
+                } else {
+                    event.preventDefault();
+                    selected = index;
+                    const step = event.shiftKey ? 40 : 10;
+                    moveElement(element, element, direction[0] * step, direction[1] * step, event.altKey);
+                    update();
+                }
+                focusPreviewWidget();
             });
             const dragType = 'application/x-coolerdash-widget';
             screen.addEventListener('dragover', event => {
@@ -325,32 +381,37 @@
                 update();
             });
             byId('layers').addEventListener('change', event => { selected = Number(event.target.value); update(); });
-            function adjacentWidget(offset) {
-                if (selected < 0) return -1;
+            function adjacentWidget(offset, index = selected) {
+                if (index < 0) return -1;
                 const elements = screenElements();
-                let other = selected + offset;
-                const column = elements[selected].column ?? 0;
+                let other = index + offset;
+                const column = elements[index].column ?? 0;
                 while (automatic() && elements[other] && (elements[other].column ?? 0) !== column)
                     other += offset;
                 return elements[other] ? other : -1;
             }
 
-            function reorder(offset) {
+            function reorder(offset, index = selected) {
                 const elements = screenElements();
-                const other = adjacentWidget(offset);
-                if (other < 0) return;
-                [elements[selected], elements[other]] = [elements[other], elements[selected]];
+                const other = adjacentWidget(offset, index);
+                if (other < 0) return false;
+                [elements[index], elements[other]] = [elements[other], elements[index]];
                 selected = other;
                 update();
+                return true;
             }
             byId('back').addEventListener('click', () => reorder(-1));
             byId('front').addEventListener('click', () => reorder(1));
-            function removeWidget(index) {
+            function removeWidget(index, keepPreviewFocus = false) {
                 const elements = screenElements();
                 if (!elements?.[index]) return;
                 elements.splice(index, 1);
-                selected = -1;
+                selected = keepPreviewFocus ? Math.min(index, elements.length - 1) : -1;
                 update();
+                if (keepPreviewFocus) {
+                    focusPreviewWidget();
+                    return;
+                }
                 const focus = elements.length ? byId('layers') : byId('palette').querySelector('button');
                 focus?.focus({ preventScroll: true });
             }

@@ -151,7 +151,15 @@
                 const result = screenCards[activeScreen].result;
                 const image = byId('preview_image');
                 image.hidden = !result;
-                if (automatic()) renderTargets();
+                if (automatic()) {
+                    const focusedWidget = screen.contains(document.activeElement)
+                        ? document.activeElement.dataset.widget : undefined;
+                    renderTargets();
+                    if (focusedWidget !== undefined) {
+                        const target = screen.querySelector('[data-widget="' + focusedWidget + '"]');
+                        (target || screen).focus({ preventScroll: true });
+                    }
+                }
                 if (!result) return;
                 setNativeSize(result.width, result.height, result.shape);
                 if (image.src !== result.image) image.src = result.image;

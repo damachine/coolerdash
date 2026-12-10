@@ -12,11 +12,14 @@
                             <div id="custom_screens" class="custom-screens" role="group" aria-label="Layout screens"></div>
                             <button data-help="Add a blank screen. A layout can hold up to five screens." type="button" class="btn btn-secondary" id="custom_add_screen">Add Screen</button>
                         </div>
-                        <div class="custom-screen-scroll">
-                            <div id="custom_screen" class="custom-screen">
-                                <img id="custom_preview_image" alt="LCD preview with sample values" draggable="false" hidden>
-                                <div id="custom_targets"></div>
+                        <div class="custom-preview">
+                            <div class="custom-screen-scroll">
+                                <div id="custom_screen" class="custom-screen" tabindex="0" role="group" aria-label="LCD preview" aria-describedby="custom_keyboard_help">
+                                    <img id="custom_preview_image" alt="LCD preview with sample values" draggable="false" hidden>
+                                    <div id="custom_targets"></div>
+                                </div>
                             </div>
+                            <p id="custom_keyboard_help" class="form-hint">Arrow keys move widgets. In columns, ↑ and ↓ reorder. Alt + arrow resizes. Ctrl/Cmd + C, V, D copy, paste and duplicate. Delete removes.</p>
                         </div>
                         <span id="custom_preview_status" class="form-hint" role="status"></span>
                     </div>

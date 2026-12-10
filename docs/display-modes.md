@@ -78,9 +78,12 @@ Square** by default.
 Click a widget to add it in the center, or drag it from the palette onto the
 display. Drag a widget to move it and use its corner handle to resize it.
 You can also edit its coordinates and size in the inspector or use the arrow
-keys once the widget has focus. Hold Alt to resize with the arrow keys.
-Press **Delete** while a widget or its entry in the layer list has focus to
-remove it.
+keys once the widget has focus. Hold Shift to move in larger steps or Alt to
+resize. In Automatic Columns, Up and Down reorder widgets within a column.
+With a widget or its layer entry focused, press **Ctrl/Cmd + C** to copy it,
+**Ctrl/Cmd + D** to duplicate it, or **Delete** to remove it. Focus a preview
+or the layer list and press **Ctrl/Cmd + V** to paste the widget into the
+current screen.
 
 Choose a local sensor in the inspector for each value, bar, or ring. A missing
 reading displays a dash or an empty gauge. A ring turns the sensor's range
