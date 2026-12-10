@@ -117,7 +117,8 @@
         }
 
         .info-item-value a {
-            color: inherit;
+            color: rgb(var(--accent));
+            text-decoration-line: underline;
             text-underline-offset: 0.15em;
         }
 
