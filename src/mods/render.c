@@ -12,6 +12,7 @@
 #include "readings.h"
 #include "ring.h"
 #include "text.h"
+#include "widget_media.h"
 
 static cairo_status_t write_oriented_surface_png(
     cairo_surface_t *source, const Config *config, int width, int height,
@@ -72,14 +73,16 @@ static void paint_element_text(cairo_t *cr, const Config *config,
         else
             snprintf(text, sizeof(text), "%s%s—", element->text, separator);
     }
-    else if (element->type == CUSTOM_CLOCK)
+    else if (element->type == CUSTOM_CLOCK || element->type == CUSTOM_DATE)
     {
-        snprintf(text, sizeof(text), "12:34");
+        const int show_date = element->type == CUSTOM_DATE;
+        snprintf(text, sizeof(text), "%s", show_date ? "2026-01-15" : "12:34");
         if (!config->preview_render)
         {
             time_t now = time(NULL);
             struct tm local;
-            if (!localtime_r(&now, &local) || !strftime(text, sizeof(text), "%H:%M", &local))
+            if (!localtime_r(&now, &local) ||
+                !strftime(text, sizeof(text), show_date ? "%Y-%m-%d" : "%H:%M", &local))
                 snprintf(text, sizeof(text), "—");
         }
     }
@@ -185,8 +188,16 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
                 color = element->thresholds[j].color;
 
         const double width = box->width, height = box->height;
+        if (width <= 0.0 || height <= 0.0)
+            continue;
         cairo_save(cr);
         cairo_translate(cr, box->x, box->y);
+        if (element->rotation)
+        {
+            cairo_translate(cr, width / 2.0, height / 2.0);
+            cairo_rotate(cr, element->rotation * DISPLAY_M_PI / 180.0);
+            cairo_translate(cr, -width / 2.0, -height / 2.0);
+        }
         log_layout_box(cr, config, element_log_name(element->type), 0, 0, width, height);
         cairo_rectangle(cr, 0, 0, width, height);
         cairo_clip(cr);
@@ -202,6 +213,18 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         {
             const LayoutBox local = {0, 0, width, height};
             paint_widget_frame(cr, element, &local, params->scale_uniform);
+        }
+        else if (element->type == CUSTOM_ICON)
+        {
+            set_cairo_color(cr, &color);
+            paint_widget_icon(cr, element->icon, width, height);
+        }
+        else if (element->type == CUSTOM_IMAGE)
+            paint_widget_image(cr, config, element->image, width, height);
+        else if (element->type == CUSTOM_CHART)
+        {
+            set_cairo_color(cr, &color);
+            paint_widget_chart(cr, config, index, i, sensor, width, height);
         }
         else
         {

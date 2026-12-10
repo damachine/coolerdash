@@ -19,12 +19,14 @@
 #include "rings.h"
 #include "split.h"
 #include "tty.h"
+#include "widget_media.h"
 
 void reset_display_state(void)
 {
     reset_background_state();
     reset_circle_state();
     reset_layout_screen_state();
+    reset_widget_media();
 }
 
 static int render_overlay_frame(const Config *config, const monitor_sensor_data_t *data,

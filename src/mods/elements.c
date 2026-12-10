@@ -26,6 +26,10 @@ static const struct
     [CUSTOM_BAR] = {"bar", "bar", ELEMENT_SOURCE | ELEMENT_RANGE},
     [CUSTOM_RING] = {"ring", "ring", ELEMENT_SOURCE | ELEMENT_RANGE},
     [CUSTOM_FRAME] = {"frame", "frame", 0},
+    [CUSTOM_DATE] = {"date", "date", ELEMENT_FONT},
+    [CUSTOM_IMAGE] = {"image", "image", 0},
+    [CUSTOM_ICON] = {"icon", "icon", 0},
+    [CUSTOM_CHART] = {"chart", "chart", ELEMENT_SOURCE | ELEMENT_RANGE},
 };
 
 int element_uses_font(CustomElementType type)
@@ -158,6 +162,7 @@ static int load_custom_element(json_t *object, CustomElement *element)
                         &element->width) ||
         !custom_integer(object, "h", 20, CUSTOM_LAYOUT_GRID - element->y,
                         &element->height) ||
+        !custom_optional_integer(object, "rotation", 0, 359, &element->rotation) ||
         !custom_color(object, "color", &element->color))
         return 0;
     element->type = (CustomElementType)index;
@@ -182,13 +187,40 @@ static int load_custom_element(json_t *object, CustomElement *element)
             return 0;
         SAFE_STRCPY(element->font_face, layout_font_family(font));
         element->bold = strcmp(weight_name, "bold") == 0;
-        if (element->type != CUSTOM_CLOCK)
+        if (element->type == CUSTOM_VALUE || element->type == CUSTOM_TEXT)
         {
             const char *label = config_json_string(object, "text", sizeof(element->text));
             if (!label)
                 return 0;
             SAFE_STRCPY(element->text, label);
         }
+    }
+
+    if (element->type == CUSTOM_IMAGE)
+    {
+        if (!json_object_get(object, "image"))
+            return 1;
+        const char *image = config_json_string(object, "image", sizeof(element->image));
+        if (!widget_image_id_valid(image))
+            return 0;
+        SAFE_STRCPY(element->image, image);
+    }
+    if (element->type == CUSTOM_ICON)
+    {
+        static const char *const icons[] = {
+            [CUSTOM_ICON_CHIP] = "chip", [CUSTOM_ICON_FAN] = "fan",
+            [CUSTOM_ICON_DROPLET] = "droplet", [CUSTOM_ICON_POWER] = "power"
+        };
+        const char *icon = config_json_string(object, "icon", 8);
+        for (size_t i = 0; icon && i < sizeof(icons) / sizeof(icons[0]); i++)
+        {
+            if (strcmp(icon, icons[i]) == 0)
+            {
+                element->icon = (CustomIcon)i;
+                return 1;
+            }
+        }
+        return 0;
     }
 
     if (element_types[index].fields & ELEMENT_SOURCE)
@@ -251,7 +283,7 @@ static int load_custom_element(json_t *object, CustomElement *element)
     return 1;
 }
 
-static int load_custom_screen(json_t *object, CustomScreen *screen, int *needs_sensors,
+static int load_custom_screen(json_t *object, CustomScreen *screen, CustomLayout *layout,
                               int default_duration)
 {
     json_t *elements = json_object_get(object, "elements");
@@ -279,11 +311,13 @@ static int load_custom_screen(json_t *object, CustomScreen *screen, int *needs_s
         CustomElement *element = &screen->elements[index];
         if (!load_custom_element(candidate, element))
             return 0;
+        if (element->type == CUSTOM_CHART && element->source[0])
+            layout->has_charts = 1;
         if (element->source[0])
         {
             const CustomSource source = get_custom_source(element->source);
             if (source != CUSTOM_SOURCE_RAM_USED && source != CUSTOM_SOURCE_RAM_LOAD)
-                *needs_sensors = 1;
+                layout->needs_sensors = 1;
         }
     }
     screen->count = (int)json_array_size(elements);
@@ -303,7 +337,7 @@ int load_custom_layout(json_t *item, CustomLayout *layout, Color *background)
     *layout = (CustomLayout){0};
     if (version == 1)
     {
-        if (!load_custom_screen(item, &layout->screens[0], &layout->needs_sensors,
+        if (!load_custom_screen(item, &layout->screens[0], layout,
                                 CUSTOM_SCREEN_DEFAULT_DURATION))
             return 0;
         layout->screen_count = 1;
@@ -320,7 +354,7 @@ int load_custom_layout(json_t *item, CustomLayout *layout, Color *background)
         json_t *candidate;
         json_array_foreach(screens, index, candidate)
         {
-            if (!load_custom_screen(candidate, &layout->screens[index], &layout->needs_sensors,
+            if (!load_custom_screen(candidate, &layout->screens[index], layout,
                                     default_duration))
                 return 0;
         }

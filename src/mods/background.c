@@ -220,6 +220,21 @@ cairo_surface_t *pixbuf_to_cairo_surface(GdkPixbuf *pixbuf)
     return surface;
 }
 
+static cairo_surface_t *load_image_surface(const char *path, int size, int allow_local_path)
+{
+    GdkPixbuf *pixbuf = load_checked_image(path, size, allow_local_path);
+    if (!pixbuf)
+        return NULL;
+    cairo_surface_t *surface = pixbuf_to_cairo_surface(pixbuf);
+    g_object_unref(pixbuf);
+    return surface;
+}
+
+cairo_surface_t *image_file_load_scaled_surface(const char *path, int size)
+{
+    return load_image_surface(path, size, 0);
+}
+
 cairo_surface_t *image_file_load_surface(const char *path, int use_cache)
 {
     if (!path || !path[0])
@@ -232,12 +247,7 @@ cairo_surface_t *image_file_load_surface(const char *path, int use_cache)
         reset_background_image();
     }
 
-    GdkPixbuf *pixbuf = load_checked_image(path, 0, use_cache);
-    if (!pixbuf)
-        return NULL;
-
-    cairo_surface_t *surface = pixbuf_to_cairo_surface(pixbuf);
-    g_object_unref(pixbuf);
+    cairo_surface_t *surface = load_image_surface(path, 0, use_cache);
 
     if (use_cache && surface)
     {

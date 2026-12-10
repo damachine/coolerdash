@@ -323,6 +323,7 @@ static void perform_cleanup(void)
     plugin_http_server_join();
     shutdown_test_destroy();
     stream_stop();
+    reset_display_state();
     image_import_cleanup();
     cleanup_daemon_curl();
     log_message(LOG_INFO, "CoolerDash shutdown complete");

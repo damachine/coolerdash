@@ -117,14 +117,15 @@ falls back to Split.
 
 The coordinates use a 0–1000 scale relative to the LCD's width and height.
 Later elements draw over earlier ones. The font size is in pixels at 240 px.
-Set `font` on a value, text, or clock widget to a system font family. The
+Set `font` on a value, text, clock, or date widget to a system font family. The
 aliases `sans` and `mono` select the system's default sans-serif and monospace
 families. If a named family is unavailable, the system selects a fallback.
 Set `weight` to `bold` for bold text. Omit it or use `normal` for regular text.
 Set `align` to `left`, `center`, or `right` to position text within the widget.
-Omit it or use `auto` for the default alignment. Clocks and values without
+Omit it or use `auto` for the default alignment. Clocks, dates, and values without
 labels are centered. Labels and values with labels are left aligned.
-Use `"type": "clock"` to show the local time in HH:MM. The former
+Use `"type": "clock"` to show the local time in HH:MM or `"type": "date"`
+to show the local date in YYYY-MM-DD. The former
 `display.show_clock` and `fit_clock` settings are ignored when loading
 older configurations and layouts.
 For a sensor widget, the optional `channel` field selects `duty`, `freq`,
@@ -133,6 +134,19 @@ For a sensor widget, the optional `channel` field selects `duty`, `freq`,
 `liquid-pump-rpm` source for the liquid cooler's pump speed. It prefers
 a pump channel and falls back to the first available liquid-cooler speed.
 An exported file contains a single item with its `id` omitted.
+
+An optional integer `rotation` from 0 to 359 turns a widget clockwise about
+its center. The default is 0. Column dividers keep their orientation.
+
+An `icon` widget uses the `icon` field with `chip`, `fan`, `droplet`, or
+`power`. An `image` widget uses an optional `image` field containing the
+32-character lowercase hexadecimal ID returned by the widget image import.
+Files are stored as `widget-image-<id>` in the plugin directory. Multiple
+layouts may reference the same image. Removing a widget leaves the file
+available to those layouts.
+
+A `chart` widget uses the same `source`, optional `channel`, `min`, and
+`max` fields as a bar or ring. Its line color follows its latest reading.
 
 Set a screen's `arrangement` to `columns` to place its widgets automatically.
 Set each widget's `column` to `0` for left or `1` for right. A frame with
@@ -154,7 +168,7 @@ An existing `switch_interval` supplies the duration for any screen without
 its own value. Single-screen layouts with the default duration can use
 version 1 and the top-level `elements` array shown above.
 
-Sensor value, bar, and ring widgets accept an optional `thresholds` array
+Sensor value, bar, ring, and chart widgets accept an optional `thresholds` array
 with up to three entries in ascending order. Each entry contains a numeric
 `value` in the source's units and a hex `color`. At or above a threshold,
 the highest reached entry sets the widget color. The widget's base `color`

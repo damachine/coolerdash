@@ -4,6 +4,7 @@
 
 #include <stdint.h>
 
+#include "../device/images.h"
 #include "../srv/cc_sensor.h"
 
 #define CONFIG_MAX_FONT_NAME_LEN 256
@@ -33,8 +34,20 @@ typedef enum
     CUSTOM_CLOCK,
     CUSTOM_BAR,
     CUSTOM_RING,
-    CUSTOM_FRAME
+    CUSTOM_FRAME,
+    CUSTOM_DATE,
+    CUSTOM_IMAGE,
+    CUSTOM_ICON,
+    CUSTOM_CHART
 } CustomElementType;
+
+typedef enum
+{
+    CUSTOM_ICON_CHIP,
+    CUSTOM_ICON_FAN,
+    CUSTOM_ICON_DROPLET,
+    CUSTOM_ICON_POWER
+} CustomIcon;
 
 int element_uses_font(CustomElementType type);
 const char *element_log_name(CustomElementType type);
@@ -74,9 +87,11 @@ typedef struct
 {
     CustomElementType type;
     int x, y, width, height;
+    int rotation;
     int column, grow;
     int font_size, bold, segments;
     CustomTextAlignment align;
+    CustomIcon icon;
     sensor_category_t channel;
     int ring_thickness, ring_start, ring_sweep;
     double minimum, maximum;
@@ -87,6 +102,7 @@ typedef struct
     char font_face[CONFIG_MAX_FONT_NAME_LEN];
     char text[CUSTOM_LAYOUT_TEXT_SIZE];
     char source[CONFIG_MAX_SENSOR_SLOT_LEN];
+    char image[IMAGE_NONCE_SIZE];
 } CustomElement;
 
 typedef enum
@@ -108,6 +124,7 @@ typedef struct
 {
     int screen_count;
     int needs_sensors;
+    int has_charts;
     CustomScreen screens[CUSTOM_LAYOUT_MAX_SCREENS];
 } CustomLayout;
 

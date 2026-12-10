@@ -58,7 +58,8 @@ SRC_MODULES = $(addprefix $(SRCDIR)/, \
     mods/background.c mods/bar.c mods/circle.c mods/circle_render.c mods/circle_text.c \
     mods/custom.c mods/display.c mods/dual.c mods/elements.c mods/layout.c \
     mods/preview.c mods/readings.c mods/render.c mods/ring.c mods/rings.c \
-    mods/shutdown.c mods/shutdown_test.c mods/split.c mods/stream.c mods/text.c mods/tty.c)
+    mods/shutdown.c mods/shutdown_test.c mods/split.c mods/stream.c mods/text.c mods/tty.c \
+    mods/widget_media.c)
 OBJECTS = $(patsubst $(SRCDIR)/%.c,$(OBJDIR)/%.o,$(SRC_MODULES)) $(OBJDIR)/presets.o
 
 UI_DIR = etc/coolercontrol/plugins/coolerdash/ui
