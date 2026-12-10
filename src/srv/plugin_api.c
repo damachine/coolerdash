@@ -261,6 +261,7 @@ void plugin_api_handle_request(const PluginHttpConnection *connection)
 
     if (strncmp(request, "POST /shutdown-import HTTP/", 27) == 0 ||
              strncmp(request, "POST /background-import HTTP/", 29) == 0 ||
+             strncmp(request, "POST /widget-image-import HTTP/", 31) == 0 ||
              strncmp(request, "POST /shutdown-test HTTP/", 25) == 0)
     {
         if (!request_has_image_action_key(request))
@@ -280,6 +281,8 @@ void plugin_api_handle_request(const PluginHttpConnection *connection)
                 else if (strncmp(request, "POST /background-import HTTP/", 29) == 0)
                     dynamic_body = background_image_import_json(request_body,
                                                                 content_length, &code);
+                else if (strncmp(request, "POST /widget-image-import HTTP/", 31) == 0)
+                    dynamic_body = widget_image_import_json(request_body, content_length, &code);
                 else if (content_length <= PREVIEW_REQUEST_LIMIT)
                     dynamic_body = queue_shutdown_test_json(request_body,
                                                             content_length, &code, connection);

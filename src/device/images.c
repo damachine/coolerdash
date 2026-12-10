@@ -17,23 +17,27 @@
 #define IMPORT_CHUNK_BYTES (256U * 1024U)
 #define SHUTDOWN_IMPORT_TEMP_PATH DEFAULT_COOLERDASH_PLUGIN_DIR "/.user-shutdown-image.upload"
 #define BACKGROUND_IMPORT_TEMP_PATH DEFAULT_COOLERDASH_PLUGIN_DIR "/.user-background-image.upload"
+#define WIDGET_IMPORT_TEMP_PATH DEFAULT_COOLERDASH_PLUGIN_DIR "/.widget-image.upload"
 
-static const char *import_temp_path(int background)
+typedef enum
 {
-    return background ? BACKGROUND_IMPORT_TEMP_PATH : SHUTDOWN_IMPORT_TEMP_PATH;
-}
+    IMPORT_SHUTDOWN,
+    IMPORT_BACKGROUND,
+    IMPORT_WIDGET
+} ImageImportKind;
 
-static const char *import_target_path(int background)
-{
-    return background ? USER_BACKGROUND_IMAGE_PATH : USER_SHUTDOWN_IMAGE_PATH;
-}
+static const char *const import_paths[] = {
+    [IMPORT_SHUTDOWN] = SHUTDOWN_IMPORT_TEMP_PATH,
+    [IMPORT_BACKGROUND] = BACKGROUND_IMPORT_TEMP_PATH,
+    [IMPORT_WIDGET] = WIDGET_IMPORT_TEMP_PATH,
+};
 
 typedef struct
 {
     int fd;
     size_t expected;
     size_t received;
-    int background;
+    ImageImportKind kind;
     char id[IMAGE_NONCE_SIZE];
 } ImportState;
 
@@ -69,17 +73,24 @@ int generate_image_nonce(char output[IMAGE_NONCE_SIZE])
     return 1;
 }
 
+int widget_image_id_valid(const char *id)
+{
+    return id && strlen(id) == IMAGE_NONCE_SIZE - 1 &&
+           strspn(id, "0123456789abcdef") == IMAGE_NONCE_SIZE - 1;
+}
+
+void widget_image_path(const char *id, char *path, size_t size)
+{
+    snprintf(path, size, "%s/widget-image-%s", DEFAULT_COOLERDASH_PLUGIN_DIR, id);
+}
+
 void image_import_cleanup(void)
 {
     if (s_import.fd >= 0)
         close(s_import.fd);
-    (void)unlink(SHUTDOWN_IMPORT_TEMP_PATH);
-    (void)unlink(BACKGROUND_IMPORT_TEMP_PATH);
-    s_import.fd = -1;
-    s_import.expected = 0;
-    s_import.received = 0;
-    s_import.background = 0;
-    s_import.id[0] = '\0';
+    for (size_t i = 0; i < sizeof(import_paths) / sizeof(import_paths[0]); i++)
+        (void)unlink(import_paths[i]);
+    s_import = (ImportState){.fd = -1};
 }
 
 static char *response_error(int *status, int code, const char *message)
@@ -109,8 +120,9 @@ static int write_chunk(int fd, const unsigned char *data, size_t length)
 }
 
 static char *image_import_json(const char *body, size_t length, int *status,
-                               int background)
+                               ImageImportKind kind)
 {
+    const char *temp_path = import_paths[kind];
     *status = 422;
     if (!body || length == 0 || length > 512U * 1024U)
         return response_error(status, 413, "Invalid upload request size");
@@ -130,13 +142,13 @@ static char *image_import_json(const char *body, size_t length, int *status,
             goto done;
         }
         image_import_cleanup();
-        s_import.background = background;
+        s_import.kind = kind;
         if (!generate_image_nonce(s_import.id))
         {
             result = response_error(status, 500, "Cannot start image import");
             goto done;
         }
-        s_import.fd = open(import_temp_path(background),
+        s_import.fd = open(temp_path,
                            O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
         if (s_import.fd < 0)
         {
@@ -154,7 +166,7 @@ static char *image_import_json(const char *body, size_t length, int *status,
     {
         const char *id = json_string_value(json_object_get(root, "id"));
         if (!id || !s_import.id[0] || strcmp(id, s_import.id) != 0 ||
-            s_import.fd < 0 || s_import.background != background)
+            s_import.fd < 0 || s_import.kind != kind)
         {
             result = response_error(status, 409, "No matching image import");
             goto done;
@@ -200,22 +212,33 @@ static char *image_import_json(const char *body, size_t length, int *status,
                 result = response_error(status, 422, "Incomplete image upload");
                 goto done;
             }
-            if (!image_file_is_supported(import_temp_path(background)) ||
-                rename(import_temp_path(background), import_target_path(background)) != 0)
+            char widget_path[CONFIG_MAX_PATH_LEN];
+            const char *target = kind == IMPORT_BACKGROUND ? USER_BACKGROUND_IMAGE_PATH :
+                                                           USER_SHUTDOWN_IMAGE_PATH;
+            if (kind == IMPORT_WIDGET)
+            {
+                widget_image_path(s_import.id, widget_path, sizeof(widget_path));
+                target = widget_path;
+            }
+            /* Widget files can be shared by multiple saved layouts. Publish each
+               import under a fresh ID without overwriting an existing asset. */
+            if (!image_file_is_supported(temp_path) ||
+                (kind == IMPORT_WIDGET ? link(temp_path, target) : rename(temp_path, target)) != 0)
             {
                 image_import_cleanup();
                 result = response_error(status, 422, "Unsupported image or cannot save it");
                 goto done;
             }
+            json_t *reply = kind == IMPORT_WIDGET ? json_pack("{s:s}", "id", s_import.id) :
+                                                  json_pack("{s:s}", "path", target);
+            image_import_cleanup();
             int dir_fd = open(DEFAULT_COOLERDASH_PLUGIN_DIR, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
             if (dir_fd >= 0)
             {
                 (void)fsync(dir_fd);
                 close(dir_fd);
             }
-            s_import.id[0] = '\0';
             *status = 200;
-            json_t *reply = json_pack("{s:s}", "path", import_target_path(background));
             result = reply ? json_dumps(reply, JSON_COMPACT) : NULL;
             json_decref(reply);
         }
@@ -235,10 +258,15 @@ done:
 
 char *shutdown_image_import_json(const char *body, size_t length, int *status)
 {
-    return image_import_json(body, length, status, 0);
+    return image_import_json(body, length, status, IMPORT_SHUTDOWN);
 }
 
 char *background_image_import_json(const char *body, size_t length, int *status)
 {
-    return image_import_json(body, length, status, 1);
+    return image_import_json(body, length, status, IMPORT_BACKGROUND);
+}
+
+char *widget_image_import_json(const char *body, size_t length, int *status)
+{
+    return image_import_json(body, length, status, IMPORT_WIDGET);
 }

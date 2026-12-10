@@ -138,6 +138,10 @@ limited to 64 KiB.
 The Custom Layout editor sends only the active draft and the display settings
 it needs. Its preview keeps the rendered image at the device resolution.
 
+Image widgets use `POST /widget-image-import` with the same authorization
+and chunked upload as background and shutdown images. The finish response
+returns the immutable local image ID stored in the widget configuration.
+
 ## System Font Selection
 
 The Font Face field loads installed family names from Fontconfig through the
