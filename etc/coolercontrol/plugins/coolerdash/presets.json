@@ -133,13 +133,13 @@
             "color": "#5cdef5",
             "font": "Roboto Black",
             "h": 100,
-            "size": 19,
+            "size": 24,
             "text": "LIQ",
             "type": "text",
             "w": 220,
             "weight": "bold",
             "x": 390,
-            "y": 325
+            "y": 300
           },
           {
             "color": "#e9f1ff",
@@ -186,19 +186,19 @@
             "color": "#ff6685",
             "font": "Roboto Black",
             "h": 100,
-            "size": 19,
+            "size": 24,
             "text": "CPU",
             "type": "text",
             "w": 220,
             "weight": "bold",
             "x": 390,
-            "y": 325
+            "y": 300
           },
           {
             "color": "#e9f1ff",
             "font": "Roboto Black",
             "h": 240,
-            "size": 62,
+            "size": 74,
             "source": "cpu",
             "text": "",
             "type": "value",
@@ -239,19 +239,19 @@
             "color": "#b4eb79",
             "font": "Roboto Black",
             "h": 100,
-            "size": 19,
+            "size": 24,
             "text": "GPU",
             "type": "text",
             "w": 220,
             "weight": "bold",
             "x": 390,
-            "y": 325
+            "y": 300
           },
           {
             "color": "#e9f1ff",
             "font": "Roboto Black",
             "h": 240,
-            "size": 62,
+            "size": 74,
             "source": "gpu",
             "text": "",
             "type": "value",
