@@ -125,6 +125,8 @@
                 const background = document.getElementById('color_display_background').value || '#000000';
                 if (!id) return { version: 1, name: 'Untitled Layout', background, elements: [] };
                 const selectedFont = selectedFontSetting(id).value.trim();
+                const hasSelectedFont = isFontFamily(selectedFont);
+                const labelColor = document.getElementById('color_font_label').value || '#c8c8c8';
                 if (id === 'circle-rings') {
                     const interval = document.querySelector('[name="display.circle_switch_interval"]').valueAsNumber;
                     const layout = await loadPreset(id);
@@ -133,14 +135,14 @@
                     for (const part of layout.screens) {
                         if (integer(interval, 1, 60)) part.duration = interval;
                         applyCircleRingThresholds(part, sensors);
-                        if (isFontFamily(selectedFont))
-                            for (const element of part.elements)
-                                if (typing(element.type)) element.font = selectedFont;
+                        for (const element of part.elements) {
+                            if (element.type === 'text') element.color = labelColor;
+                            if (hasSelectedFont && typing(element.type)) element.font = selectedFont;
+                        }
                     }
                     return layout;
                 }
-                const font = isFontFamily(selectedFont) ? selectedFont : defaultFontFace(id);
-                const labelColor = document.getElementById('color_font_label').value || '#c8c8c8';
+                const font = hasSelectedFont ? selectedFont : defaultFontFace(id);
                 const valueColor = document.getElementById('color_font_temp').value || '#ffffff';
                 if (id === 'circle') return circleTemplate(background, font, labelColor, valueColor, copyCurrent);
                 if (id === 'dual') {

@@ -139,7 +139,7 @@
             "w": 220,
             "weight": "bold",
             "x": 390,
-            "y": 240
+            "y": 325
           },
           {
             "color": "#e9f1ff",
@@ -152,21 +152,7 @@
             "w": 650,
             "weight": "bold",
             "x": 175,
-            "y": 350
-          },
-          {
-            "align": "center",
-            "color": "#95b9fb",
-            "font": "Roboto Black",
-            "h": 110,
-            "size": 20,
-            "source": "liquid-pump-duty",
-            "text": "Pump",
-            "type": "value",
-            "w": 540,
-            "weight": "bold",
-            "x": 230,
-            "y": 620
+            "y": 435
           }
         ]
       },
@@ -206,7 +192,7 @@
             "w": 220,
             "weight": "bold",
             "x": 390,
-            "y": 240
+            "y": 325
           },
           {
             "color": "#e9f1ff",
@@ -219,21 +205,7 @@
             "w": 650,
             "weight": "bold",
             "x": 175,
-            "y": 350
-          },
-          {
-            "align": "center",
-            "color": "#95b9fb",
-            "font": "Roboto Black",
-            "h": 110,
-            "size": 20,
-            "source": "cpu-load",
-            "text": "Load",
-            "type": "value",
-            "w": 540,
-            "weight": "bold",
-            "x": 230,
-            "y": 620
+            "y": 435
           }
         ]
       },
@@ -273,7 +245,7 @@
             "w": 220,
             "weight": "bold",
             "x": 390,
-            "y": 240
+            "y": 325
           },
           {
             "color": "#e9f1ff",
@@ -286,21 +258,7 @@
             "w": 650,
             "weight": "bold",
             "x": 175,
-            "y": 350
-          },
-          {
-            "align": "center",
-            "color": "#95b9fb",
-            "font": "Roboto Black",
-            "h": 110,
-            "size": 20,
-            "source": "gpu-load",
-            "text": "Load",
-            "type": "value",
-            "w": 540,
-            "weight": "bold",
-            "x": 230,
-            "y": 620
+            "y": 435
           }
         ]
       }

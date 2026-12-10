@@ -316,7 +316,6 @@
             document.getElementById('layout_font_size_settings').hidden = isCircleRings || isCustom;
             document.getElementById('custom_text_settings').hidden = !isCustom;
             document.getElementById('value_text_group').hidden = isSplit || isCircleRings;
-            document.getElementById('label_text_group').hidden = isCircleRings;
             document.getElementById('value_text_label').textContent = isTerminal ? 'Value Text' : 'Temperature Text';
             document.getElementById('split_temperature_text_group').hidden = !isSplit;
             document.getElementById('split_label_text_hint').hidden = !isSplit;

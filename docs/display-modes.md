@@ -30,15 +30,18 @@ frame widget. You can move or resize it and edit its color and **Fill Opacity**.
 Choose **Display → Circle (Rings)** to cycle through liquid, CPU, and GPU screens.
 The outer ring shows temperature on a 0–100 °C scale and uses the sensor's
 threshold colors. The inner ring keeps its fixed color and shows pump duty on
-the liquid screen and load on the CPU and GPU screens. Both readings appear in
-the center. A missing reading shows a dash and an empty ring. Set **Switch
-Interval** to control how long each screen stays visible.
+the liquid screen and load on the CPU and GPU screens. The sensor label and
+temperature are centered inside the rings. A missing temperature shows a dash.
+Each ring is empty when its reading is unavailable. Set **Switch Interval** to
+control how long each screen stays visible. The LIQ, CPU, and GPU labels use
+**Label Text** under **Layout tuning → Colors and fonts**.
 
 The mode uses the configured LCD background. Select **Edit as Custom Layout**
-to start with an editable copy of all three screens, the current background
-color, switch interval, and temperature thresholds. Both the mode and its copy
-place widgets inside a centered square. Save to activate your copy. The previous
-`activity-rings` configuration value and `--activity-rings` CLI flag still work.
+to start with an editable copy of all three screens, the current background and
+label colors, switch interval, and temperature thresholds. Both the mode and its
+copy place widgets inside a centered square. Save to activate your copy. The
+previous `activity-rings` configuration value and `--activity-rings` CLI flag
+still work.
 
 ## Custom Layout
 

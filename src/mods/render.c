@@ -179,8 +179,10 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         }
         const sensor_entry_t *sensor = get_widget_reading(config, data, element, &readings);
         Color color = element->color;
-        if (circle_rings && element->type == CUSTOM_RING && element->channel == SENSOR_CATEGORY_TEMP &&
-            is_legacy_sensor_slot(element->source))
+        if (circle_rings && element->type == CUSTOM_TEXT)
+            color = config->font_color_label;
+        else if (circle_rings && element->type == CUSTOM_RING && element->channel == SENSOR_CATEGORY_TEMP &&
+                 is_legacy_sensor_slot(element->source))
             color = get_slot_bar_color(config, element->source, sensor ? sensor->value : -INFINITY);
         else if (sensor)
             for (int j = 0; j < element->threshold_count &&
