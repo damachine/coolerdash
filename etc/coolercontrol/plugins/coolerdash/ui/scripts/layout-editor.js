@@ -10,7 +10,6 @@
             let activeScreen = 0;
             let selected = -1;
             let drag = null;
-            let confirmingScreenChange = false;
             let copiedWidget = null;
             const current = () => bank.items.find(item => item.id === bank.active_id);
             const currentScreen = () => current()?.screens[activeScreen];
@@ -109,7 +108,6 @@
                 selected = -1;
                 byId('screen_source').value = '';
                 clearScreenPreviews();
-                byId('delete_prompt').hidden = true;
                 byId('export_panel').hidden = true;
                 say('');
                 if (id && mode.value !== 'custom') {
@@ -308,18 +306,11 @@
                 addLayout({ ...current(), name: copyName(current().name) });
             });
             byId('delete').addEventListener('click', () => {
-                byId('delete_label').textContent = 'Delete “' + current().name + '”?';
-                byId('delete_prompt').hidden = false;
-                byId('cancel_delete').focus();
-            });
-            byId('cancel_delete').addEventListener('click', () => {
-                byId('delete_prompt').hidden = true;
-                byId('delete').focus();
-            });
-            byId('confirm_delete').addEventListener('click', () => {
+                if (drag || !current()) return;
                 bank.items = bank.items.filter(item => item.id !== bank.active_id);
                 renderLayoutList();
                 selectLayout('');
+                say('Layout removed from the draft. Apply to LCD to save the change.');
                 (byId('saved_layouts').firstElementChild || byId('new')).focus();
             });
             byId('name').addEventListener('change', event => {

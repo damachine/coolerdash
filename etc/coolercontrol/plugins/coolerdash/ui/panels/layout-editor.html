@@ -52,7 +52,7 @@
                                 <label class="form-group"><span class="form-label" id="custom_screen_source_label">Replace Screen 1 with</span>
                                     <select data-help="Choose a template or another screen to copy into the selected screen." class="form-control" id="custom_screen_source"></select>
                                 </label>
-                                <button data-help="Replace the selected screen with the chosen source." type="button" class="btn btn-secondary" id="custom_replace_screen" disabled>Replace Screen…</button>
+                                <button data-help="Replace the selected screen in your draft." type="button" class="btn btn-secondary" id="custom_replace_screen" disabled>Replace Screen</button>
                             </div>
                             <label class="form-group" id="custom_duration_group" hidden><span class="form-label" id="custom_duration_label">Screen 1 Duration (Seconds)</span>
                                 <input data-help="Set how long this screen stays on the LCD before switching." type="number" class="form-control" id="custom_duration" min="1" max="60" step="1" value="6">
@@ -65,7 +65,7 @@
                                 </select>
                             </label>
                             <div class="custom-actions">
-                                <button data-help="Remove the selected screen. Each layout needs at least one screen." type="button" class="btn btn-secondary" id="custom_remove_screen">Remove Screen…</button>
+                                <button data-help="Remove the selected screen from your draft. Each layout needs at least one screen." type="button" class="btn btn-secondary" id="custom_remove_screen">Remove Screen</button>
                             </div>
                         </div>
                     </div>
@@ -73,12 +73,7 @@
                         <h3 class="section-title">Layout actions</h3>
                         <div class="custom-actions">
                             <button data-help="Make an editable copy of this layout and all its screens." type="button" class="btn btn-secondary" id="custom_duplicate">Duplicate</button>
-                            <button data-help="Review the layout before removing it from the bank." type="button" class="btn btn-secondary" id="custom_delete">Delete</button>
-                        </div>
-                        <div class="custom-actions custom-options" id="custom_delete_prompt" hidden>
-                            <span id="custom_delete_label"></span>
-                            <button data-help="Keep this layout and close the confirmation." type="button" class="btn btn-secondary" id="custom_cancel_delete">Cancel</button>
-                            <button data-help="Remove this layout from the draft. Select Apply to LCD to keep the change." type="button" class="btn btn-secondary" id="custom_confirm_delete">Delete Layout</button>
+                            <button data-help="Remove this layout from the draft." type="button" class="btn btn-secondary" id="custom_delete">Delete Layout</button>
                         </div>
                         <div class="custom-options">
                             <label for="custom_template">Start from</label>

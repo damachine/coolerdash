@@ -56,8 +56,10 @@ contains one blank screen.
 
 Use **Add Screen** to create up to five screens in a layout. Select a numbered
 preview to edit that screen's widgets. Under **Replace Screen**, pick a
-template or copy another screen and click **Apply**. A template replaces the
-widgets. A screen copy includes the widgets and duration.
+template or another screen and click **Replace Screen**. A template replaces
+the widgets. A screen copy includes the widgets and duration. Replacing or
+removing a screen or deleting a layout edits the draft. **Apply to LCD**
+saves these changes.
 
 The LCD cycles through the screens in order. Set **Screen Duration** for
 each screen from 1 to 60 seconds. New screens start at 6 seconds. The layout

@@ -250,35 +250,16 @@
                 screenCards[activeScreen].button.focus({ preventScroll: true });
             });
 
-            function confirmScreenChange(action, description) {
-                const dialog = byId('screen_confirmation');
-                if (confirmingScreenChange) return Promise.resolve(false);
-                byId('confirm_title').textContent = action + ' Screen ' + (activeScreen + 1) + '?';
-                byId('confirm_scope').textContent = description + ' Select Apply to LCD to save the change.';
-                byId('confirm_screen_change').textContent = action + ' Screen';
-                dialog.returnValue = 'cancel';
-                dialog.showModal();
-                confirmingScreenChange = true;
-                return new Promise(resolve => {
-                    dialog.addEventListener('close', () => {
-                        confirmingScreenChange = false;
-                        resolve(dialog.returnValue === 'confirm');
-                    }, { once: true });
-                });
-            }
-
-            byId('remove_screen').addEventListener('click', async () => {
+            byId('remove_screen').addEventListener('click', () => {
                 const layout = current();
                 if (drag || !layout || layout.screens.length <= 1) return;
-                const target = currentScreen();
-                if (!await confirmScreenChange('Remove', 'This removes the screen and its widgets from your draft.')) return;
-                if (drag || current() !== layout || currentScreen() !== target || !isLayoutEditorOpen()) return;
                 layout.screens.splice(activeScreen, 1);
                 activeScreen = Math.min(activeScreen, layout.screens.length - 1);
                 selected = -1;
                 byId('screen_source').value = '';
                 clearScreenPreviews();
                 update();
+                say('Screen removed from the draft. Apply to LCD to save the change.');
                 screenCards[activeScreen].button.focus({ preventScroll: true });
             });
             byId('screen_source').addEventListener('change', event => {
@@ -292,9 +273,6 @@
                 if (!choice) return;
                 const [kind, id] = choice.split(':');
                 const target = currentScreen();
-                const replacementName = source.selectedOptions[0].textContent;
-                if (!await confirmScreenChange('Replace', 'This overwrites the selected screen in your draft with ' + replacementName + '.')) return;
-                if (drag || current() !== layout || currentScreen() !== target || source.value !== choice || !isLayoutEditorOpen()) return;
                 if (kind === 'template' && Object.hasOwn(templateNames, id)) {
                     try {
                         const replacement = await template(id);
@@ -319,7 +297,7 @@
                 source.value = '';
                 clearScreenPreview(screenCards[activeScreen]);
                 showSelectedPreview();
-                say('');
                 update();
+                say('Screen replaced in the draft. Apply to LCD to save the change.');
                 source.focus({ preventScroll: true });
             });
