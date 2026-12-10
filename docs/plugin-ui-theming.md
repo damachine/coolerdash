@@ -1,6 +1,9 @@
 # Plugin UI Theming
 
-The plugin UI adapts to CoolerControl's theme (dark/light) via CSS variables.
+The plugin UI follows CoolerControl's active palette via CSS variables.
+CoolerDash refreshes the palette when its window regains focus and every five
+seconds while the page is visible. This also covers theme changes made while
+the editor is open.
 
 ## CSS Variables
 

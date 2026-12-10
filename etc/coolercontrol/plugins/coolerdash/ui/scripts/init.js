@@ -39,6 +39,7 @@
 
                 populateForm(config);
                 settingsReady = true;
+                setupThemeSync();
                 document.getElementById('apply_config').disabled = false;
                 document.getElementById('restore_defaults').disabled = false;
                 setConfigActionStatus('');
