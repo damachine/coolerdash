@@ -46,7 +46,6 @@
                 const columns = automatic();
                 const boxes = columns ? activeBoxes() : null;
                 const targets = byId('targets');
-                targets.hidden = byId('oriented').checked;
                 targets.replaceChildren(...elements.flatMap((element, index) => {
                     const box = columns ? boxes?.[index] : element;
                     if (!box?.w || !box.h) return [];

@@ -178,7 +178,7 @@
                     try {
                         const config = buildConfig({ preview: true });
                         const layout = current();
-                        if (!byId('oriented').checked) config.display.orientation = 0;
+                        config.display.orientation = 0;
                         // Retain only the requests for the current set of screens.
                         const previous = previewRequests;
                         previewRequests = new Map();

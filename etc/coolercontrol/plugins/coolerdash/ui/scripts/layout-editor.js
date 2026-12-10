@@ -139,7 +139,6 @@
                 }
                 elements.push(element);
                 selected = elements.length - 1;
-                byId('oriented').checked = false;
                 say('');
                 update();
             }
@@ -218,12 +217,12 @@
             });
             const dragType = 'application/x-coolerdash-widget';
             screen.addEventListener('dragover', event => {
-                if (event.dataTransfer.types.includes(dragType) && !byId('oriented').checked)
+                if (event.dataTransfer.types.includes(dragType))
                     event.preventDefault();
             });
             screen.addEventListener('drop', event => {
                 const key = event.dataTransfer.getData(dragType);
-                if (byId('oriented').checked || (!portable(key) && !Object.hasOwn(labels, key))) return;
+                if (!portable(key) && !Object.hasOwn(labels, key)) return;
                 event.preventDefault();
                 addWidget(key, pointAt(event));
             });
@@ -356,12 +355,6 @@
                 focus?.focus({ preventScroll: true });
             }
             byId('remove').addEventListener('click', () => removeWidget(selected));
-            byId('actual').addEventListener('change', event => screen.classList.toggle('actual-pixels', event.target.checked));
-            byId('oriented').addEventListener('change', () => {
-                byId('preview_image').hidden = true;
-                renderTargets();
-                schedulePreview();
-            });
             byId('import').addEventListener('click', () => byId('file').click());
             byId('file').addEventListener('change', async event => {
                 const file = event.target.files[0];
