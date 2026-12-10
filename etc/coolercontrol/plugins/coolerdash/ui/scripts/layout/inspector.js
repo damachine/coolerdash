@@ -8,14 +8,16 @@
                 weight: 'Choose normal or bold text.',
                 align: 'Align the text within the widget.',
                 size: 'Set the text size in pixels on a 240-pixel display.',
-                min: 'Set the reading at which the gauge is empty.',
-                max: 'Set the reading at which the gauge is full.',
+                min: 'Set the bottom of the sensor range.',
+                max: 'Set the top of the sensor range.',
                 segments: 'Divide the gauge into sections. Use 1 for a solid gauge.',
                 ring_thickness: 'Set the stroke width in pixels on a 240-pixel display. Use 0 for automatic sizing.',
                 ring_start: 'Set where the ring begins. Use 0° for the top and 90° for the right.',
                 ring_sweep: 'Set the arc length. Use 360° for a full circle.',
                 fill_opacity: 'Set the opacity of the fill from 0 to 1. Use 0 for an outline.',
                 color: 'Set the color of this widget.',
+                icon: 'Choose a built-in icon.',
+                rotation: 'Turn the widget clockwise around its center.',
                 x: 'Set the distance from the left edge. The screen width is 1000 units.',
                 y: 'Set the distance from the top edge. The screen height is 1000 units.',
                 w: 'Set the widget width. The screen width is 1000 units.',
@@ -29,10 +31,11 @@
                 return labels[element.type];
             }
 
-            function positionTarget(target, element) {
+            function positionTarget(target, box, rotation = box.rotation || 0) {
                 Object.assign(target.style, {
-                    left: element.x / 10 + '%', top: element.y / 10 + '%',
-                    width: element.w / 10 + '%', height: element.h / 10 + '%'
+                    left: box.x / 10 + '%', top: box.y / 10 + '%',
+                    width: box.w / 10 + '%', height: box.h / 10 + '%',
+                    transform: rotation ? 'rotate(' + rotation + 'deg)' : ''
                 });
             }
 
@@ -56,7 +59,7 @@
                     target.setAttribute('aria-label', elementLabel(element));
                     target.setAttribute('aria-describedby', 'custom_keyboard_help');
                     target.setAttribute('aria-pressed', String(index === selected));
-                    positionTarget(target, box);
+                    positionTarget(target, box, element.column === -1 && columns ? 0 : element.rotation || 0);
                     if (index === selected) {
                         target.classList.add('selected');
                         target.style.zIndex = '1';
@@ -64,7 +67,10 @@
                             const handle = document.createElement('span');
                             handle.dataset.resize = 'true';
                             handle.setAttribute('aria-hidden', 'true');
-                            target.append(handle);
+                            const rotate = document.createElement('span');
+                            rotate.dataset.rotate = 'true';
+                            rotate.setAttribute('aria-hidden', 'true');
+                            target.append(handle, rotate);
                         }
                     }
                     return target;
@@ -170,6 +176,67 @@
                 if (select) setWidgetSensorOptions(select, select.value);
             }
 
+            function renderImagePicker(properties, element) {
+                const picker = document.createElement('input');
+                picker.type = 'file';
+                picker.hidden = true;
+                picker.accept = 'image/png,image/jpeg,image/gif,image/bmp,image/tiff,.tif,.tiff';
+                const choose = document.createElement('button');
+                choose.type = 'button';
+                choose.className = 'btn btn-secondary';
+                choose.textContent = element.image ? 'Replace Image' : 'Choose Image';
+                choose.addEventListener('click', () => picker.click());
+                const clear = document.createElement('button');
+                clear.type = 'button';
+                clear.className = 'btn btn-secondary';
+                clear.textContent = 'Clear Image';
+                clear.hidden = !element.image;
+                clear.addEventListener('click', () => {
+                    if (imageActionBusy) return;
+                    delete element.image;
+                    choose.textContent = 'Choose Image';
+                    clear.hidden = true;
+                    choose.focus();
+                    schedulePreview();
+                });
+                picker.addEventListener('change', async () => {
+                    const file = picker.files[0];
+                    picker.value = '';
+                    if (!file) return;
+                    if (imageActionBusy || configSaveInProgress) {
+                        say('Wait for the current action to finish.');
+                        return;
+                    }
+                    choose.disabled = clear.disabled = true;
+                    setImageActionBusy('widget', true);
+                    say('Importing image…');
+                    try {
+                        const result = await uploadImage(file, '/widget-image-import');
+                        if (!imageId(result.id)) throw new Error('Image import did not finish.');
+                        element.image = result.id;
+                        if (widget() === element) {
+                            if (choose.isConnected) {
+                                choose.textContent = 'Replace Image';
+                                clear.hidden = false;
+                            } else if (!drag) {
+                                renderProperties();
+                            }
+                        }
+                        say('Image imported. Select Apply to LCD to save the layout.');
+                        if (!drag) schedulePreview();
+                    } catch (error) {
+                        say('Import failed: ' + error.message);
+                    } finally {
+                        setImageActionBusy('widget', false);
+                        choose.disabled = clear.disabled = false;
+                    }
+                });
+                const row = document.createElement('div');
+                row.className = 'custom-actions';
+                row.append(choose, clear, picker);
+                properties.append(row);
+            }
+
             function renderProperties() {
                 const element = widget();
                 const properties = byId('properties');
@@ -192,7 +259,7 @@
                         if (key === 'grow') return String(Boolean(element.grow));
                         if (key === 'align') return element.align ?? 'auto';
                         if (key === 'weight') return element.weight ?? 'normal';
-                        return element[key] ?? (key === 'column' || key === 'fill_opacity' ? 0 : '');
+                        return element[key] ?? (['column', 'fill_opacity', 'rotation'].includes(key) ? 0 : '');
                     };
                     control.value = fieldValue();
                     control.dataset.property = key;
@@ -220,6 +287,7 @@
                             if (!cleaned.align) delete element.align;
                             if (!cleaned.weight) delete element.weight;
                             if (!cleaned.fill_opacity) delete element.fill_opacity;
+                            if (!cleaned.rotation) delete element.rotation;
                             Object.assign(element, cleaned);
                             control.value = fieldValue();
                             if (key === 'source' && gauge(element.type)) {
@@ -271,8 +339,14 @@
                         field(properties, 'Channel', 'channel', channel);
                     }
                 }
+                if (element.type === 'image') renderImagePicker(properties, element);
+                if (element.type === 'icon') {
+                    const select = document.createElement('select');
+                    for (const [id, title] of Object.entries(icons)) select.add(new Option(title, id));
+                    field(properties, 'Icon', 'icon', select);
+                }
                 if (typing(element.type)) {
-                    if (element.type !== 'clock')
+                    if (element.type === 'text' || element.type === 'value')
                         input(properties, element.type === 'value' ? 'Label' : 'Text', 'text', 'text', { maxLength: 96 });
                     const picker = document.createElement('div');
                     picker.className = 'font-picker';
@@ -307,7 +381,10 @@
                         input(advancedFields, title, key, 'number', { min, max });
                 if (element.type === 'frame' && (!automatic() || element.column !== -1))
                     input(advancedFields, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
-                input(properties, bound(element.type) ? 'Base Color' : 'Color', 'color', 'color');
+                if (element.type !== 'image')
+                    input(properties, bound(element.type) ? 'Base Color' : 'Color', 'color', 'color');
+                if (!automatic() || element.column !== -1)
+                    input(properties, 'Rotation (°)', 'rotation', 'number', { min: 0, max: 359 });
                 if (bound(element.type)) advancedFields.append(renderThresholds(element));
                 if (automatic()) {
                     const column = document.createElement('select');

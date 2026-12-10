@@ -86,6 +86,27 @@
             return btoa(binary);
         }
 
+        async function uploadImage(file, endpoint) {
+            if (file.size === 0 || file.size > 16 * 1024 * 1024)
+                throw new Error('Choose an image of at most 16 MiB.');
+            const key = await imageActionKey();
+            const begin = await imagePost(endpoint, key, { op: 'begin', size: file.size });
+            if (typeof begin.id !== 'string') throw new Error('Could not start image import');
+            const id = begin.id;
+            try {
+                const chunkSize = 256 * 1024;
+                for (let offset = 0; offset < file.size; offset += chunkSize) {
+                    const bytes = new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer());
+                    await imagePost(endpoint, key, { op: 'chunk', id, data: imageChunkBase64(bytes) });
+                }
+                return await imagePost(endpoint, key, { op: 'finish', id });
+            } catch (error) {
+                try { await imagePost(endpoint, key, { op: 'cancel', id }); }
+                catch (_) { /* A completed or discarded upload has no temporary data to cancel. */ }
+                throw error;
+            }
+        }
+
         function importBackgroundImage(input) {
             return importSelectedImage(input, 'background');
         }
@@ -104,21 +125,9 @@
                 return;
             }
             setImageActionBusy(kind, true, 'Importing image…');
-            var key, id;
             var endpoint = kind === 'background' ? '/background-import' : '/shutdown-import';
             try {
-                key = await imageActionKey();
-                var begin = await imagePost(endpoint, key, { op: 'begin', size: file.size });
-                if (typeof begin.id !== 'string') throw new Error('Could not start image import');
-                id = begin.id;
-                var chunkSize = 256 * 1024;
-                for (var offset = 0; offset < file.size; offset += chunkSize) {
-                    var bytes = new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer());
-                    await imagePost(endpoint, key, {
-                        op: 'chunk', id: id, data: imageChunkBase64(bytes)
-                    });
-                }
-                var result = await imagePost(endpoint, key, { op: 'finish', id: id });
+                var result = await uploadImage(file, endpoint);
                 if (typeof result.path !== 'string') throw new Error('Image import did not finish');
                 document.getElementById(kind + '_image_path').value = result.path;
                 updateSelectedImagePreview(kind);
@@ -127,10 +136,6 @@
                     'Image imported. Select Apply to LCD to use it ' +
                     (kind === 'background' ? 'as the background.' : 'at shutdown.'));
             } catch (error) {
-                if (key && id) {
-                    try { await imagePost(endpoint, key, { op: 'cancel', id: id }); }
-                    catch (_) { /* The old image remains installed. */ }
-                }
                 setImageActionBusy(kind, false, 'Import failed: ' + error.message);
             }
         }

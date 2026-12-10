@@ -69,6 +69,17 @@ Add a **Clock** widget to any screen to show the local time in HH:MM.
 Move and style it like a text widget. To add a clock to a built-in design,
 choose **Edit as Custom Layout** and add the widget to the copy.
 
+**Date** shows the local date in YYYY-MM-DD. **Icon** offers a chip, fan,
+droplet, or power symbol. Use **Choose Image** on an **Image** widget to
+import a local file up to 16 MiB. The image fits inside the widget and keeps
+its aspect ratio. An animated file uses its first frame as a widget.
+
+**Sensor Chart** plots up to 60 recent samples for its assigned sensor or
+channel. Set its range under **Advanced settings**. The daemon samples
+at most once a second using its existing display updates, including for
+screens outside the current rotation slot. Missing samples leave gaps.
+The history starts fresh when CoolerDash starts or reloads its display.
+
 Under **Arrangement**, choose **Automatic Columns** to let the LCD place
 widgets in two columns. Move a widget by changing its column or using
 **Move Up** and **Move Down**. Set its preferred height or let it fill the
@@ -79,6 +90,9 @@ Square** by default.
 
 Click a widget to add it in the center, or drag it from the palette onto the
 display. Drag a widget to move it and use its corner handle to resize it.
+Drag its round handle to rotate it in a Free or Centered Square layout.
+Use **Rotation (°)** in the inspector to enter an exact angle in any
+arrangement. The divider between automatic columns keeps its orientation.
 You can also edit its coordinates and size in the inspector or use the arrow
 keys once the widget has focus. Hold Shift to move in larger steps or Alt to
 resize. In Automatic Columns, Up and Down reorder widgets within a column.
@@ -109,8 +123,10 @@ apply it to the LCD. **Export JSON** shows the selected layout with its colors
 and widgets. In CoolerControl, copy the JSON into a `.json` file to share it.
 Imported layouts appear as new entries. Built-in temperature, processor load,
 power, and RAM sources keep their bindings. Assign any device-specific sources
-again after import. Background images and GIFs come from the local background
-setting. Resetting plugin settings keeps saved layouts and selects Dual.
+again after import. An image widget references a local file. When sharing
+the JSON with another installation, share the image separately and select
+it in the imported widget. Background images and GIFs come from the local
+background setting. Resetting plugin settings keeps saved layouts and selects Dual.
 
 ## Display Elements
 

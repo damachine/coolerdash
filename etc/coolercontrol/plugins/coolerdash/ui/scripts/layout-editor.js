@@ -136,7 +136,11 @@
             function addWidget(key, point = { x: 500, y: 500 }) {
                 const source = portable(key) ? key : '';
                 const type = source ? 'value' : key;
-                const [w, h] = { ring: [500, 500], frame: [420, 220], bar: [420, 70] }[type] || [520, 150];
+                const sizes = {
+                    ring: [500, 500], frame: [420, 220], bar: [420, 70],
+                    image: [440, 440], icon: [180, 180], chart: [620, 280]
+                };
+                const [w, h] = sizes[type] || [520, 150];
                 const element = make(type, clamp(point.x - w / 2, 0, grid - w),
                     clamp(point.y - h / 2, 0, grid - h), w, h);
                 if (automatic()) element.column = point.x > grid / 2 ? 1 : 0;
@@ -169,6 +173,25 @@
                 (screen.querySelector('.selected') || screen).focus({ preventScroll: true });
             }
 
+            const pointerAngle = (event, center) =>
+                Math.atan2(event.clientY - center.y, event.clientX - center.x);
+
+            function resizeRotatedWidget(element, origin, dx, dy, area) {
+                const angle = origin.rotation * Math.PI / 180;
+                const cos = Math.cos(angle), sin = Math.sin(angle);
+                const sx = area.width / grid, sy = area.height / grid;
+                const width = Math.round(origin.w + dx * cos + dy * sy / sx * sin);
+                const height = Math.round(origin.h + dy * cos - dx * sx / sy * sin);
+                element.w = clamp(width, 20, grid);
+                element.h = clamp(height, 20, grid);
+                // Keep the rotated top-left corner fixed until a layout boundary is reached.
+                const dw = element.w - origin.w, dh = element.h - origin.h;
+                element.x = clamp(Math.round(origin.x + ((cos - 1) * dw - sin * dh * sy / sx) / 2),
+                    0, grid - element.w);
+                element.y = clamp(Math.round(origin.y + ((cos - 1) * dh + sin * dw * sx / sy) / 2),
+                    0, grid - element.h);
+            }
+
             function pasteWidget(source, index) {
                 const element = cloneConfig(source);
                 if (automatic()) {
@@ -189,7 +212,14 @@
                 const target = event.target.closest('[data-widget]');
                 if (automatic() || drag || event.button !== 0 || !target) return;
                 selected = Number(target.dataset.widget);
-                drag = { pointer: event.pointerId, point: pointAt(event), origin: { ...widget() },
+                const origin = { rotation: 0, ...widget() };
+                const area = byId('targets').getBoundingClientRect();
+                const center = {
+                    x: area.left + (origin.x + origin.w / 2) * area.width / grid,
+                    y: area.top + (origin.y + origin.h / 2) * area.height / grid
+                };
+                drag = { pointer: event.pointerId, point: pointAt(event), origin, area, center,
+                    angle: pointerAngle(event, center), rotate: event.target.hasAttribute('data-rotate'),
                     resize: event.target.hasAttribute('data-resize') };
                 screen.setPointerCapture(event.pointerId);
                 screen.classList.add('dragging');
@@ -199,7 +229,15 @@
             screen.addEventListener('pointermove', event => {
                 if (drag?.pointer !== event.pointerId) return;
                 const point = pointAt(event);
-                moveElement(widget(), drag.origin, point.x - drag.point.x, point.y - drag.point.y, drag.resize);
+                const dx = point.x - drag.point.x, dy = point.y - drag.point.y;
+                if (drag.rotate) {
+                    const delta = (pointerAngle(event, drag.center) - drag.angle) * 180 / Math.PI;
+                    widget().rotation = (Math.round(drag.origin.rotation + delta) + 720) % 360;
+                } else if (drag.resize && drag.origin.rotation) {
+                    resizeRotatedWidget(widget(), drag.origin, dx, dy, drag.area);
+                } else {
+                    moveElement(widget(), drag.origin, dx, dy, drag.resize);
+                }
                 positionTarget(screen.querySelector('.selected'), widget());
             });
             function endDrag(event) {

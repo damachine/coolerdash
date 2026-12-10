@@ -22,10 +22,15 @@
                 value: { label: 'Sensor Value', font: true, source: true },
                 text: { label: 'Text', font: true },
                 clock: { label: 'Clock', font: true },
+                date: { label: 'Date', font: true },
+                image: { label: 'Image' }, icon: { label: 'Icon' },
                 bar: { label: 'Bar', source: true, range: true },
                 ring: { label: 'Ring', source: true, range: true },
+                chart: { label: 'Sensor Chart', source: true, range: true },
                 frame: { label: 'Frame' }
             };
+            const icons = { chip: 'Chip', fan: 'Fan', droplet: 'Droplet', power: 'Power' };
+            const imageId = value => typeof value === 'string' && value.length === 32 && /^[0-9a-f]{32}$/.test(value);
             const labels = Object.fromEntries(Object.entries(widgetTypes).map(([key, type]) => [key, type.label]));
             const textAlignments = { auto: 'Automatic', left: 'Left', center: 'Center', right: 'Right' };
             const ringFields = [
@@ -71,6 +76,20 @@
                     throw new Error('Invalid widget type, position, size, or color.');
                 const { type, x, y, w, h } = input;
                 const result = { type, x, y, w, h, color: input.color };
+                if (input.rotation !== undefined) {
+                    if (!integer(input.rotation, 0, 359))
+                        throw new Error('Enter a rotation from 0 to 359 degrees.');
+                    if (input.rotation) result.rotation = input.rotation;
+                }
+                if (type === 'image' && input.image !== undefined) {
+                    if (!imageId(input.image)) throw new Error('Invalid local image reference.');
+                    result.image = input.image;
+                }
+                if (type === 'icon') {
+                    if (typeof input.icon !== 'string' || !Object.hasOwn(icons, input.icon))
+                        throw new Error('Invalid icon.');
+                    result.icon = input.icon;
+                }
                 if (input.column !== undefined) {
                     if (!integer(input.column, type === 'frame' ? -1 : 0, 1))
                         throw new Error('Invalid widget column.');
@@ -97,7 +116,7 @@
                             throw new Error('Invalid text alignment.');
                         if (input.align !== 'auto') result.align = input.align;
                     }
-                    if (type !== 'clock') {
+                    if (type === 'text' || type === 'value') {
                         if (!string(input.text, 96)) throw new Error('Invalid widget text.');
                         result.text = input.text;
                     }
@@ -179,6 +198,7 @@
                 const element = { type, x, y, w, h, color: '#e9f1ff' };
                 if (typing(type)) Object.assign(element, { size: 22, font: FACTORY_DEFAULTS.font.face });
                 if (type === 'value' || type === 'text') element.text = type === 'text' ? 'Text' : '';
+                if (type === 'icon') element.icon = 'chip';
                 if (bound(type)) element.source = 'cpu';
                 if (gauge(type)) Object.assign(element, { min: 0, max: 100, color: '#64dacc' });
                 if (type === 'bar') element.segments = 1;
