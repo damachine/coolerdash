@@ -18,6 +18,13 @@ typedef struct
     double font_size;
 } SlotValueLayout;
 
+typedef enum
+{
+    SLOT_VALUE_TOP,
+    SLOT_VALUE_BOTTOM,
+    SLOT_VALUE_CENTER
+} SlotValueAlignment;
+
 /** @brief Proportionally fit text into a box by changing only its font size. */
 double fit_text_font_size(cairo_t *cr, const char *text,
                           double preferred_size, double max_width,
@@ -47,7 +54,7 @@ void layout_and_render_slot_value(cairo_t *cr,
                                   const char *slot_value,
                                   float temp_value, double box_x,
                                   double box_y, double box_width,
-                                  double box_height, int align_bottom,
+                                  double box_height, SlotValueAlignment alignment,
                                   int draw_output,
                                   SlotValueLayout *layout);
 

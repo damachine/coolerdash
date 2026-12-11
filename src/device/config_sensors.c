@@ -111,6 +111,8 @@ static void validate_sensor_slots(Config *config)
     int reset_needed = 0;
 
     const int dual = strcmp(config->display_mode, "dual") == 0;
+    if (dual)
+        SAFE_STRCPY(config->sensor_slot_2, "none");
     char *slots[] = {config->sensor_slot_1, config->sensor_slot_2, config->sensor_slot_3};
     const char *defaults[] = {"cpu", dual ? "none" : "gpu", dual ? "gpu" : "none"};
     for (int i = 0; i < 3; i++)
@@ -126,12 +128,12 @@ static void validate_sensor_slots(Config *config)
     for (int i = 0; i < 3; i++)
     {
         if (!slot_is_active_str(slots[i]))
-            continue; // Skip "none" slots
+            continue;
 
         for (int j = i + 1; j < 3; j++)
         {
             if (!slot_is_active_str(slots[j]))
-                continue; // Skip "none" slots
+                continue;
 
             if (strcmp(slots[i], slots[j]) == 0)
             {

@@ -80,9 +80,13 @@ With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdow
 | `brightness` | `80` | LCD brightness 0–100% |
 | `orientation` | `0` | Clockwise software rotation, whole degrees `0`–`359`. CoolerControl receives `0`. The complete frame, including background images, rotates and fits the LCD; uncovered corners use the background color. Existing quarter-turn values remain valid. |
 | `tty_icon` | `large` | Prompt icon in TTY mode. Choose `large`, `small`, or `off`. |
+| `dual_show_bars` | `true` | Enables the bars between the two readings in Dual. Set to `false` to give the readings more space. |
 | `circle_switch_interval` | `8` | Screen rotation interval in Circle (Bars) and Circle (Rings) (1–60s) |
 | `content_scale_factor` | `0.98` | Safe area percentage (0.5–1.0) |
 | `sensor_slot_1/2/3` | `cpu`/`none`/`gpu` in Dual | Sensor assignment per slot. Set all visible slots to `none` for a background-only display. |
+
+In Dual, slots 1 and 3 supply the upper and lower readings. The UI's
+**Slot 2 · Center Bar** switch controls `dual_show_bars`.
 
 The built-in element sets follow the [display mode defaults](display-modes.md#display-elements).
 CoolerDash loads older files with element switches and uses the fixed element

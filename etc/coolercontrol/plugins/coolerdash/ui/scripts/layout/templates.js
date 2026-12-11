@@ -151,6 +151,7 @@
                         gpu: document.getElementById('sensor_slot_3').value
                     } : null;
                     const sensors = copyCurrent ? collectSensorConfigsFromDOM() : {};
+                    const showBars = !copyCurrent || document.getElementById('dual_show_bars').value === '1';
                     const layout = await loadPreset(id);
                     const screen = layout.screens[0];
                     const elements = [];
@@ -169,7 +170,7 @@
                         value.color = valueColor;
                         value.source = slot;
                         elements.push(label, value);
-                        if (bar) elements.push(copySensorBar(bar, slot, sensor));
+                        if (bar && showBars) elements.push(copySensorBar(bar, slot, sensor));
                     }
                     screen.elements = elements;
                     layout.background = background;

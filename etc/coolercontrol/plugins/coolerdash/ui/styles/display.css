@@ -22,6 +22,7 @@
         [id^="legacy_"][hidden] { display: none; }
         #custom_text_settings[hidden], #text_settings[hidden],
         #text_settings [hidden] { display: none; }
+        #dual_bars_group[hidden] { display: none; }
         #custom_layout_editor > * { min-width: 0; }
         .custom-bank { grid-area: layouts; }
         .custom-widgets { grid-area: widgets; }

@@ -246,6 +246,10 @@ static void load_display_from_json(json_t *root, Config *config)
     else if (tty_icon && strcmp(tty_icon, "off") == 0)
         config->tty_icon = TTY_ICON_OFF;
 
+    const json_t *dual_bars = json_object_get(display, "dual_show_bars");
+    if (json_is_boolean(dual_bars) || json_is_integer(dual_bars))
+        config->dual_show_bars = json_is_true(dual_bars) || json_integer_value(dual_bars) != 0;
+
     json_t *circle_layout = json_object_get(display, "circle_layout");
     if (json_is_string(circle_layout))
         SAFE_STRCPY(config->circle_layout, json_string_value(circle_layout));
@@ -363,6 +367,7 @@ static void init_config(Config *config)
     memset(config, 0, sizeof(Config));
     /* Brightness accepts zero, so initialize its default before JSON loading. */
     config->lcd_brightness = 80;
+    config->dual_show_bars = 1;
     config_init_style(config);
 }
 

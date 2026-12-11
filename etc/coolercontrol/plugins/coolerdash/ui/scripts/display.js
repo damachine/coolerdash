@@ -256,7 +256,7 @@
             var color = document.getElementById('color_display_background').value || '#000000';
             document.getElementById('mode_preview_frame').setAttribute('fill', color);
             var descriptions = {
-                dual: 'Two sensors stacked vertically.',
+                dual: 'Two sensor readings with optional bars.',
                 split: 'Two sensor columns; visible values share the available space.',
                 circle: 'One sensor at a time; sensors alternate on the device.',
                 terminal: 'Temperatures, processor load, power and RAM.',
@@ -299,6 +299,7 @@
 
         function toggleDisplayModeFields() {
             var mode = document.getElementById('display_mode').value;
+            var isDual = mode === 'dual';
             var isCircle = mode === 'circle';
             var isSplit = mode === 'split';
             var isCustom = mode === 'custom';
@@ -324,14 +325,15 @@
             if (!isCustom) document.getElementById('custom_template').value = mode;
             document.getElementById('circle_interval_group').style.display = isCircle || isCircleRings ? 'block' : 'none';
             document.getElementById('circle_layout_group').style.display = isCircle ? 'block' : 'none';
-            sensorGrid.classList.toggle('grid-3', isCircle);
-            sensorGrid.classList.toggle('grid-2', !isCircle);
+            sensorGrid.classList.toggle('grid-3', isCircle || isDual);
+            sensorGrid.classList.toggle('grid-2', !isCircle && !isDual);
             var slot1Group = document.getElementById('sensor_slot_1_group');
             var midSlotGroup = document.getElementById('sensor_slot_2_group');
             var slot3Group = document.getElementById('sensor_slot_3_group');
             var midBarHeightGroup = document.getElementById('bar_height_2_group');
             if (slot1Group) slot1Group.style.display = 'block';
             if (midSlotGroup) midSlotGroup.style.display = (isCircle || isSplit) ? 'block' : 'none';
+            document.getElementById('dual_bars_group').hidden = !isDual;
             if (slot3Group) slot3Group.style.display = isSplit ? 'none' : 'block';
             if (midBarHeightGroup) midBarHeightGroup.style.display = isCircle ? 'block' : 'none';
             var barControls = document.querySelectorAll('.bar-mode-only');

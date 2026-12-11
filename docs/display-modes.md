@@ -140,7 +140,7 @@ background setting. Resetting plugin settings keeps saved layouts and selects Du
 
 ## Display Elements
 
-- **Dual** shows a temperature bar for each sensor.
+- **Dual** shows bars for the two readings when **Slot 2 · Center Bar** is on.
 - **Split** shows load, power, and a split sensor ring. Each half uses
   one of the visible sensors. Temperatures stay white so the ring carries the
   threshold colors. The ring follows the display outline. Set its thickness
@@ -185,6 +185,9 @@ The TTY renderer takes its rows, sensor bindings, and bars from the same
 
 Dual stacks two sensor rows vertically. The built-in renderer fits the text
 and bars to the LCD and applies the sensor thresholds.
+Slots 1 and 3 supply the upper and lower readings. **Slot 2 · Center Bar**
+turns their bars on or off. With the bars off, the renderer uses the extra
+space for the readings.
 
 Select **Edit as Custom Layout** to copy the rows from `presets.json` with
 their configured sensors, labels, font, and text colors. The copy uses
@@ -193,11 +196,10 @@ and threshold colors. You can edit them in the Custom Layout inspector.
 
 ```
 ┌────────────────────────────┐
-│     CPU: 45°    GPU: 52°   │
-│     ┌─────┐     ┌─────┐   │
-│     │█████│     │██████│   │
-│     └─────┘     └─────┘   │
-│      CPU         GPU       │
+│          CPU 45°           │
+│   [██████████          ]   │
+│   [████████████        ]   │
+│          GPU 52°           │
 └────────────────────────────┘
 ```
 

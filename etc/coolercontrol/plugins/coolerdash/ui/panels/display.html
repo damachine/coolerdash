@@ -48,7 +48,7 @@
                             <image id="mode_preview_rendered" x="7" y="7" width="226" height="226" preserveAspectRatio="xMidYMid meet" clip-path="url(#preview_screen_clip)" style="display: none;"/>
                         </svg>
                         <figcaption>
-                            <span id="mode_preview_description" class="form-hint">Two sensors stacked vertically.</span>
+                            <span id="mode_preview_description" class="form-hint">Two sensor readings with optional bars.</span>
                             <span id="render_preview_status" class="form-hint" role="status">Loading Cairo preview&hellip;</span>
                             <span id="display_device_status" class="form-hint" role="status">Detecting LCD…</span>
                         </figcaption>
@@ -72,13 +72,21 @@
                             <div class="form-group" id="sensor_slot_2_group">
                                 <label for="sensor_slot_2" class="form-label" id="sensor_slot_2_label">Slot 2</label>
                                 <span class="form-hint" id="sensor_slot_2_hint">Default: GPU in Circle (Bars)</span>
-                                <select data-help="Choose the second sensor. In Split mode, it appears on the right." name="display.sensor_slot_2" id="sensor_slot_2" aria-describedby="sensor_slot_2_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                                <select data-help="Choose the right sensor in Split or the second sensor in Circle (Bars)." name="display.sensor_slot_2" id="sensor_slot_2" aria-describedby="sensor_slot_2_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                                     <optgroup label="Standard">
                                         <option value="cpu">CPU</option>
                                         <option value="gpu">GPU</option>
                                         <option value="liquid">Liquid</option>
                                         <option value="none">None</option>
                                     </optgroup>
+                                </select>
+                            </div>
+
+                            <div class="form-group" id="dual_bars_group" hidden>
+                                <label for="dual_show_bars" class="form-label">Slot 2 · Center Bar</label>
+                                <select id="dual_show_bars" name="display.dual_show_bars" class="form-control" data-help="Show the bars for slots 1 and 3. Off gives their readings more space.">
+                                    <option value="1">On</option>
+                                    <option value="0">Off</option>
                                 </select>
                             </div>
 

@@ -307,7 +307,8 @@
 
             // Keep the fixed element settings explicit for older daemons.
             var displayInput = config.display || {};
-            ['dual_show_bars', 'split_show_load', 'split_show_watts', 'split_show_rpm',
+            merged.display.dual_show_bars = merged.display.dual_show_bars !== false && merged.display.dual_show_bars !== 0;
+            ['split_show_load', 'split_show_watts', 'split_show_rpm',
              'circle_show_load', 'circle_show_rpm', 'circle_show_watts',
              'circle_show_frequency', 'circle_show_bar'].forEach(function (key) {
                 merged.display[key] = FACTORY_DEFAULTS.display[key];

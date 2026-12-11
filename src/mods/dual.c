@@ -119,7 +119,7 @@ static int calculate_dual_layout(const Config *config,
         row->align_bottom = i == DUAL_UP;
         row->bar_width = params->safe_bar_width;
         row->bar_x = (int)lround(params->safe_content_margin);
-        row->show_bar = dual_preset_rows[i].bar != NULL;
+        row->show_bar = config->dual_show_bars && dual_preset_rows[i].bar != NULL;
         row->bar_height = row->show_bar
                               ? (uint16_t)get_scaled_slot_bar_height(config, params, slot_numbers[i])
                               : 0;
@@ -164,9 +164,9 @@ static int calculate_dual_layout(const Config *config,
                              &row->bar_x, &row->bar_width);
 
         double gap = label_spacing;
-        if (sensor && sensor->value_to_bar_gap > 0.0f)
+        if (row->show_bar && sensor && sensor->value_to_bar_gap > 0.0f)
             gap = fmax(gap, geometry.height * (sensor->value_to_bar_gap / 100.0));
-        if (sensor && sensor->label_to_bar_gap > 0.0f)
+        if (row->show_bar && sensor && sensor->label_to_bar_gap > 0.0f)
             gap = fmax(gap, geometry.height * (sensor->label_to_bar_gap / 100.0));
 
         if (row->align_bottom)
@@ -178,6 +178,12 @@ static int calculate_dual_layout(const Config *config,
         {
             row->box_y = row->bar_y + row->bar_height + gap;
             row->box_height = fmax(0.0, geometry.bottom - row->box_y);
+        }
+        if (!config->dual_show_bars && rows[DUAL_UP].active != rows[DUAL_DOWN].active)
+        {
+            row->box_y = geometry.top;
+            row->box_height = geometry.height;
+            row->align_bottom = 1;
         }
     }
 
@@ -275,6 +281,29 @@ static void draw_dual_bar(cairo_t *cr, const Config *config,
     draw_temperature_bar(cr, config, params, &box, fill_width, &row->bar_color, BAR_ROUNDED_FILL);
 }
 
+static void draw_dual_without_bar(cairo_t *cr, const Config *config, const monitor_sensor_data_t *data,
+                                  const ScalingParams *params, const DualRow *row)
+{
+    const double label_height = row->box_height * 0.16;
+    const double value_height = row->box_height - label_height;
+    const double label_y = row->box_y + (row->align_bottom ? 0 : value_height);
+    const double value_y = row->box_y + (row->align_bottom ? label_height : 0);
+    double x, width;
+    calculate_safe_region_bounds(params, value_y + value_height * 0.08, value_height * 0.84,
+                                 0.98, row->bar_x, row->bar_width, &x, &width);
+    SlotValueLayout value = {0};
+    set_cairo_color(cr, &config->font_color_temp);
+    layout_and_render_slot_value(cr, data, config, params, row->slot, row->temperature,
+                                 x, value_y, width, value_height, SLOT_VALUE_CENTER, 1, &value);
+    calculate_safe_region_bounds(params, label_y, label_height, 0.94,
+                                 row->bar_x, row->bar_width, &x, &width);
+    const double label_x = x + width / 2.0 + get_scaled_label_offset_x(config, params);
+    const double label_center_y = label_y + label_height / 2.0 + get_scaled_label_offset_y(config, params);
+    render_centered_text(cr, row->label, label_x, label_center_y,
+                         value.font_size * row->label_to_value_ratio, width, label_height,
+                         &config->font_color_label);
+}
+
 int paint_dual_overlay(cairo_t *cr, const Config *config,
                         const monitor_sensor_data_t *data,
                         const ScalingParams *params)
@@ -294,6 +323,14 @@ int paint_dual_overlay(cairo_t *cr, const Config *config,
     const char *face = config->font_face[0]
                            ? config->font_face : dual_preset_rows[DUAL_UP].value->font_face;
     cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_BOLD);
+    if (!config->dual_show_bars)
+    {
+        for (int i = 0; i < DUAL_ROW_COUNT; i++)
+            if (rows[i].active && rows[i].box_height > 0)
+                draw_dual_without_bar(cr, config, data, params, &rows[i]);
+        return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
+    }
+
     cairo_set_font_size(cr, config->font_size_temp);
     set_cairo_color(cr, &config->font_color_temp);
     for (int i = 0; i < DUAL_ROW_COUNT; i++)

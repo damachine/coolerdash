@@ -137,7 +137,7 @@ void layout_and_render_slot_value(cairo_t *cr,
                                   const char *slot_value,
                                   float temp_value, double box_x,
                                   double box_y, double box_width,
-                                  double box_height, int align_bottom,
+                                  double box_height, SlotValueAlignment alignment,
                                   int draw_output,
                                   SlotValueLayout *layout)
 {
@@ -234,17 +234,20 @@ void layout_and_render_slot_value(cairo_t *cr,
     const double maximum_left =
         fmax(minimum_left,
              box_x + box_width - right_margin - metrics.width);
-    const double block_left =
-        clamp_double(requested_right - metrics.width,
-                     minimum_left, maximum_left);
+    const double requested_left = alignment == SLOT_VALUE_CENTER
+        ? box_x + (box_width - metrics.width) / 2.0 + offset_x
+        : requested_right - metrics.width;
+    const double block_left = clamp_double(requested_left, minimum_left, maximum_left);
 
     double block_top;
-    if (align_bottom)
+    if (alignment == SLOT_VALUE_BOTTOM)
     {
         const double ink_bottom =
             box_y + box_height - inner_padding_y + offset_y;
         block_top = ink_bottom - metrics.height;
     }
+    else if (alignment == SLOT_VALUE_CENTER)
+        block_top = box_y + (box_height - metrics.height) / 2.0 + offset_y;
     else
     {
         block_top = box_y + inner_padding_y + offset_y;

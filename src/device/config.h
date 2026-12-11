@@ -104,6 +104,7 @@ typedef struct Config
     uint8_t lcd_brightness;
     uint16_t display_rotation; // Clockwise software rotation, 0..359 degrees
     TtyIcon tty_icon;
+    int dual_show_bars;
     char display_mode[16];
     CustomLayout custom_layout;
     char display_background_image_fit[16];
