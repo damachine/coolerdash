@@ -182,7 +182,8 @@ static int load_custom_element(json_t *object, CustomElement *element)
         const char *weight_name = weight ? json_string_value(weight) : "normal";
         if (!font || font[strspn(font, " ")] == '\0' ||
             !weight_name || (strcmp(weight_name, "normal") != 0 && strcmp(weight_name, "bold") != 0) ||
-            !custom_integer(object, "size", 8, 120, &element->font_size) ||
+            !custom_integer(object, "size", 0, 120, &element->font_size) ||
+            (element->font_size > 0 && element->font_size < 8) ||
             !load_text_alignment(object, &element->align))
             return 0;
         SAFE_STRCPY(element->font_face, layout_font_family(font));

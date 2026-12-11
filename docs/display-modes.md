@@ -93,6 +93,10 @@ Square** by default.
 
 Click a widget to add it in the center, or drag it from the palette onto the
 display. Drag a widget to move it and use its corner handle to resize it.
+The preview shows the selected widget's X, Y, width and height in layout
+units and updates them while you drag. **Snap to edges and centers** aligns
+the widget with the layout area or nearby widgets. A guide shows the snap
+position. Turn snapping off for free dragging.
 Drag its round handle to rotate it in a Free or Centered Square layout.
 Use **Rotation (°)** in the inspector to enter an exact angle in any
 arrangement. The divider between automatic columns keeps its orientation.
@@ -112,7 +116,10 @@ readings. The editor fits the upright preview to the available space. The
 **Display** tab previews the configured LCD rotation.
 
 Use **Text Alignment** to place a text, value, or clock widget's content at
-the left, center, or right of its box. **Font Weight** offers **Normal** or
+the left, center, or right of its box. New text widgets fit their box by
+default. Set **Font size** to 0 for automatic sizing or enter a size at
+240 × 240. Resizing a widget scales an explicit size with the box.
+**Font Weight** offers **Normal** or
 **Bold**. Circle (Rings) copies start with **Bold**.
 
 Use **Add Threshold** on a sensor value, bar, or ring to set up to three

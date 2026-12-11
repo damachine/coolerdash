@@ -89,14 +89,14 @@ static void paint_element_text(cairo_t *cr, const Config *config,
     else
         snprintf(text, sizeof(text), "%s", element->text);
 
-    double size = element->font_size * scale;
+    const double size = element->font_size ? element->font_size * scale : 64.0;
     cairo_set_font_size(cr, size);
     cairo_text_extents_t ink;
     cairo_text_extents(cr, text, &ink);
     if (ink.width <= 0 || ink.height <= 0)
         return;
-    const double fit = fmin(1.0, fmin(width * 0.96 / ink.width, height * 0.92 / ink.height));
-    if (fit < 1.0)
+    const double fit = fmin(width * 0.96 / ink.width, height * 0.92 / ink.height);
+    if (!element->font_size || fit < 1.0)
     {
         cairo_set_font_size(cr, size * fit);
         cairo_text_extents(cr, text, &ink);

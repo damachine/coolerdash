@@ -92,8 +92,23 @@
             position: absolute; inset: 0; width: 100%; height: 100%;
             pointer-events: none; user-select: none;
         }
-        .custom-screen.dragging img { opacity: 0.6; }
+        .custom-preview-controls {
+            display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px;
+            align-items: center; padding: 6px 0;
+        }
+        .custom-preview-controls label { font-size: 13px; }
+        #custom_coordinates { font-variant-numeric: tabular-nums; }
         #custom_targets { position: absolute; inset: 0; }
+        #custom_targets::before, #custom_targets::after {
+            position: absolute; pointer-events: none; z-index: 2;
+            background: rgb(var(--accent)); box-shadow: 0 0 0 1px rgb(var(--bg-one) / 0.8);
+        }
+        #custom_targets::before {
+            content: var(--snap-x-guide, none); inset: 0 auto 0 var(--snap-x, 0); width: 1px;
+        }
+        #custom_targets::after {
+            content: var(--snap-y-guide, none); inset: var(--snap-y, 0) 0 auto; height: 1px;
+        }
         .custom-target {
             position: absolute; display: block; background: none; cursor: move;
             border: 1px solid transparent; padding: 0; color: white;
@@ -102,6 +117,7 @@
         .custom-target:hover, .custom-target:focus-visible, .custom-target.selected {
             border-color: rgb(var(--accent)); box-shadow: 0 0 0 1px rgb(var(--text-color));
         }
+        .custom-target.selected { z-index: 1; }
         .custom-target [data-resize] {
             position: absolute; bottom: -1px; right: -1px; width: 12px; height: 12px;
             background: rgb(var(--accent)); cursor: nwse-resize;

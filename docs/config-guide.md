@@ -117,6 +117,7 @@ falls back to Split.
 
 The coordinates use a 0–1000 scale relative to the LCD's width and height.
 Later elements draw over earlier ones. The font size is in pixels at 240 px.
+Use `size: 0` to fit text to the widget, or a size from 8 to 120.
 Set `font` on a value, text, clock, or date widget to a system font family. The
 aliases `sans` and `mono` select the system's default sans-serif and monospace
 families. If a named family is unavailable, the system selects a fallback.

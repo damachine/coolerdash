@@ -1,5 +1,6 @@
             let previewTimer;
             let previewGeneration = 0;
+            let dragPreviewPending = false;
             let previewRequests = new Map();
             let nativeSize = { width: 240, height: 240 };
 
@@ -108,6 +109,7 @@
             function update() {
                 const layout = mode.value === 'custom' ? current() : null;
                 screen.classList.toggle('columns', automatic());
+                byId('snap_group').hidden = automatic();
                 byId('pick_layout').hidden = Boolean(layout) || !bank.items.length;
                 for (const button of byId('saved_layouts').children)
                     button.setAttribute('aria-pressed', String(button.dataset.layoutId === layout?.id));
@@ -174,6 +176,34 @@
                     paths: { image_background: config.paths.image_background },
                     custom_layouts: { active_id: item.id, items: [item] }
                 });
+            }
+
+            function scheduleDragPreview() {
+                drag.previewDirty = true;
+                if (dragPreviewPending) return;
+                dragPreviewPending = true;
+                setTimeout(async () => {
+                    const active = drag;
+                    try {
+                        if (!active?.previewDirty || !isLayoutEditorOpen()) return;
+                        active.previewDirty = false;
+                        if (!active.previewConfig) {
+                            active.previewConfig = buildConfig({ preview: true });
+                            active.previewConfig.display.orientation = 0;
+                        }
+                        const body = customPreviewBody(active.previewConfig, current(), currentScreen());
+                        const result = await requestCairoPreview(body);
+                        if (drag !== active || !isLayoutEditorOpen()) return;
+                        const image = byId('preview_image');
+                        image.src = result.image;
+                        image.hidden = false;
+                    } catch (error) {
+                        if (drag === active) byId('preview_status').textContent = 'Live preview unavailable.';
+                    } finally {
+                        dragPreviewPending = false;
+                        if (drag?.previewDirty && isLayoutEditorOpen()) scheduleDragPreview();
+                    }
+                }, 100);
             }
 
             function schedulePreview() {

@@ -7,7 +7,7 @@
                 font: 'Type to search system fonts, or clear the field to browse.',
                 weight: 'Choose normal or bold text.',
                 align: 'Align the text within the widget.',
-                size: 'Set the text size in pixels on a 240-pixel display.',
+                size: 'Use 0 to fit text to the widget, or enter 8–120 pixels at 240 × 240.',
                 min: 'Set the bottom of the sensor range.',
                 max: 'Set the top of the sensor range.',
                 segments: 'Divide the gauge into sections. Use 1 for a solid gauge.',
@@ -44,11 +44,33 @@
                 return result && result.widgetsKey === JSON.stringify(screenElements()) ? result.boxes : null;
             }
 
+            function showCoordinates(box) {
+                const coordinates = byId('coordinates');
+                coordinates.hidden = !box;
+                coordinates.textContent = box
+                    ? `X ${Math.round(box.x)} · Y ${Math.round(box.y)} · W ${Math.round(box.w)} · H ${Math.round(box.h)}`
+                    : '';
+            }
+
+            function selectTarget(target, active) {
+                target.setAttribute('aria-pressed', String(active));
+                target.classList.toggle('selected', active);
+                target.replaceChildren();
+                if (!active || automatic()) return;
+                for (const action of ['resize', 'rotate']) {
+                    const handle = document.createElement('span');
+                    handle.dataset[action] = 'true';
+                    handle.setAttribute('aria-hidden', 'true');
+                    target.append(handle);
+                }
+            }
+
             function renderTargets() {
                 const elements = screenElements() || [];
                 const columns = automatic();
                 const boxes = columns ? activeBoxes() : null;
                 const targets = byId('targets');
+                showCoordinates(columns ? boxes?.[selected] : elements[selected]);
                 targets.replaceChildren(...elements.flatMap((element, index) => {
                     const box = columns ? boxes?.[index] : element;
                     if (!box?.w || !box.h) return [];
@@ -58,21 +80,8 @@
                     target.dataset.widget = index;
                     target.setAttribute('aria-label', elementLabel(element));
                     target.setAttribute('aria-describedby', 'custom_keyboard_help');
-                    target.setAttribute('aria-pressed', String(index === selected));
+                    selectTarget(target, index === selected);
                     positionTarget(target, box, element.column === -1 && columns ? 0 : element.rotation || 0);
-                    if (index === selected) {
-                        target.classList.add('selected');
-                        target.style.zIndex = '1';
-                        if (!columns) {
-                            const handle = document.createElement('span');
-                            handle.dataset.resize = 'true';
-                            handle.setAttribute('aria-hidden', 'true');
-                            const rotate = document.createElement('span');
-                            rotate.dataset.rotate = 'true';
-                            rotate.setAttribute('aria-hidden', 'true');
-                            target.append(handle, rotate);
-                        }
-                    }
                     return target;
                 }));
             }
@@ -280,6 +289,7 @@
                             const category = discoveredSensors.find(sensor => sensor.id === value)?.category;
                             Object.assign(next, { min: 0, max: { rpm: 3000, watts: 250, freq: 6000 }[category] || 100 });
                         }
+                        if (!automatic() && (key === 'w' || key === 'h')) scaleWidgetFont(next, element);
                         try {
                             const cleaned = cleanElement(next);
                             if (!cleaned.channel) delete element.channel;
@@ -290,6 +300,8 @@
                             if (!cleaned.rotation) delete element.rotation;
                             Object.assign(element, cleaned);
                             control.value = fieldValue();
+                            if (!automatic() && (key === 'w' || key === 'h') && typing(element.type))
+                                properties.querySelector('[data-property="size"]').value = element.size;
                             if (key === 'source' && gauge(element.type)) {
                                 properties.querySelector('[data-property="min"]').value = element.min;
                                 properties.querySelector('[data-property="max"]').value = element.max;
@@ -361,7 +373,7 @@
                     picker.append(options);
                     properties.append(picker);
                     bindFontPicker(picker, font, options, [['sans', 'Sans-serif'], ['mono', 'Monospace']]);
-                    input(properties, 'Font size at 240 px', 'size', 'number', { min: 8, max: 120 });
+                    input(properties, 'Font size (0 = fit to box)', 'size', 'number', { min: 0, max: 120 });
                     const weight = document.createElement('select');
                     weight.add(new Option('Normal', 'normal'));
                     weight.add(new Option('Bold', 'bold'));

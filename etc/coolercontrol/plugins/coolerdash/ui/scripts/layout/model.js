@@ -105,7 +105,7 @@
                     if (input.fill_opacity > 0) result.fill_opacity = input.fill_opacity;
                 }
                 if (typing(type)) {
-                    if (!integer(input.size, 8, 120) || !isFontFamily(input.font))
+                    if ((input.size !== 0 && !integer(input.size, 8, 120)) || !isFontFamily(input.font))
                         throw new Error('Invalid widget font or size.');
                     Object.assign(result, { size: input.size, font: input.font.trim() });
                     if (input.weight !== undefined && input.weight !== 'normal' && input.weight !== 'bold')
@@ -196,7 +196,7 @@
 
             function make(type, x, y, w, h, settings) {
                 const element = { type, x, y, w, h, color: '#e9f1ff' };
-                if (typing(type)) Object.assign(element, { size: 22, font: FACTORY_DEFAULTS.font.face });
+                if (typing(type)) Object.assign(element, { size: 0, font: FACTORY_DEFAULTS.font.face });
                 if (type === 'value' || type === 'text') element.text = type === 'text' ? 'Text' : '';
                 if (type === 'icon') element.icon = 'chip';
                 if (bound(type)) element.source = 'cpu';
