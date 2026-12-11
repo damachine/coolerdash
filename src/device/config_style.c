@@ -161,6 +161,59 @@ int config_read_color(json_t *color_obj, Color *color)
     return 1;
 }
 
+static int tuning_integer(json_t *object, const char *key, int min, int max)
+{
+    const json_int_t value = json_integer_value(json_object_get(object, key));
+    return value >= min && value <= max ? (int)value : 0;
+}
+
+static void load_widget_tuning(json_t *layout, Config *config)
+{
+    const char *key;
+    json_t *object;
+    json_object_foreach(json_object_get(layout, "element_tuning"), key, object)
+    {
+        if (!key[0] || strlen(key) >= TUNING_KEY_SIZE || !json_is_object(object))
+            continue;
+        if ((size_t)config->widget_tuning_count >= sizeof(config->widget_tuning) / sizeof(*config->widget_tuning))
+            break;
+        WidgetTuning *tuning = &config->widget_tuning[config->widget_tuning_count++];
+        SAFE_STRCPY(tuning->key, key);
+        const char *font = config_json_string(object, "font", sizeof(tuning->font_face));
+        if (font && font[strspn(font, " ")])
+            SAFE_STRCPY(tuning->font_face, layout_font_family(font));
+        if (strncmp(key, "tty-", 4) == 0)
+        {
+            const char *source = config_json_string(object, "source", sizeof(tuning->source));
+            if (layout_source_is_valid(source))
+                SAFE_STRCPY(tuning->source, source);
+        }
+        config_read_color(json_object_get(object, "color"), &tuning->color);
+        tuning->x = tuning_integer(object, "x", -120, 120);
+        tuning->y = tuning_integer(object, "y", -120, 120);
+        tuning->width = tuning_integer(object, "width", 0, 240);
+        tuning->height = tuning_integer(object, "height", 0, 120);
+        tuning->font_size = tuning_integer(object, "size", 0, 120);
+        tuning->thickness = tuning_integer(object, "thickness", 0, 120);
+        tuning->segments = tuning_integer(object, "segments", 0, 80);
+        const double border = json_number_value(json_object_get(object, "border"));
+        if (border > 0 && border <= 10)
+            tuning->border = border;
+        const json_t *gap = json_object_get(object, "gap");
+        const json_int_t percent = json_integer_value(gap);
+        tuning->gap = json_is_integer(gap) && percent >= 0 && percent <= 90 ? percent / 100.0 : -1;
+    }
+}
+
+const WidgetTuning *get_widget_tuning(const Config *config, const CustomElement *element)
+{
+    static const WidgetTuning automatic = {.gap = -1};
+    for (int i = 0; i < config->widget_tuning_count; i++)
+        if (strcmp(config->widget_tuning[i].key, element->tuning_key) == 0)
+            return &config->widget_tuning[i];
+    return &automatic;
+}
+
 /**
  * @brief Load layout settings from JSON.
  */
@@ -169,6 +222,9 @@ static void load_layout_from_json(json_t *root, Config *config)
     json_t *layout = json_object_get(root, "layout");
     if (!layout || !json_is_object(layout))
         return;
+
+    config->tty_row_spacing = tuning_integer(layout, "tty_row_spacing", -20, 20);
+    load_widget_tuning(layout, config);
 
     json_t *bar_height = json_object_get(layout, "bar_height");
     if (bar_height && json_is_integer(bar_height))

@@ -11,7 +11,7 @@ typedef enum
 } BarStyle;
 
 void draw_segment_bar(cairo_t *cr, double x, double y, double width, double height,
-                      int segments, double progress, const Color *color);
+                      int segments, double progress, const Color *color, double gap_ratio);
 void draw_temperature_bar(cairo_t *cr, const Config *config, const ScalingParams *params,
                           const LayoutBox *box, int fill_width, const Color *color, BarStyle style);
 

@@ -7,14 +7,17 @@ Choose a mode in the plugin or set `display.mode` in `config.json`. The CLI
 supports `--split`, `--dual`, `--circle`, `--terminal`, and `--circle-rings`.
 
 Built-in modes use a fixed set of display elements. Choose **Edit as Custom
-Layout** to add, move, or remove widgets in an editable copy.
+Layout** to add or remove widgets in an editable copy.
 
 ## TTY (Terminal)
 
 Choose **Display → TTY (Terminal)** for a monospace dashboard that fits
 the detected LCD. CPU and GPU rows show temperature and segmented load bars.
 The remaining rows show liquid temperature, processor power, and RAM used on
-the host running CoolerDash.
+the host running CoolerDash. Under **TTY Sensor Slots**, each value and load
+bar can use a standard reading, a discovered CoolerControl sensor, or **Off**.
+Turning a value off hides its label and default bar. A bar with its own
+assigned sensor can stay visible. The remaining rows use the freed space.
 
 The power row sums the available CPU and GPU readings. When only one is
 available, the row identifies that processor. Missing readings show a dash,
@@ -22,6 +25,10 @@ and unavailable load bars show an empty track. The mode uses the standard
 CoolerControl sensors and uses the configured LCD background color, image or GIF.
 **TTY Icon** offers a large prompt tile or a small, left-aligned prompt.
 **Off** hides both the prompt and the LOAD heading.
+Under **Layout tuning → Elements**, adjust the automatic row spacing and
+select a prompt, label, reading, or load bar to move and style it. Load bars
+have controls for width, thickness, border, segments, and segment gap.
+The large prompt tile has its own size and border controls.
 A Custom copy made with **Large** includes the prompt tile as a separate
 frame widget. You can move or resize it and edit its color and **Fill Opacity**.
 
@@ -35,6 +42,16 @@ temperature are centered inside the rings. A missing temperature shows a dash.
 Each ring is empty when its reading is unavailable. Set **Switch Interval** to
 control how long each screen stays visible. The LIQ, CPU, and GPU labels use
 **Label Text** under **Layout tuning → Colors and fonts**.
+
+Use **Layout tuning → Elements** to choose a sensor screen and update its
+Cairo preview. Set each ring's color, position, diameter, thickness, border,
+segments, and segment gap. **Use default color** restores the outer ring's
+sensor thresholds or the inner ring's preset color. The color swatch shows
+the default color used for the sample when there is no override. The
+diameters control the spacing between the rings. The label and reading have
+separate position, font face, and font size controls with their preset sizes
+shown. **Reset element** restores all defaults for the selected element.
+Changes are saved with **Apply to LCD**.
 
 The mode uses the configured LCD background. Select **Edit as Custom Layout**
 to start with an editable copy of all three screens, the current background and

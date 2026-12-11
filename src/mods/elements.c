@@ -148,6 +148,14 @@ static int load_text_alignment(json_t *object, CustomTextAlignment *align)
     return 0;
 }
 
+int layout_source_is_valid(const char *source)
+{
+    const char *separator = source ? strchr(source, ':') : NULL;
+    return source && (!*source || is_legacy_sensor_slot(source) ||
+                      get_custom_source(source) != CUSTOM_SOURCE_SENSOR ||
+                      (separator && separator != source && separator[1]));
+}
+
 static int load_custom_element(json_t *object, CustomElement *element)
 {
     const char *type = json_string_value(json_object_get(object, "type"));
@@ -166,6 +174,9 @@ static int load_custom_element(json_t *object, CustomElement *element)
         !custom_color(object, "color", &element->color))
         return 0;
     element->type = (CustomElementType)index;
+    const char *tuning_key = config_json_string(object, "tuning_key", sizeof(element->tuning_key));
+    if (tuning_key)
+        SAFE_STRCPY(element->tuning_key, tuning_key);
     element->channel = SENSOR_CATEGORY_TEMP;
     const json_t *grow = json_object_get(object, "grow");
     element->column = 0;
@@ -227,11 +238,7 @@ static int load_custom_element(json_t *object, CustomElement *element)
     if (element_types[index].fields & ELEMENT_SOURCE)
     {
         const char *source = config_json_string(object, "source", sizeof(element->source));
-        const char *separator = source ? strchr(source, ':') : NULL;
-        if (!source || (*source && !is_legacy_sensor_slot(source) &&
-                        get_custom_source(source) == CUSTOM_SOURCE_SENSOR &&
-                        (!separator || separator == source || !separator[1])) ||
-            strcmp(source, "none") == 0)
+        if (!layout_source_is_valid(source) || strcmp(source, "none") == 0)
             return 0;
         SAFE_STRCPY(element->source, source);
 

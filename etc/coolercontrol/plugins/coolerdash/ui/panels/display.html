@@ -21,7 +21,7 @@
                         </div>
                         <div class="form-group" id="tty_icon_group" style="display: none;">
                             <label class="form-label" for="tty_icon">TTY Icon</label>
-                            <select data-help="Choose a large or small prompt. Off also hides the LOAD label." name="display.tty_icon" id="tty_icon" class="form-control">
+                            <select data-help="Choose a large or small prompt. Off also hides the LOAD label." name="display.tty_icon" id="tty_icon" class="form-control" onchange="layoutTuning.sync()">
                                 <option value="large">Large</option>
                                 <option value="small">Small &gt;_</option>
                                 <option value="off">Off</option>
@@ -123,6 +123,14 @@
                     </div>
                 </div>
 
+                <details class="collapsible-details" id="tty_sensor_slots" hidden>
+                    <summary>TTY Sensor Slots</summary>
+                    <div class="collapsible-details-content">
+                        <div class="grid grid-2" id="tty_sensor_fields"></div>
+                        <p class="form-hint" id="tty_sensor_status" role="status"></p>
+                    </div>
+                </details>
+
                 <h2 class="section-title">Screen</h2>
                 <div class="grid grid-2">
                     <div class="form-group">
@@ -218,6 +226,41 @@
                     <details class="collapsible-details">
                         <summary>Layout tuning</summary>
                         <div class="collapsible-details-content settings-groups">
+                            <details class="collapsible-details" id="element_tuning" hidden>
+                                <summary>Elements</summary>
+                                <div class="collapsible-details-content">
+                                    <div class="grid grid-2">
+                                        <div class="form-group" id="tuning_screen_group" hidden>
+                                            <label class="form-label" for="tuning_screen">Screen</label>
+                                            <select id="tuning_screen" class="form-control" data-help="Select a sensor screen to tune and preview.">
+                                                <option value="0">Liquid</option>
+                                                <option value="1">CPU</option>
+                                                <option value="2">GPU</option>
+                                            </select>
+                                        </div>
+                                        <div class="form-group" id="tty_row_spacing_group" hidden>
+                                            <label class="form-label" for="tty_row_spacing">Row Spacing Adjustment (px)</label>
+                                            <input id="tty_row_spacing" name="layout.tty_row_spacing" type="number" class="form-control" min="-20" max="20" step="1" data-help="Adjust the automatic spacing between TTY rows. Use 0 for automatic spacing.">
+                                        </div>
+                                        <div class="form-group">
+                                            <label class="form-label" for="tuning_widget">Element</label>
+                                            <select id="tuning_widget" class="form-control" disabled></select>
+                                        </div>
+                                    </div>
+                                    <p class="form-hint" id="tuning_units" hidden>Pixels are measured at 240 × 240 and scale to the LCD. Clear a field to use its default.</p>
+                                    <div class="form-group" id="tuning_ring_color" hidden>
+                                        <label class="form-label" for="widget_tuning_color">Ring Color</label>
+                                        <div class="color-group">
+                                            <input id="widget_tuning_color" type="color" class="color-swatch" aria-describedby="widget_tuning_color_default" data-help="Set the color of this ring.">
+                                            <button type="button" class="btn btn-secondary" id="tuning_reset_color" data-help="Restore the default color of this ring.">Use default color</button>
+                                        </div>
+                                        <span class="form-hint" id="widget_tuning_color_default"></span>
+                                    </div>
+                                    <div class="grid grid-3" id="tuning_fields"></div>
+                                    <button type="button" class="btn btn-secondary" id="tuning_reset" hidden>Reset element</button>
+                                    <p class="form-hint" id="tuning_status" role="status"></p>
+                                </div>
+                            </details>
                             <details class="collapsible-details">
                                 <summary>Colors and fonts</summary>
                                 <div class="collapsible-details-content">
@@ -237,10 +280,10 @@
                                             </div>
                                         </div>
 
-                                        <div class="form-group bar-mode-only">
-                                            <label for="color_bar_border" class="form-label">Bar Border</label>
+                                        <div class="form-group" id="bar_border_color_group">
+                                            <label for="color_bar_border" class="form-label" id="bar_border_color_label">Bar Border</label>
                                             <div class="color-group">
-                                                <input data-help="Choose the color of the outline around temperature bars." type="color" id="color_bar_border" class="color-swatch" onchange="updateColorRGB('color_bar_border', 'rgb_bar_border')">
+                                                <input data-help="Choose the color of the outline around bars or the TTY prompt tile." type="color" id="color_bar_border" class="color-swatch" onchange="updateColorRGB('color_bar_border', 'rgb_bar_border')">
                                                 <span class="color-rgb" id="rgb_bar_border"></span>
                                             </div>
                                         </div>
@@ -458,7 +501,7 @@
                                 </div>
                             </details>
 
-                            <details class="collapsible-details" style="margin-top: 12px;">
+                            <details class="collapsible-details" id="layout_positioning_settings" style="margin-top: 12px;">
                                 <summary data-help="Adjust margins, label offsets, and the gap before the degree symbol.">Global Positioning</summary>
                                 <div class="collapsible-details-content">
                                     <div class="alert">

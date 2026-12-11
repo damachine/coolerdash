@@ -22,7 +22,11 @@
         [id^="legacy_"][hidden] { display: none; }
         #custom_text_settings[hidden], #text_settings[hidden],
         #text_settings [hidden] { display: none; }
+        #element_tuning [hidden], #bar_border_color_group[hidden] { display: none; }
         #dual_bars_group[hidden] { display: none; }
+        #tty_sensor_fields { grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); }
+        #tuning_ring_color { margin-block: 8px 12px; }
+        #tuning_fields { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
         #custom_layout_editor > * { min-width: 0; }
         .custom-bank { grid-area: layouts; }
         .custom-widgets { grid-area: widgets; }

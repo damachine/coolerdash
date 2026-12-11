@@ -416,7 +416,8 @@
                 editor.addEventListener(event, event => event.stopPropagation());
 
             return {
-                load, update, schedulePreview, invalidatePreviews, refreshSensorOptions,
+                load, update, loadPresets, schedulePreview, invalidatePreviews, refreshSensorOptions,
+                setWidgetSensorOptions,
                 selectedName: () => current()?.name,
                 displayPreviewBody: config => {
                     const layout = current();

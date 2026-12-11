@@ -61,10 +61,11 @@
 
             // Sensor configs from dynamic form sections
             const previewSensors = preview ? new Set(['cpu', 'gpu', 'liquid',
-                ...SENSOR_SLOT_FIELDS.map(slot => config.display[slot])]) : null;
+                ...SENSOR_SLOT_FIELDS.map(slot => config.display[slot]), ...layoutTuning.sensorSources()]) : null;
             config.sensors = collectSensorConfigsFromDOM(previewSensors);
 
             var merged = mergeConfigWithDefaults(config, DEFAULT_CONFIG || FACTORY_DEFAULTS);
+            merged.layout.element_tuning = layoutTuning.values();
             if (previewSensors) {
                 for (const id of Object.keys(merged.sensors))
                     if (!previewSensors.has(id)) delete merged.sensors[id];
@@ -147,6 +148,7 @@
 
             displayModeDrafts.clear();
             draftDisplayMode = document.getElementById('display_mode').value;
+            layoutTuning.load(config.layout?.element_tuning);
             if (customLayouts.load(config.custom_layouts)) {
                 selectDisplayMode();
             } else {
@@ -324,8 +326,8 @@
             (modeSlots || DISPLAY_MODE_SLOTS.get('dual')).forEach(function (fallback, index) {
                 var key = 'sensor_slot_' + (index + 1);
                 var value = modeSlots ? displayInput[key] : merged.display[key];
-                // Keep inactive slots empty and restore missing or corrupt assignments.
-                if ((modeSlots && fallback === 'none') || !value || /^\d+$/.test(value)) {
+                const inactive = modeSlots && fallback === 'none';
+                if (inactive || !value || /^\d+$/.test(value)) {
                     merged.display[key] = fallback;
                 } else {
                     merged.display[key] = String(value);

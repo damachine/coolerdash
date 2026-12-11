@@ -460,6 +460,9 @@ int load_preview_config(Config *config, const char *json, size_t length)
     {
         init_config(config);
         read_display_config(root, config, "preview request");
+        const json_int_t screen = json_integer_value(json_object_get(root, "preview_screen"));
+        if (screen > 0 && screen < CUSTOM_LAYOUT_MAX_SCREENS)
+            config->preview_screen = (int)screen;
         apply_system_defaults(config);
     }
     json_decref(root);

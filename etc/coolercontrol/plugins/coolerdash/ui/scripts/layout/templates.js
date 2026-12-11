@@ -1,6 +1,6 @@
             let presetsRequest;
 
-            function loadPreset(id) {
+            function loadPresets() {
                 if (!presetsRequest) {
                     presetsRequest = pluginFetchWithTimeout('/presets', { method: 'GET' }, 'Layout request timed out')
                         .catch(error => {
@@ -8,7 +8,11 @@
                             throw error;
                         });
                 }
-                return presetsRequest.then(presets => cleanLayout(presets?.[id]));
+                return presetsRequest;
+            }
+
+            function loadPreset(id) {
+                return loadPresets().then(presets => cleanLayout(presets?.[id]));
             }
 
             function activeTemplateSlots(copyCurrent) {
@@ -234,6 +238,27 @@
                 layout.background = background;
                 const screen = layout.screens[0];
                 if (id === 'terminal') {
+                    if (copyCurrent) {
+                        const tuning = layoutTuning.values();
+                        const original = (await loadPresets()).terminal.elements;
+                        const sourceAt = index => tuning[original[index]?.tuning_key]?.source;
+                        screen.elements = screen.elements.filter((element, index) => {
+                            const source = sourceAt(index);
+                            if (element.type === 'text' && original[index + 1]?.type === 'value') {
+                                const next = sourceAt(index + 1);
+                                if (next === 'none') return false;
+                                const label = next && (next.split(':')[1] || sources[next]);
+                                if (label && string(label, 96)) element.text = label;
+                            }
+                            if (element.type === 'value' || element.type === 'bar') {
+                                if (source === 'none' || (!source && element.type === 'bar' && sourceAt(index - 1) === 'none'))
+                                    return false;
+                                if (source) element.source = source;
+                            }
+                            return true;
+                        });
+                    }
+                    const loadHeading = screen.elements[(screen.elements[0]?.type === 'frame' ? 1 : 0) + 1];
                     const icon = document.getElementById('tty_icon').value;
                     if (icon === 'small' || icon === 'off') {
                         if (screen.elements[0]?.type === 'frame') screen.elements.shift();
@@ -253,6 +278,8 @@
                             if (heading) heading.y = Math.max(0, heading.y - lift);
                         }
                     }
+                    if (!screen.elements.some(element => element.type === 'bar'))
+                        screen.elements = screen.elements.filter(element => element !== loadHeading);
                 }
                 for (const element of screen.elements) {
                     if (!typing(element.type)) continue;

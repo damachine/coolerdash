@@ -230,6 +230,30 @@ Ring widgets accept these optional fields:
 | `label_margin_left` | `1` | Left label margin multiplier |
 | `label_margin_bar` | `1` | Label-to-bar margin multiplier |
 | `bar_height_1/2/3` | `0` | Per-slot height override. `0` = use `bar_height` |
+| `tty_row_spacing` | `0` | TTY row spacing adjustment, from −20 to 20 px at 240 × 240 |
+| `element_tuning` | `{}` | Per-element overrides for TTY and Circle (Rings) |
+
+The keys in `element_tuning` match the `tuning_key` entries in `presets.json`.
+Use `x` and `y` for offsets from −120 to 120 px. Text supports `size` from
+1 to 120 px and `font` for the font family. Rings use `width` for diameter and
+`thickness` for stroke width. TTY bars and the prompt tile use `width` and
+`height`. Widths range from 1 to 240 px, and heights and ring strokes from
+1 to 120 px.
+
+Rings, TTY bars, and the prompt tile support `border` from 0 to 10 px and use
+the color in `colors.bar_border`. Sizes and offsets scale from a 240 × 240 LCD.
+A Circle (Rings) element can set `color` to an RGB object such as
+`{"r": 64, "g": 180, "b": 255}`. This overrides its preset or sensor threshold
+color. Each ring on each screen has its own override.
+For segmented rings and bars, `segments` ranges from 1 to 80 and `gap` is a
+percentage from 0 to 90. Omitting a property uses the built-in default.
+
+TTY values and bars accept a `source` such as `gpu-load`, `liquid-pump-rpm`,
+`ram-used`, or a CoolerControl `uid:name`. Use `none` to turn a slot off.
+Omit `source` to use the original reading. A bar using its original binding
+is hidden when the row's value is off. Percentage bars use a 0–100 scale.
+Other reassigned bars use the sensor's `max_scale`. A RAM-used bar shows
+the percentage of memory in use.
 
 ---
 

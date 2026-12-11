@@ -80,6 +80,7 @@ typedef enum
 typedef struct Config
 {
     int preview_render; /**< Internal: render one static preview frame only. */
+    int preview_screen; /**< Circle Rings screen requested by the preview UI. */
     int invalid_custom_layout;
 
     // Daemon configuration
@@ -130,6 +131,9 @@ typedef struct Config
     float layout_bar_opacity;
     float layout_ring_width;   /**< Logical base units; 0 = automatic. */
     float layout_ring_opacity; /**< Ring opacity from 0.0 to 1.0. */
+    int tty_row_spacing;
+    int widget_tuning_count;
+    WidgetTuning widget_tuning[2 * CUSTOM_LAYOUT_MAX_ELEMENTS];
     int layout_bar_border_enabled; // 1=enabled, 0=disabled, -1=auto (use default)
     uint8_t layout_bar_width;
     uint8_t layout_label_margin_left;
@@ -160,6 +164,8 @@ typedef struct Config
     SensorConfig sensor_configs[MAX_SENSOR_CONFIGS]; /**< Sensor-specific configs */
     int sensor_config_count;                         /**< Number of valid entries */
 } Config;
+
+const WidgetTuning *get_widget_tuning(const Config *config, const CustomElement *element);
 
 /** @brief Global log function (implemented in config.c, used everywhere). */
 void log_message(log_level_t level, const char *format, ...);

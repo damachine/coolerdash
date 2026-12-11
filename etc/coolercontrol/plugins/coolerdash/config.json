@@ -63,7 +63,9 @@
     "label_margin_bar": 1,
     "bar_height_1": 0,
     "bar_height_2": 0,
-    "bar_height_3": 0
+    "bar_height_3": 0,
+    "tty_row_spacing": 0,
+    "element_tuning": {}
   },
 
   "colors": {

@@ -5,10 +5,11 @@
 #include "bar.h"
 
 void draw_segment_bar(cairo_t *cr, double x, double y, double width, double height,
-                      int segments, double progress, const Color *color)
+                      int segments, double progress, const Color *color, double gap_ratio)
 {
     const double step = width / segments;
-    const double gap = segments > 1 ? fmin(step * 0.24, height * 0.4) : 0;
+    const double gap = segments <= 1 ? 0 :
+                       (gap_ratio >= 0 ? step * gap_ratio : fmin(step * 0.24, height * 0.4));
     cairo_save(cr);
     for (int i = 0; i < segments; i++)
         cairo_rectangle(cr, x + step * i, y, step - gap, height);

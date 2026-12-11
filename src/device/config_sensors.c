@@ -257,6 +257,13 @@ static void load_sensors_from_json(json_t *root, Config *config)
             for (size_t i = 0; i < sizeof(slots) / sizeof(*slots); i++)
                 if (json_is_object(json_object_get(sensors, slots[i])))
                     ensure_sensor_config(config, slots[i]);
+            if (strcmp(config->display_mode, "terminal") == 0)
+                for (int i = 0; i < config->widget_tuning_count; i++)
+                {
+                    const char *source = config->widget_tuning[i].source;
+                    if (*source && json_is_object(json_object_get(sensors, source)))
+                        ensure_sensor_config(config, source);
+                }
         }
 
         int skipped = 0;

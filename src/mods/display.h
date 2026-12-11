@@ -95,7 +95,7 @@ void draw_display_image(const struct Config *config);
 
 /** Render deterministic sample data without sending anything to the LCD. */
 int render_display_preview(const struct Config *config,
-                           const char *device_name);
+                           const char *device_name, struct json_t **ring_defaults);
 
 /** Paint the selected layout onto an existing frame or transparent surface. */
 int paint_display_overlay(cairo_t *cr, const struct Config *config,

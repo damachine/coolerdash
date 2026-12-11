@@ -221,6 +221,8 @@
             renderPreviewTimer = setTimeout(async function () {
                 try {
                     var config = buildConfig({ preview: true });
+                    if (config.display.mode === 'circle-rings')
+                        config.preview_screen = layoutTuning.previewScreen();
                     const body = config.display.mode === 'custom'
                         ? customLayouts.displayPreviewBody(config) : JSON.stringify(config);
                     var result = await requestCairoPreview(body);
@@ -229,6 +231,8 @@
                         setModePreviewShape(result.shape);
                     image.setAttribute('href', result.image);
                     image.style.display = '';
+                    if (config.display.mode === 'circle-rings')
+                        layoutTuning.setRingDefaults(result.ring_defaults);
                     status.textContent = 'Cairo renderer preview';
                 } catch (error) {
                     if (generation === renderPreviewGeneration)
@@ -314,8 +318,12 @@
             document.getElementById('tty_icon_group').style.display = isTerminal ? '' : 'none';
             document.getElementById('text_settings').hidden = isCustom;
             document.getElementById('layout_sensor_ring_settings').hidden = !isSplit;
-            document.getElementById('layout_font_size_settings').hidden = isCircleRings || isCustom;
+            document.getElementById('layout_font_size_settings').hidden = isTerminal || isCircleRings || isCustom;
+            document.getElementById('layout_positioning_settings').hidden = isTerminal || isCircleRings;
             document.getElementById('custom_text_settings').hidden = !isCustom;
+            document.getElementById('bar_border_color_group').hidden = isSplit || isCustom || isCircleRings;
+            document.getElementById('bar_border_color_label').textContent =
+                isTerminal ? 'Bar and Tile Border' : 'Bar Border';
             document.getElementById('value_text_group').hidden = isSplit || isCircleRings;
             document.getElementById('value_text_label').textContent = isTerminal ? 'Value Text' : 'Temperature Text';
             document.getElementById('split_temperature_text_group').hidden = !isSplit;
@@ -345,9 +353,9 @@
                 layoutHint.innerHTML = isCustom
                     ? 'Set widget position, size, colors and fonts in the Custom Layout editor on the Display tab.'
                     : isTerminal
-                    ? 'TTY (Terminal) arranges measurements automatically for the detected LCD.'
+                    ? 'TTY arranges rows automatically. Use Elements to tune the prompt, labels, values, and bars.'
                     : isCircleRings
-                    ? 'Circle (Rings) scales to the detected LCD. Create a copy in Custom Layout to edit the rings and text.'
+                    ? 'Use Elements to tune each sensor screen. The rings scale with the detected LCD.'
                     : isSplit
                     ? '<strong>Resolution-aware split layout</strong> The divider and both text columns adapt automatically to the detected LCD shape and size. Temperature values use each sensor\'s threshold colors.'
                     : '<strong>Resolution-aware layout</strong> Bar height, gap, border thickness, degree spacing, and global offsets use logical base units and are scaled uniformly to the LCD resolution. Width and label margins are percentage-based relative to the safe drawable area.';
@@ -357,7 +365,8 @@
             var slot2Hint = document.getElementById('sensor_slot_2_hint');
             if (slot1Label) slot1Label.textContent = isSplit ? 'Left' : 'Slot 1';
             if (slot2Label) slot2Label.textContent = isSplit ? 'Right' : 'Slot 2';
-            if (slot2Hint) slot2Hint.textContent = isSplit ? 'Default: GPU' : 'Default: GPU in Circle (Bars)';
+            if (slot2Hint) slot2Hint.textContent = 'Default: GPU';
+            layoutTuning.sync();
             customLayouts.update();
             updateModePreview();
             validateSensorSlots();

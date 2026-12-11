@@ -135,6 +135,9 @@ endpoint writes only private temporary files, does not save the configuration,
 does not query live sensors and never uploads an image to the LCD. Requests are
 limited to 64 KiB.
 
+Circle (Rings) previews also return `ring_defaults`, keyed by each ring's
+`tuning_key`. The colors include sensor thresholds for the sample readings.
+
 The Custom Layout editor sends only the active draft and the display settings
 it needs. Its preview keeps the rendered image at the device resolution.
 

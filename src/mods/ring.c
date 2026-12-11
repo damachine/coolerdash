@@ -4,10 +4,10 @@
 #include "ring.h"
 
 static void add_ring_arcs(cairo_t *cr, double x, double y, double radius,
-                          double start, double sweep, int segments, double progress)
+                          double start, double sweep, int segments, double gap_ratio, double progress)
 {
     const double step = sweep / segments;
-    const double gap = segments > 1 ? step * 0.22 : 0;
+    const double gap = segments > 1 ? step * gap_ratio : 0;
     const double limit = sweep * progress;
     for (int i = 0; i < segments && i * step < limit; i++)
     {
@@ -18,32 +18,47 @@ static void add_ring_arcs(cairo_t *cr, double x, double y, double radius,
 }
 
 void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *color, double progress,
-                       double width, double height, double scale)
+                       double width, double height, double scale,
+                       const WidgetTuning *tuning, const Color *border_color)
 {
     const double diameter = fmin(width, height);
-    const double stroke = element->ring_thickness > 0
-                              ? fmin(diameter / 2, element->ring_thickness * scale)
+    const int thickness = tuning && tuning->thickness ? tuning->thickness : element->ring_thickness;
+    const double stroke = thickness > 0
+                              ? fmin(diameter / 2, thickness * scale)
                               : fmin(diameter * 0.09, 9.0 * scale);
     const double radius = (diameter - stroke) / 2.0;
     const int degrees = element->ring_sweep > 0 ? element->ring_sweep : 360;
-    const int segments = element->segments > 0 ? element->segments : 1;
+    const int segments = tuning && tuning->segments ? tuning->segments : element->segments;
+    const int count = segments > 0 ? segments : 1;
+    const double gap = tuning && tuning->gap >= 0 ? tuning->gap : 0.22;
     const double start = (element->ring_start - 90) * DISPLAY_M_PI / 180.0;
     const double sweep = degrees * DISPLAY_M_PI / 180.0;
     const double x = width / 2.0;
     const double y = height / 2.0;
     cairo_set_line_width(cr, stroke);
-    if (segments == 1 && degrees < 360)
+    if (count == 1 && degrees < 360)
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
     set_cairo_color_alpha(cr, color, 0.22);
-    add_ring_arcs(cr, x, y, radius, segments == 1 && degrees == 360 ? 0 : start,
-                  sweep, segments, 1);
+    const double track_start = count == 1 && degrees == 360 ? 0 : start;
+    add_ring_arcs(cr, x, y, radius, track_start, sweep, count, gap, 1);
     cairo_stroke(cr);
     if (progress > 0)
     {
         set_cairo_color(cr, color);
-        if (segments == 1)
+        if (count == 1)
             cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-        add_ring_arcs(cr, x, y, radius, start, sweep, segments, progress);
+        add_ring_arcs(cr, x, y, radius, start, sweep, count, gap, progress);
+        cairo_stroke(cr);
+    }
+    if (tuning && tuning->border > 0)
+    {
+        const double border = fmin(tuning->border * scale, stroke / 2);
+        const double edge = (stroke - border) / 2;
+        cairo_set_line_cap(cr, CAIRO_LINE_CAP_BUTT);
+        set_cairo_color(cr, border_color);
+        cairo_set_line_width(cr, border);
+        add_ring_arcs(cr, x, y, radius - edge, track_start, sweep, count, gap, 1);
+        add_ring_arcs(cr, x, y, radius + edge, track_start, sweep, count, gap, 1);
         cairo_stroke(cr);
     }
 }

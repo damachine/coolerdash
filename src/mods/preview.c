@@ -52,6 +52,7 @@ char *render_preview_json(Config *preview, int screen_width, int screen_height,
     const CustomScreen *screen = &preview->custom_layout.screens[0];
     const int use_device_size = screen_width > 0 && screen_height > 0 &&
                                (strcmp(preview->display_mode, "circle-rings") == 0 ||
+                                strcmp(preview->display_mode, "terminal") == 0 ||
                                 (custom_mode && screen->arrangement == CUSTOM_SQUARE));
     if (screen_width > 0 && (use_device_size || preview->display_width == 0))
         preview->display_width = (uint16_t)screen_width;
@@ -64,11 +65,15 @@ char *render_preview_json(Config *preview, int screen_width, int screen_height,
         preview->display_height = 240;
 
     char *image = NULL;
-    if (render_display_preview(preview, device_name))
+    json_t *ring_defaults = NULL;
+    if (render_display_preview(preview, device_name, &ring_defaults))
         image = rendered_png_data_uri(image_path);
     unlink(image_path);
     if (!image)
+    {
+        json_decref(ring_defaults);
         return NULL;
+    }
 
     ScalingParams params = {0};
     calculate_scaling_params(preview, &params, device_name);
@@ -78,7 +83,12 @@ char *render_preview_json(Config *preview, int screen_width, int screen_height,
                             "shape", display_shape_name(params.shape));
     free(image);
     if (!root)
+    {
+        json_decref(ring_defaults);
         return NULL;
+    }
+    if (ring_defaults)
+        json_object_set_new(root, "ring_defaults", ring_defaults);
     if (custom_mode && screen->arrangement == CUSTOM_COLUMNS &&
         json_object_set_new(root, "boxes", preview_layout_boxes(preview, &params, screen)) != 0)
     {

@@ -89,6 +89,8 @@ int display_needs_sensor_data(const Config *config)
 {
     if (display_uses_sensor_slots(config))
         return display_has_active_sensor_slots(config);
+    if (strcmp(config->display_mode, "terminal") == 0)
+        return terminal_needs_sensor_data(config);
     return strcmp(config->display_mode, "custom") != 0 || config->custom_layout.needs_sensors;
 }
 
@@ -219,7 +221,14 @@ static void add_preview_pump_duty(monitor_sensor_data_t *data)
         cc_safe_strcpy(entry->name, sizeof(entry->name), "pump Duty");
 }
 
-static void add_custom_preview_sensors(monitor_sensor_data_t *data, const CustomScreen *screen)
+static void add_preview_pump_rpm(monitor_sensor_data_t *data)
+{
+    sensor_entry_t *entry = add_preview_entry(data, "liquid", SENSOR_CATEGORY_RPM, 2200, "RPM");
+    if (entry)
+        cc_safe_strcpy(entry->name, sizeof(entry->name), "pump Speed");
+}
+
+static void add_widget_preview_sensor(monitor_sensor_data_t *data, const char *source, sensor_category_t channel)
 {
     static const struct
     {
@@ -233,6 +242,40 @@ static void add_custom_preview_sensors(monitor_sensor_data_t *data, const Custom
         {" Watts", SENSOR_CATEGORY_WATTS, 125, "W"},
         {" Freq", SENSOR_CATEGORY_FREQ, 4200, "MHz"},
     };
+    if (channel != SENSOR_CATEGORY_TEMP)
+    {
+        if (!find_channel_sensor_for_slot(data, source, channel))
+            for (size_t s = 0; s < sizeof(samples) / sizeof(*samples); s++)
+                if (samples[s].category == channel)
+                {
+                    sensor_entry_t *entry = add_preview_entry(
+                        data, source, samples[s].category, samples[s].value, samples[s].unit);
+                    /* Look up this sample by device and category, without masking a named sensor. */
+                    if (entry && strchr(source, ':'))
+                        entry->name[0] = '\0';
+                    break;
+                }
+        return;
+    }
+    if (find_sensor_for_slot(data, source))
+        return;
+    const size_t length = strlen(source);
+    for (size_t i = 0; i < sizeof(samples) / sizeof(*samples); i++)
+    {
+        const size_t suffix = strlen(samples[i].suffix);
+        if (length > suffix && strcmp(source + length - suffix, samples[i].suffix) == 0)
+        {
+            add_preview_entry(data, source, samples[i].category, samples[i].value, samples[i].unit);
+            return;
+        }
+    }
+    add_preview_entry(data, source, SENSOR_CATEGORY_TEMP,
+                      strcmp(source, "liquid") == 0 ? 32.5f :
+                      strcmp(source, "gpu") == 0 ? 62.0f : 45.0f, "°C");
+}
+
+static void add_custom_preview_sensors(monitor_sensor_data_t *data, const CustomScreen *screen)
+{
     int needs_processor_channels = 0;
     int needs_pump_rpm = 0;
     for (int i = 0; i < screen->count; i++)
@@ -243,17 +286,7 @@ static void add_custom_preview_sensors(monitor_sensor_data_t *data, const Custom
             continue;
         if (element->channel != SENSOR_CATEGORY_TEMP)
         {
-            if (!find_channel_sensor_for_slot(data, source, element->channel))
-                for (size_t s = 0; s < sizeof(samples) / sizeof(samples[0]); s++)
-                    if (samples[s].category == element->channel)
-                    {
-                        sensor_entry_t *entry = add_preview_entry(
-                            data, source, samples[s].category, samples[s].value, samples[s].unit);
-                        /* Look up this sample by device and category, without masking a named sensor. */
-                        if (entry && strchr(source, ':'))
-                            entry->name[0] = '\0';
-                        break;
-                    }
+            add_widget_preview_sensor(data, source, element->channel);
             continue;
         }
         const CustomSource kind = get_custom_source(source);
@@ -274,52 +307,43 @@ static void add_custom_preview_sensors(monitor_sensor_data_t *data, const Custom
                 needs_processor_channels = 1;
             continue;
         }
-        if (find_sensor_for_slot(data, source))
-            continue;
-        size_t length = strlen(source);
-        size_t sample = 0;
-        while (sample < sizeof(samples) / sizeof(samples[0]))
-        {
-            size_t suffix = strlen(samples[sample].suffix);
-            if (length > suffix && strcmp(source + length - suffix, samples[sample].suffix) == 0)
-                break;
-            sample++;
-        }
-        if (sample < sizeof(samples) / sizeof(samples[0]))
-            add_preview_entry(data, source, samples[sample].category,
-                              samples[sample].value, samples[sample].unit);
-        else
-            add_preview_entry(data, source, SENSOR_CATEGORY_TEMP,
-                              strcmp(source, "liquid") == 0 ? 32.5f :
-                              strcmp(source, "gpu") == 0 ? 62.0f : 45.0f, "°C");
+        add_widget_preview_sensor(data, source, element->channel);
     }
     if (needs_processor_channels)
         add_processor_preview_channels(data);
     if (needs_pump_rpm)
-    {
-        sensor_entry_t *entry = add_preview_entry(data, "liquid", SENSOR_CATEGORY_RPM, 2200, "RPM");
-        if (entry)
-            cc_safe_strcpy(entry->name, sizeof(entry->name), "pump Speed");
-    }
+        add_preview_pump_rpm(data);
 }
 
 int render_display_preview(const struct Config *config,
-                           const char *device_name)
+                           const char *device_name, struct json_t **ring_defaults)
 {
     if (!config)
         return 0;
 
     monitor_sensor_data_t data = {0};
+    const int circle_rings = strcmp(config->display_mode, "circle-rings") == 0;
     if (strcmp(config->display_mode, "terminal") == 0)
     {
         add_preview_entry(&data, "cpu", SENSOR_CATEGORY_TEMP, 54, "°C");
         add_preview_entry(&data, "gpu", SENSOR_CATEGORY_TEMP, 62, "°C");
         add_preview_entry(&data, "liquid", SENSOR_CATEGORY_TEMP, 32.5f, "°C");
         add_processor_preview_channels(&data);
+        add_preview_pump_duty(&data);
+        add_preview_pump_rpm(&data);
+        for (int i = 0; i < config->widget_tuning_count; i++)
+        {
+            const WidgetTuning *tuning = &config->widget_tuning[i];
+            if (strncmp(tuning->key, "tty-", 4) == 0 && strchr(tuning->source, ':'))
+                add_widget_preview_sensor(&data, tuning->source, SENSOR_CATEGORY_TEMP);
+        }
     }
-    else if (strcmp(config->display_mode, "circle-rings") == 0)
+    else if (circle_rings)
     {
         add_preview_entry(&data, "liquid", SENSOR_CATEGORY_TEMP, 32.5f, "°C");
+        add_preview_entry(&data, "cpu", SENSOR_CATEGORY_TEMP, 54, "°C");
+        add_preview_entry(&data, "gpu", SENSOR_CATEGORY_TEMP, 62, "°C");
+        add_processor_preview_channels(&data);
         add_preview_pump_duty(&data);
     }
     else if (strcmp(config->display_mode, "custom") == 0)
@@ -332,5 +356,8 @@ int render_display_preview(const struct Config *config,
         add_preview_sensor(&data, config->sensor_ring_sensor, 32.5f);
     }
 
-    return get_display_mode(config)->render(config, &data, device_name);
+    const int rendered = get_display_mode(config)->render(config, &data, device_name);
+    if (rendered && circle_rings && ring_defaults)
+        *ring_defaults = circle_ring_preview_colors(config, &data);
+    return rendered;
 }

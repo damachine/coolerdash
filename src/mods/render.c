@@ -51,7 +51,7 @@ int render_frame(const Config *config, const monitor_sensor_data_t *data,
 static void paint_element_text(cairo_t *cr, const Config *config,
                                const CustomElement *element,
                                const sensor_entry_t *sensor, double scale,
-                               double width, double height)
+                               double width, double height, int font_size)
 {
     char text[CUSTOM_LAYOUT_TEXT_SIZE + 32];
     if (element->type == CUSTOM_VALUE)
@@ -89,14 +89,14 @@ static void paint_element_text(cairo_t *cr, const Config *config,
     else
         snprintf(text, sizeof(text), "%s", element->text);
 
-    const double size = element->font_size ? element->font_size * scale : 64.0;
+    const double size = font_size ? font_size * scale : 64.0;
     cairo_set_font_size(cr, size);
     cairo_text_extents_t ink;
     cairo_text_extents(cr, text, &ink);
     if (ink.width <= 0 || ink.height <= 0)
         return;
     const double fit = fmin(width * 0.96 / ink.width, height * 0.92 / ink.height);
-    if (!element->font_size || fit < 1.0)
+    if (!font_size || fit < 1.0)
     {
         cairo_set_font_size(cr, size * fit);
         cairo_text_extents(cr, text, &ink);
@@ -145,6 +145,22 @@ void render_divider(cairo_t *cr, const Config *config, const LayoutBox *box, con
     cairo_restore(cr);
 }
 
+Color widget_default_color(const Config *config, const CustomElement *element,
+                           const sensor_entry_t *sensor, int circle_rings)
+{
+    if (circle_rings && element->type == CUSTOM_TEXT)
+        return config->font_color_label;
+    if (circle_rings && element->type == CUSTOM_RING && element->channel == SENSOR_CATEGORY_TEMP &&
+        is_legacy_sensor_slot(element->source))
+        return get_slot_bar_color(config, element->source, sensor ? sensor->value : -INFINITY);
+
+    Color color = element->color;
+    if (sensor)
+        for (int i = 0; i < element->threshold_count && sensor->value >= (float)element->thresholds[i].value; i++)
+            color = element->thresholds[i].color;
+    return color;
+}
+
 int paint_widget_layout(cairo_t *cr, const Config *config,
                         const monitor_sensor_data_t *data,
                         const ScalingParams *params,
@@ -171,29 +187,34 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
     for (int i = 0; i < screen->count; i++)
     {
         const CustomElement *element = &screen->elements[i];
-        const LayoutBox *box = &boxes[i];
+        LayoutBox box = boxes[i];
         if (screen->arrangement == CUSTOM_COLUMNS && element->column < 0)
         {
-            render_divider(cr, config, box, &element->color);
+            render_divider(cr, config, &box, &element->color);
             continue;
         }
         const sensor_entry_t *sensor = get_widget_reading(config, data, element, &readings);
-        Color color = element->color;
-        if (circle_rings && element->type == CUSTOM_TEXT)
-            color = config->font_color_label;
-        else if (circle_rings && element->type == CUSTOM_RING && element->channel == SENSOR_CATEGORY_TEMP &&
-                 is_legacy_sensor_slot(element->source))
-            color = get_slot_bar_color(config, element->source, sensor ? sensor->value : -INFINITY);
-        else if (sensor)
-            for (int j = 0; j < element->threshold_count &&
-                 sensor->value >= (float)element->thresholds[j].value; j++)
-                color = element->thresholds[j].color;
-
-        const double width = box->width, height = box->height;
+        const WidgetTuning *tuning = circle_rings ? get_widget_tuning(config, element) : NULL;
+        const Color color = tuning && element->type == CUSTOM_RING && tuning->color.is_set
+                                ? tuning->color : widget_default_color(config, element, sensor, circle_rings);
+        const double scale = params->scale_uniform;
+        if (tuning)
+        {
+            box.x += tuning->x * scale;
+            box.y += tuning->y * scale;
+            if (element->type == CUSTOM_RING && tuning->width)
+            {
+                const double diameter = tuning->width * scale;
+                box.x += (box.width - diameter) / 2;
+                box.y += (box.height - diameter) / 2;
+                box.width = box.height = diameter;
+            }
+        }
+        const double width = box.width, height = box.height;
         if (width <= 0.0 || height <= 0.0)
             continue;
         cairo_save(cr);
-        cairo_translate(cr, box->x, box->y);
+        cairo_translate(cr, box.x, box.y);
         if (element->rotation)
         {
             cairo_translate(cr, width / 2.0, height / 2.0);
@@ -207,9 +228,12 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
         {
             set_cairo_color(cr, &color);
             const char *face = font_override && *font_override ? font_override : element->font_face;
+            if (tuning && tuning->font_face[0])
+                face = tuning->font_face;
             cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL,
                                    element->bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
-            paint_element_text(cr, config, element, sensor, params->scale_uniform, width, height);
+            const int size = tuning && tuning->font_size ? tuning->font_size : element->font_size;
+            paint_element_text(cr, config, element, sensor, scale, width, height, size);
         }
         else if (element->type == CUSTOM_FRAME)
         {
@@ -233,9 +257,10 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
             const double progress = sensor ? widget_progress(element, sensor->value) : 0;
             if (element->type == CUSTOM_BAR)
                 draw_segment_bar(cr, 0, 0, width, height, element->segments,
-                                 progress, &color);
+                                 progress, &color, -1);
             else
-                paint_widget_ring(cr, element, &color, progress, width, height, params->scale_uniform);
+                paint_widget_ring(cr, element, &color, progress, width, height, scale,
+                                  tuning, &config->layout_bar_color_border);
         }
         cairo_restore(cr);
     }

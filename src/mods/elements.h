@@ -26,6 +26,7 @@ typedef struct
 #define CUSTOM_LAYOUT_NAME_SIZE 65
 #define CUSTOM_LAYOUT_TEXT_SIZE 97
 #define CUSTOM_LAYOUT_GRID 1000
+#define TUNING_KEY_SIZE 32
 
 typedef enum
 {
@@ -68,6 +69,7 @@ typedef enum
 } CustomSource;
 
 CustomSource get_custom_source(const char *source);
+int layout_source_is_valid(const char *source);
 
 typedef enum
 {
@@ -103,7 +105,19 @@ typedef struct
     char text[CUSTOM_LAYOUT_TEXT_SIZE];
     char source[CONFIG_MAX_SENSOR_SLOT_LEN];
     char image[IMAGE_NONCE_SIZE];
+    char tuning_key[TUNING_KEY_SIZE];
 } CustomElement;
+
+typedef struct
+{
+    char key[TUNING_KEY_SIZE];
+    char font_face[CONFIG_MAX_FONT_NAME_LEN];
+    char source[CONFIG_MAX_SENSOR_SLOT_LEN];
+    Color color;
+    int x, y, width, height, font_size, thickness, segments;
+    double border;
+    double gap; /* -1 keeps the automatic segment gap. */
+} WidgetTuning;
 
 typedef enum
 {

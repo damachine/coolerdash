@@ -226,7 +226,7 @@
 
         function ensureSensorConfigsForSlots() {
             var slotIds = ['sensor_slot_1', 'sensor_slot_2', 'sensor_slot_3'];
-            var activeSensors = [];
+            var activeSensors = Array.from(new Set(layoutTuning.sensorSources()));
 
             for (var i = 0; i < slotIds.length; i++) {
                 var select = document.getElementById(slotIds[i]);

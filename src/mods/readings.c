@@ -104,16 +104,22 @@ static const sensor_entry_t *widget_sensor(const Config *config, const monitor_s
     return &readings->sensor;
 }
 
+const sensor_entry_t *get_source_reading(const Config *config, const monitor_sensor_data_t *data,
+                                        const char *source, sensor_category_t channel, WidgetReadings *readings)
+{
+    if (!source || !*source)
+        return NULL;
+
+    const sensor_entry_t *sensor = channel == SENSOR_CATEGORY_TEMP
+        ? widget_sensor(config, data, source, readings)
+        : find_channel_sensor_for_slot(data, source, channel);
+    return reading_is_valid(sensor) ? sensor : NULL;
+}
+
 const sensor_entry_t *get_widget_reading(const Config *config, const monitor_sensor_data_t *data,
                                          const CustomElement *element, WidgetReadings *readings)
 {
-    if (!element->source[0])
-        return NULL;
-
-    const sensor_entry_t *sensor = element->channel == SENSOR_CATEGORY_TEMP
-        ? widget_sensor(config, data, element->source, readings)
-        : find_channel_sensor_for_slot(data, element->source, element->channel);
-    return reading_is_valid(sensor) ? sensor : NULL;
+    return get_source_reading(config, data, element->source, element->channel, readings);
 }
 
 double widget_progress(const CustomElement *element, double value)
