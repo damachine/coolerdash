@@ -75,13 +75,36 @@ typedef struct
     double scale;
 } TerminalRow;
 
+static int ordered_terminal_widgets(const Config *config, const TerminalWidgets *ordered[])
+{
+    int used[CUSTOM_LAYOUT_MAX_ELEMENTS / 2] = {0};
+    int count = 0;
+    for (size_t i = 0; i < TTY_SLOT_COUNT; i++)
+    {
+        const char *source = config->tty_slots[i];
+        if (strcmp(source, "none") == 0)
+            continue;
+        int row = 0;
+        while (row < tty_row_count && strcmp(source, tty_widgets[row].value->source) != 0)
+            row++;
+        if (row == tty_row_count || used[row])
+            return -1;
+        used[row] = 1;
+        ordered[count++] = &tty_widgets[row];
+    }
+    return count;
+}
+
 static int terminal_rows(const Config *config, TerminalRow rows[])
 {
     pthread_once(&tty_preset_once, load_terminal_preset);
+    const TerminalWidgets *ordered[TTY_SLOT_COUNT];
+    const int selected = ordered_terminal_widgets(config, ordered);
+    const int row_count = selected < 0 ? tty_row_count : selected;
     int count = 0;
-    for (int i = 0; i < tty_row_count; i++)
+    for (int i = 0; i < row_count; i++)
     {
-        const TerminalWidgets *widgets = &tty_widgets[i];
+        const TerminalWidgets *widgets = selected < 0 ? &tty_widgets[i] : ordered[i];
         const WidgetTuning *value_style = get_widget_tuning(config, widgets->value);
         const char *value = value_style->source[0] ? value_style->source : widgets->value->source;
         const char *bar = NULL;

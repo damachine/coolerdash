@@ -51,7 +51,8 @@ char *render_preview_json(Config *preview, int screen_width, int screen_height,
     const int custom_mode = strcmp(preview->display_mode, "custom") == 0;
     const CustomScreen *screen = &preview->custom_layout.screens[0];
     const int use_device_size = screen_width > 0 && screen_height > 0 &&
-                               (strcmp(preview->display_mode, "circle-rings") == 0 ||
+                               (strcmp(preview->display_mode, "dual") == 0 ||
+                                strcmp(preview->display_mode, "circle-rings") == 0 ||
                                 strcmp(preview->display_mode, "terminal") == 0 ||
                                 (custom_mode && screen->arrangement == CUSTOM_SQUARE));
     if (screen_width > 0 && (use_device_size || preview->display_width == 0))

@@ -2,7 +2,8 @@
             const panel = document.getElementById('element_tuning');
             const mode = document.getElementById('display_mode');
             const icon = document.getElementById('tty_icon');
-            const ttySlots = document.getElementById('tty_sensor_slots');
+            const ttySlots = document.getElementById('tty_slots');
+            const ttySources = document.getElementById('tty_sensor_sources');
             const ttyFields = document.getElementById('tty_sensor_fields');
             const ttyStatus = document.getElementById('tty_sensor_status');
             const screen = document.getElementById('tuning_screen');
@@ -16,6 +17,9 @@
             const colorHint = document.getElementById('widget_tuning_color_default');
             const resetColor = document.getElementById('tuning_reset_color');
             const previewScreen = () => Number(screen.value);
+            const defaultTtyOrder = FACTORY_DEFAULTS.layout.tty_slots;
+            const ttyLabels = { cpu: 'CPU', gpu: 'GPU', liquid: 'LIQ', power: 'PWR', 'ram-used': 'RAM', none: 'Off' };
+            let ttyOrder = defaultTtyOrder.slice();
             let drafts = {};
             let presets;
             let widgets = [];
@@ -116,10 +120,61 @@
                 return title[0].toUpperCase() + title.slice(1);
             }
 
+            function ttyRows(elements) {
+                const headerCount = elements[0]?.type === 'frame' ? 3 : 2;
+                const rows = new Map();
+                for (let i = headerCount; i < elements.length;) {
+                    const start = i;
+                    const source = elements[i + 1].source;
+                    i += 2;
+                    if (elements[i]?.type === 'bar') i++;
+                    rows.set(source, { start, end: i });
+                }
+                return { headerCount, rows };
+            }
+
+            function terminalElements() {
+                const elements = presets?.terminal?.elements || [];
+                const { headerCount, rows } = ttyRows(elements);
+                return elements.slice(0, headerCount).concat(ttyOrder.flatMap(source => {
+                    const range = rows.get(source);
+                    return range ? elements.slice(range.start, range.end) : [];
+                }));
+            }
+
+            function sensorField(title, id) {
+                const group = document.createElement('div');
+                group.className = 'form-group';
+                const label = document.createElement('label');
+                label.className = 'form-label';
+                label.textContent = title;
+                const select = document.createElement('select');
+                select.id = label.htmlFor = id;
+                select.className = 'form-control';
+                group.append(label, select);
+                return { group, select };
+            }
+
+            const ttySlotSelects = defaultTtyOrder.map((_, index) => {
+                const { group, select } = sensorField('Slot ' + (index + 1), 'tty_slot_' + (index + 1));
+                select.replaceChildren(...Object.entries(ttyLabels).map(([source, label]) => new Option(label, source)));
+                select.value = ttyOrder[index];
+                select.addEventListener('change', () => {
+                    const source = select.value;
+                    const other = source === 'none' ? -1 : ttyOrder.indexOf(source);
+                    if (other !== -1)
+                        ttySlotSelects[other].value = ttyOrder[other] = ttyOrder[index];
+                    ttyOrder[index] = source;
+                    sync();
+                });
+                ttySlots.append(group);
+                return select;
+            });
+
             function renderWidgets() {
                 const rings = mode.value === 'circle-rings';
                 const elements = rings ? presets?.['circle-rings']?.screens?.[previewScreen()]?.elements :
-                    presets?.terminal?.elements;
+                    terminalElements();
                 widgets = (elements || []).filter(widget => widget.tuning_key &&
                     (rings || icon.value === 'large' || (widget.tuning_key !== 'tty-prompt-tile' &&
                         (icon.value !== 'off' || !['tty-prompt', 'tty-load-heading'].includes(widget.tuning_key)))));
@@ -131,19 +186,12 @@
             }
 
             function renderSensorSlots() {
-                const slots = (presets?.terminal?.elements || []).filter(widget =>
+                const slots = terminalElements().filter(widget =>
                     widget.tuning_key && (widget.type === 'value' || widget.type === 'bar'));
                 ttyFields.replaceChildren(...slots.map(widget => {
                     const key = widget.tuning_key;
                     const choice = drafts[key]?.source || '';
-                    const group = document.createElement('div');
-                    group.className = 'form-group';
-                    const label = document.createElement('label');
-                    label.className = 'form-label';
-                    label.textContent = widgetTitle(key);
-                    const select = document.createElement('select');
-                    select.id = label.htmlFor = 'source_' + key;
-                    select.className = 'form-control';
+                    const { group, select } = sensorField(widgetTitle(key), 'source_' + key);
                     customLayouts.setWidgetSensorOptions(select, choice === 'none' ? '' : choice);
                     const fallback = Array.from(select.options).find(option => option.value === widget.source);
                     select.options[0].textContent = 'Default (' + (fallback?.textContent || widget.source) + ')';
@@ -153,7 +201,6 @@
                         setValue(key, 'source', select.value || null);
                         ensureSensorConfigsForSlots();
                     });
-                    group.append(label, select);
                     return group;
                 }));
                 ttyStatus.textContent = slots.length ? '' : 'TTY sensor slots are unavailable.';
@@ -164,9 +211,10 @@
                 const tty = mode.value === 'terminal';
                 panel.hidden = !rings && !tty;
                 ttySlots.hidden = !tty;
+                ttySources.hidden = !tty || ttyOrder.every(source => source === 'none');
                 document.getElementById('tuning_screen_group').hidden = !rings;
                 document.getElementById('tty_row_spacing_group').hidden = !tty;
-                if ((panel.hidden || !panel.open) && (ttySlots.hidden || !ttySlots.open)) return;
+                if ((panel.hidden || !panel.open) && (ttySources.hidden || !ttySources.open)) return;
                 if (!presets) {
                     status.textContent = ttyStatus.textContent = 'Loading layout elements…';
                     try {
@@ -176,7 +224,7 @@
                         return;
                     }
                 }
-                if (!ttySlots.hidden && ttySlots.open) renderSensorSlots();
+                if (!ttySources.hidden && ttySources.open) renderSensorSlots();
                 if (!panel.hidden && panel.open) {
                     renderWidgets();
                     status.textContent = widgets.length ? '' : 'Layout elements are unavailable.';
@@ -184,7 +232,7 @@
             }
 
             panel.addEventListener('toggle', sync);
-            ttySlots.addEventListener('toggle', sync);
+            ttySources.addEventListener('toggle', sync);
             picker.addEventListener('input', event => event.stopPropagation());
             picker.addEventListener('change', event => {
                 event.stopPropagation();
@@ -204,14 +252,21 @@
             reset.addEventListener('click', () => {
                 delete drafts[picker.value];
                 renderFields();
-                if (!ttySlots.hidden && ttySlots.open) renderSensorSlots();
+                if (!ttySources.hidden && ttySources.open) renderSensorSlots();
                 picker.focus();
                 updateModePreview();
             });
 
             return {
-                load(input) {
-                    drafts = Object.fromEntries(Object.entries(input || {}).filter(([key, value]) =>
+                load(layout) {
+                    const slots = layout?.tty_slots;
+                    const assigned = Array.isArray(slots) ? slots.filter(source => source !== 'none') : [];
+                    const valid = Array.isArray(slots) && slots.length === defaultTtyOrder.length &&
+                        assigned.every(source => defaultTtyOrder.includes(source)) &&
+                        new Set(assigned).size === assigned.length;
+                    ttyOrder = (valid ? slots : defaultTtyOrder).slice();
+                    ttySlotSelects.forEach((select, index) => { select.value = ttyOrder[index]; });
+                    drafts = Object.fromEntries(Object.entries(layout?.element_tuning || {}).filter(([key, value]) =>
                         /^[a-z][a-z0-9-]{0,30}$/.test(key) && value && typeof value === 'object' && !Array.isArray(value)));
                     screen.value = '0';
                     ringDefaults.clear();
@@ -222,6 +277,8 @@
                     showRingColor();
                 },
                 values: () => cloneConfig(drafts),
+                ttySlots: () => ttyOrder.slice(),
+                ttyRows,
                 sensorSources: () => Object.values(drafts).map(widget => widget.source)
                     .filter(source => typeof source === 'string' && source && source !== 'none'),
                 previewScreen,

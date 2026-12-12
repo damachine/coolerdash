@@ -12,12 +12,17 @@ Layout** to add or remove widgets in an editable copy.
 ## TTY (Terminal)
 
 Choose **Display → TTY (Terminal)** for a monospace dashboard that fits
-the detected LCD. CPU and GPU rows show temperature and segmented load bars.
-The remaining rows show liquid temperature, processor power, and RAM used on
-the host running CoolerDash. Under **TTY Sensor Slots**, each value and load
-bar can use a standard reading, a discovered CoolerControl sensor, or **Off**.
-Turning a value off hides its label and default bar. A bar with its own
-assigned sensor can stay visible. The remaining rows use the freed space.
+the detected LCD. The five slots below **TTY Icon** start with CPU, GPU, LIQ,
+PWR, and RAM. CPU and GPU show temperatures and load bars. LIQ shows liquid
+temperature, PWR shows processor power, and RAM shows memory used on the host.
+Select a row in any slot to move it. Selecting a row that is
+already assigned swaps the two slots. **Off** hides the entire row, including
+its load bar. The remaining rows use the freed space.
+
+Under **TTY Sensor Sources**, each value and load bar can use a standard
+reading, a discovered CoolerControl sensor, or **Off**. Turning a value off
+here hides its label and default bar. A bar with its own assigned sensor can
+stay visible. Source assignments and styling follow the row when it moves.
 
 The power row sums the available CPU and GPU readings. When only one is
 available, the row identifies that processor. Missing readings show a dash,
@@ -203,8 +208,8 @@ The TTY renderer takes its rows, sensor bindings, and bars from the same
 Dual stacks two sensor rows vertically. The built-in renderer fits the text
 and bars to the LCD and applies the sensor thresholds.
 Slots 1 and 3 supply the upper and lower readings. **Slot 2 · Center Bar**
-turns their bars on or off. With the bars off, the renderer uses the extra
-space for the readings.
+turns their bars on or off. The label and reading positions scale with the
+LCD resolution in both settings. The default bar background is RGB(80, 80, 80).
 
 Select **Edit as Custom Layout** to copy the rows from `presets.json` with
 their configured sensors, labels, font, and text colors. The copy uses

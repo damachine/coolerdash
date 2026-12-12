@@ -76,6 +76,8 @@ typedef enum
     TTY_ICON_OFF
 } TtyIcon;
 
+#define TTY_SLOT_COUNT 5
+
 /** @brief All CoolerDash settings: daemon, paths, display, theme, sensors. */
 typedef struct Config
 {
@@ -132,6 +134,7 @@ typedef struct Config
     float layout_ring_width;   /**< Logical base units; 0 = automatic. */
     float layout_ring_opacity; /**< Ring opacity from 0.0 to 1.0. */
     int tty_row_spacing;
+    char tty_slots[TTY_SLOT_COUNT][CONFIG_MAX_SENSOR_SLOT_LEN];
     int widget_tuning_count;
     WidgetTuning widget_tuning[2 * CUSTOM_LAYOUT_MAX_ELEMENTS];
     int layout_bar_border_enabled; // 1=enabled, 0=disabled, -1=auto (use default)

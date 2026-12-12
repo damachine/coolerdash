@@ -16,6 +16,7 @@
         let DEFAULT_CONFIG = null;
         let discoveredSensors = [];
         let currentSensorConfig = {};
+        let barBackgroundOverride = null;
 
         /**
          * @brief Escape HTML special characters to prevent XSS.
@@ -54,7 +55,7 @@
 
             // Global colors
             config.colors.display_background = getColorFromPicker('color_display_background');
-            config.colors.bar_background = getColorFromPicker('color_bar_background');
+            config.colors.bar_background = barBackgroundOverride;
             config.colors.bar_border = getColorFromPicker('color_bar_border');
             config.colors.font_temp = getColorFromPicker('color_font_temp');
             config.colors.font_label = getColorFromPicker('color_font_label');
@@ -66,6 +67,7 @@
 
             var merged = mergeConfigWithDefaults(config, DEFAULT_CONFIG || FACTORY_DEFAULTS);
             merged.layout.element_tuning = layoutTuning.values();
+            merged.layout.tty_slots = layoutTuning.ttySlots();
             if (previewSensors) {
                 for (const id of Object.keys(merged.sensors))
                     if (!previewSensors.has(id)) delete merged.sensors[id];
@@ -134,9 +136,13 @@
             }
 
             // Global colors
+            const barBackground = config.colors?.bar_background;
+            barBackgroundOverride = ['r', 'g', 'b'].every(channel => {
+                const value = barBackground?.[channel];
+                return Number.isInteger(value) && value >= 0 && value <= 255;
+            }) ? barBackground : null;
             if (config.colors) {
                 setupColorPicker('color_display_background', 'rgb_display_background', config.colors.display_background);
-                setupColorPicker('color_bar_background', 'rgb_bar_background', config.colors.bar_background);
                 setupColorPicker('color_bar_border', 'rgb_bar_border', config.colors.bar_border);
                 setupColorPicker('color_font_temp', 'rgb_font_temp', config.colors.font_temp);
                 setupColorPicker('color_font_label', 'rgb_font_label', config.colors.font_label);
@@ -148,7 +154,7 @@
 
             displayModeDrafts.clear();
             draftDisplayMode = document.getElementById('display_mode').value;
-            layoutTuning.load(config.layout?.element_tuning);
+            layoutTuning.load(config.layout);
             if (customLayouts.load(config.custom_layouts)) {
                 selectDisplayMode();
             } else {

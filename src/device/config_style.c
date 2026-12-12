@@ -224,6 +224,17 @@ static void load_layout_from_json(json_t *root, Config *config)
         return;
 
     config->tty_row_spacing = tuning_integer(layout, "tty_row_spacing", -20, 20);
+    const json_t *tty_slots = json_object_get(layout, "tty_slots");
+    if (json_array_size(tty_slots) == TTY_SLOT_COUNT)
+    {
+        for (size_t i = 0; i < TTY_SLOT_COUNT; i++)
+        {
+            const json_t *slot = json_array_get(tty_slots, i);
+            const char *source = json_string_value(slot);
+            if (source && json_string_length(slot) < sizeof(config->tty_slots[i]))
+                SAFE_STRCPY(config->tty_slots[i], source);
+        }
+    }
     load_widget_tuning(layout, config);
 
     json_t *bar_height = json_object_get(layout, "bar_height");

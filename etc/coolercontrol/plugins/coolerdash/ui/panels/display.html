@@ -27,6 +27,7 @@
                                 <option value="off">Off</option>
                             </select>
                         </div>
+                        <div class="grid grid-2" id="tty_slots" role="group" aria-label="TTY Slots" hidden></div>
 
                         <div class="form-group" id="circle_layout_group" style="display: none;">
                             <label class="form-label" for="circle_layout">Circle Layout</label>
@@ -49,7 +50,7 @@
                         </svg>
                         <figcaption>
                             <span id="mode_preview_description" class="form-hint">Two sensor readings with optional bars.</span>
-                            <span id="render_preview_status" class="form-hint" role="status">Loading Cairo preview&hellip;</span>
+                            <span id="render_preview_status" class="form-hint" role="status">Loading preview&hellip;</span>
                             <span id="display_device_status" class="form-hint" role="status">Detecting LCD…</span>
                         </figcaption>
                     </figure>
@@ -84,7 +85,7 @@
 
                             <div class="form-group" id="dual_bars_group" hidden>
                                 <label for="dual_show_bars" class="form-label">Slot 2 · Center Bar</label>
-                                <select id="dual_show_bars" name="display.dual_show_bars" class="form-control" data-help="Show the bars for slots 1 and 3. Off gives their readings more space.">
+                                <select id="dual_show_bars" name="display.dual_show_bars" class="form-control" data-help="Show the bars for slots 1 and 3.">
                                     <option value="1">On</option>
                                     <option value="0">Off</option>
                                 </select>
@@ -123,8 +124,8 @@
                     </div>
                 </div>
 
-                <details class="collapsible-details" id="tty_sensor_slots" hidden>
-                    <summary>TTY Sensor Slots</summary>
+                <details class="collapsible-details" id="tty_sensor_sources" hidden>
+                    <summary>TTY Sensor Sources</summary>
                     <div class="collapsible-details-content">
                         <div class="grid grid-2" id="tty_sensor_fields"></div>
                         <p class="form-hint" id="tty_sensor_status" role="status"></p>
@@ -275,7 +276,7 @@
                                         <div class="form-group bar-mode-only">
                                             <label for="color_bar_background" class="form-label">Bar Background</label>
                                             <div class="color-group">
-                                                <input data-help="Choose the color behind the filled part of a temperature bar." type="color" id="color_bar_background" class="color-swatch" onchange="updateColorRGB('color_bar_background', 'rgb_bar_background')">
+                                                <input data-help="Choose the color behind the filled part of a temperature bar." type="color" id="color_bar_background" class="color-swatch" oninput="updateBarBackground()">
                                                 <span class="color-rgb" id="rgb_bar_background"></span>
                                             </div>
                                         </div>

@@ -217,7 +217,7 @@
                 status.textContent = 'Choose a layout in the Layout Editor.';
                 return;
             }
-            status.textContent = 'Rendering Cairo preview…';
+            status.textContent = 'Loading preview…';
             renderPreviewTimer = setTimeout(async function () {
                 try {
                     var config = buildConfig({ preview: true });
@@ -233,10 +233,10 @@
                     image.style.display = '';
                     if (config.display.mode === 'circle-rings')
                         layoutTuning.setRingDefaults(result.ring_defaults);
-                    status.textContent = 'Cairo renderer preview';
+                    status.textContent = '';
                 } catch (error) {
                     if (generation === renderPreviewGeneration)
-                        status.textContent = 'Cairo preview unavailable.';
+                        status.textContent = 'Preview unavailable.';
                 }
             }, 400);
         }
@@ -322,6 +322,9 @@
             document.getElementById('layout_positioning_settings').hidden = isTerminal || isCircleRings;
             document.getElementById('custom_text_settings').hidden = !isCustom;
             document.getElementById('bar_border_color_group').hidden = isSplit || isCustom || isCircleRings;
+            const barBackgroundLevel = isDual ? 80 : 52;
+            setupColorPicker('color_bar_background', 'rgb_bar_background', barBackgroundOverride ??
+                { r: barBackgroundLevel, g: barBackgroundLevel, b: barBackgroundLevel });
             document.getElementById('bar_border_color_label').textContent =
                 isTerminal ? 'Bar and Tile Border' : 'Bar Border';
             document.getElementById('value_text_group').hidden = isSplit || isCircleRings;
@@ -442,6 +445,11 @@
         function updateColorRGB(colorId, rgbId) {
             var rgb = hexToRgb(document.getElementById(colorId).value);
             if (rgb) document.getElementById(rgbId).textContent = 'RGB(' + rgb.r + ', ' + rgb.g + ', ' + rgb.b + ')';
+        }
+
+        function updateBarBackground() {
+            barBackgroundOverride = getColorFromPicker('color_bar_background');
+            updateColorRGB('color_bar_background', 'rgb_bar_background');
         }
 
         function setupColorPicker(colorId, rgbId, rgbObj) {

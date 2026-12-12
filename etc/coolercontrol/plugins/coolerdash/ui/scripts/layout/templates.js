@@ -241,22 +241,25 @@
                     if (copyCurrent) {
                         const tuning = layoutTuning.values();
                         const original = (await loadPresets()).terminal.elements;
-                        const sourceAt = index => tuning[original[index]?.tuning_key]?.source;
-                        screen.elements = screen.elements.filter((element, index) => {
-                            const source = sourceAt(index);
-                            if (element.type === 'text' && original[index + 1]?.type === 'value') {
-                                const next = sourceAt(index + 1);
-                                if (next === 'none') return false;
-                                const label = next && (next.split(':')[1] || sources[next]);
-                                if (label && string(label, 96)) element.text = label;
-                            }
-                            if (element.type === 'value' || element.type === 'bar') {
-                                if (source === 'none' || (!source && element.type === 'bar' && sourceAt(index - 1) === 'none'))
-                                    return false;
-                                if (source) element.source = source;
-                            }
-                            return true;
+                        const { headerCount, rows } = layoutTuning.ttyRows(original);
+                        const positions = Array.from(rows.values(), ({ start }) => original[start].y);
+                        const active = layoutTuning.ttySlots().filter(source => rows.has(source));
+                        const widgets = active.flatMap((source, index) => {
+                            const { start, end } = rows.get(source);
+                            const [label, value, bar] = screen.elements.slice(start, end);
+                            const valueSource = tuning[original[start + 1].tuning_key]?.source;
+                            const barSource = bar && tuning[original[start + 2].tuning_key]?.source;
+                            const title = valueSource && (valueSource.split(':')[1] || sources[valueSource]);
+                            if (title && string(title, 96)) label.text = title;
+                            if (valueSource) value.source = valueSource;
+                            if (barSource) bar.source = barSource;
+                            const visible = valueSource === 'none' ? [] : [label, value];
+                            if (bar && barSource !== 'none' && (barSource || valueSource !== 'none')) visible.push(bar);
+                            const offset = positions[index] - label.y;
+                            visible.forEach(element => { element.y += offset; });
+                            return visible;
                         });
+                        screen.elements = screen.elements.slice(0, headerCount).concat(widgets);
                     }
                     const loadHeading = screen.elements[(screen.elements[0]?.type === 'frame' ? 1 : 0) + 1];
                     const icon = document.getElementById('tty_icon').value;
@@ -266,7 +269,8 @@
                         const centers = rowWidgets.map(element => element.y + element.h / 2);
                         const firstCenter = Math.min(...centers);
                         const span = (Math.max(...centers) - firstCenter) || 1;
-                        const lift = Math.min(icon === 'small' ? 50 : 100, ...rowWidgets.map(element => element.y));
+                        const lift = rowWidgets.length
+                            ? Math.min(icon === 'small' ? 50 : 100, ...rowWidgets.map(element => element.y)) : 0;
                         // Keep the last row in place and move widgets in each row together.
                         rowWidgets.forEach((element, index) => {
                             element.y -= Math.round(lift * (1 - (centers[index] - firstCenter) / span));

@@ -65,12 +65,13 @@
     "bar_height_2": 0,
     "bar_height_3": 0,
     "tty_row_spacing": 0,
+    "tty_slots": ["cpu", "gpu", "liquid", "power", "ram-used"],
     "element_tuning": {}
   },
 
   "colors": {
     "display_background": { "r": 0, "g": 0, "b": 0 },
-    "bar_background": { "r": 52, "g": 52, "b": 52 },
+    "bar_background": null,
     "bar_border": { "r": 192, "g": 192, "b": 192 },
     "font_temp": { "r": 255, "g": 255, "b": 255 },
     "font_label": { "r": 200, "g": 200, "b": 200 }

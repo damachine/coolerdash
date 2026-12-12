@@ -41,7 +41,11 @@ void draw_temperature_bar(cairo_t *cr, const Config *config, const ScalingParams
                           const LayoutBox *box, int fill_width, const Color *color, BarStyle style)
 {
     const double opacity = config->layout_bar_opacity;
-    set_cairo_color_alpha(cr, &config->layout_bar_color_background, opacity);
+    const Color dual_background = {.r = 80, .g = 80, .b = 80};
+    const Color *background = &config->layout_bar_color_background;
+    if (!background->is_set && strcmp(config->display_mode, "dual") == 0)
+        background = &dual_background;
+    set_cairo_color_alpha(cr, background, opacity);
     draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, params->corner_radius);
     cairo_fill(cr);
 
