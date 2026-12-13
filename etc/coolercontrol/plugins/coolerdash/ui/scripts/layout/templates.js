@@ -30,8 +30,7 @@
 
             function copySensorBar(element, slot, sensor) {
                 const widget = { ...element, source: slot };
-                if (!sensor) return widget;
-                if (Number.isFinite(sensor.max_scale) && sensor.max_scale > widget.min && sensor.max_scale <= readingLimit)
+                if (Number.isFinite(sensor?.max_scale) && sensor.max_scale > widget.min && sensor.max_scale <= readingLimit)
                     widget.max = sensor.max_scale;
                 applySensorThresholds(widget, slot, sensor);
                 return widget;
@@ -62,6 +61,20 @@
                 }
                 if (thresholds.length) widget.thresholds = thresholds;
                 else delete widget.thresholds;
+            }
+
+            function temperatureGauge(widget) {
+                return colorGauge(widget.type) && !widget.channel && (Object.hasOwn(standard, widget.source) ||
+                    discoveredSensors.some(sensor => sensor.id === widget.source && sensor.category === 'temp'));
+            }
+
+            function hasDefaultThresholds(widget) {
+                if (!temperatureGauge(widget) || !widget.thresholds?.length) return false;
+                const defaults = {};
+                applySensorThresholds(defaults, widget.source);
+                return widget.color === defaults.color && widget.thresholds.length === defaults.thresholds.length &&
+                    widget.thresholds.every(({ value, color }, i) =>
+                        value === defaults.thresholds[i].value && color === defaults.thresholds[i].color);
             }
 
             function applyCircleRingThresholds(screen, sensors) {

@@ -47,6 +47,7 @@
                 !/[\u0000-\u001f\u007f\uD800-\uDFFF]/u.test(value) && encoder.encode(value).length <= max;
             const bound = type => widgetTypes[type]?.source;
             const gauge = type => widgetTypes[type]?.range;
+            const colorGauge = type => type === 'bar' || type === 'ring';
             const typing = type => widgetTypes[type]?.font;
             const portable = source => Object.hasOwn(sources, source);
             const dynamic = source => /^[^:]+:.+$/.test(source);

@@ -1,6 +1,6 @@
+            const savedSensorReading = ':';
             const widgetHelp = {
                 source: 'Choose the sensor or reading to show in this widget.',
-                channel: 'Choose a reading from the same device as the selected sensor.',
                 column: 'Place this widget in the left or right column.',
                 grow: 'Use the space left in the column after fitting the other widgets.',
                 text: 'Set the widget text. For a sensor value, it appears beside the reading.',
@@ -86,12 +86,23 @@
                 }));
             }
 
-            function renderThresholds(element) {
+            function renderThresholds(element, baseColor) {
                 const section = document.createElement('fieldset');
                 section.className = 'display-elements';
                 const title = document.createElement('legend');
                 title.className = 'form-label';
                 title.textContent = 'Color Thresholds';
+                const defaults = document.createElement('button');
+                Object.assign(defaults, { type: 'button', className: 'btn btn-secondary', textContent: 'Use Sensor Defaults' });
+                defaults.dataset.help = 'Restore the standard temperature thresholds and colors for this sensor.';
+                defaults.addEventListener('click', () => {
+                    applySensorThresholds(element, element.source);
+                    baseColor.value = element.color;
+                    say('');
+                    render();
+                    defaults.focus();
+                    schedulePreview();
+                });
 
                 function apply(thresholds) {
                     try {
@@ -163,7 +174,11 @@
                             render().values[index].focus();
                         }
                     });
-                    section.append(add);
+                    const actions = document.createElement('div');
+                    actions.className = 'custom-actions';
+                    actions.append(add);
+                    if (temperatureGauge(element)) actions.append(defaults);
+                    section.append(actions);
                     return { values, add };
                 }
 
@@ -171,18 +186,27 @@
                 return section;
             }
 
-            function setWidgetSensorOptions(select, source) {
+            function setWidgetSensorOptions(select, source, channel) {
                 const options = new Map([['', 'Assign a sensor'], ...Object.entries(sources)]);
                 for (const sensor of discoveredSensors) options.set(sensor.id, sensor.label);
                 if (!options.has(source))
                     options.set(source, 'Unavailable · ' + source.split(':').slice(1).join(':'));
                 select.replaceChildren(...Array.from(options, ([id, title]) => new Option(title, id)));
-                select.value = source;
+                if (channel) {
+                    const device = standardSensorNames[source] ?? options.get(source);
+                    const saved = new Option(device + ' · ' + channelLabels[channel], savedSensorReading);
+                    saved.disabled = true;
+                    select.prepend(saved);
+                }
+                select.value = channel ? savedSensorReading : source;
             }
 
             function refreshSensorOptions() {
                 const select = byId('properties').querySelector('[data-property="source"]');
-                if (select) setWidgetSensorOptions(select, select.value);
+                if (select) {
+                    const element = widget();
+                    setWidgetSensorOptions(select, element.source, element.channel);
+                }
             }
 
             function renderImagePicker(properties, element) {
@@ -265,6 +289,7 @@
                     label.textContent = title + ' ';
                     control.className = control.type === 'color' ? 'color-swatch' : 'form-control';
                     const fieldValue = () => {
+                        if (key === 'source' && element.channel) return savedSensorReading;
                         if (key === 'grow') return String(Boolean(element.grow));
                         if (key === 'align') return element.align ?? 'auto';
                         if (key === 'weight') return element.weight ?? 'normal';
@@ -282,9 +307,11 @@
                         if (key === 'w') value = clamp(value, 20, grid - element.x);
                         if (key === 'h') value = clamp(value, 20, grid - element.y);
                         const next = { ...element, [key]: value };
-                        const updateChannelPicker = key === 'source' &&
-                            channelSource(element.source) !== channelSource(value);
-                        if (key === 'source' && !channelSource(value)) delete next.channel;
+                        if (key === 'source') delete next.channel;
+                        if (key === 'source' && colorGauge(element.type) && hasDefaultThresholds(element)) {
+                            if (temperatureGauge(next)) applySensorThresholds(next, next.source);
+                            else delete next.thresholds;
+                        }
                         if (key === 'source' && gauge(element.type) && value) {
                             const category = discoveredSensors.find(sensor => sensor.id === value)?.category;
                             Object.assign(next, { min: 0, max: { rpm: 3000, watts: 250, freq: 6000 }[category] || 100 });
@@ -298,18 +325,15 @@
                             if (!cleaned.weight) delete element.weight;
                             if (!cleaned.fill_opacity) delete element.fill_opacity;
                             if (!cleaned.rotation) delete element.rotation;
+                            if (!cleaned.thresholds) delete element.thresholds;
                             Object.assign(element, cleaned);
                             control.value = fieldValue();
                             if (!automatic() && (key === 'w' || key === 'h') && typing(element.type))
                                 properties.querySelector('[data-property="size"]').value = element.size;
-                            if (key === 'source' && gauge(element.type)) {
-                                properties.querySelector('[data-property="min"]').value = element.min;
-                                properties.querySelector('[data-property="max"]').value = element.max;
-                            }
                             say('');
                             renderLayers();
                             renderTargets();
-                            if (updateChannelPicker || key === 'column') {
+                            if (key === 'source' || key === 'column') {
                                 renderProperties();
                                 properties.querySelector('[data-property="' + key + '"]')?.focus({ preventScroll: true });
                             }
@@ -328,6 +352,7 @@
                     control.type = type;
                     Object.assign(control, attrs);
                     field(parent, title, key, control);
+                    return control;
                 }
 
                 const advanced = document.createElement('details');
@@ -335,21 +360,15 @@
                 advanced.open = advancedOpen;
                 const summary = document.createElement('summary');
                 summary.textContent = 'Advanced settings';
-                summary.dataset.help = 'Fine-tune widget geometry, range, thresholds and other type-specific settings.';
+                summary.dataset.help = 'Fine-tune widget geometry, range and other type-specific settings.';
                 const advancedFields = document.createElement('div');
                 advancedFields.className = 'collapsible-details-content';
                 advanced.append(summary, advancedFields);
 
                 if (bound(element.type)) {
                     const select = document.createElement('select');
-                    setWidgetSensorOptions(select, element.source);
+                    setWidgetSensorOptions(select, element.source, element.channel);
                     field(properties, 'Sensor', 'source', select);
-                    if (channelSource(element.source)) {
-                        const channel = document.createElement('select');
-                        channel.add(new Option('Selected reading', ''));
-                        for (const [id, title] of Object.entries(channelLabels)) channel.add(new Option(title, id));
-                        field(properties, 'Channel', 'channel', channel);
-                    }
                 }
                 if (element.type === 'image') renderImagePicker(properties, element);
                 if (element.type === 'icon') {
@@ -393,11 +412,13 @@
                         input(advancedFields, title, key, 'number', { min, max });
                 if (element.type === 'frame' && (!automatic() || element.column !== -1))
                     input(advancedFields, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
-                if (element.type !== 'image')
-                    input(properties, bound(element.type) ? 'Base Color' : 'Color', 'color', 'color');
+                if (element.type !== 'image') {
+                    const baseColor = input(properties, bound(element.type) ? 'Base Color' : 'Color', 'color', 'color');
+                    if (bound(element.type))
+                        (colorGauge(element.type) ? properties : advancedFields).append(renderThresholds(element, baseColor));
+                }
                 if (!automatic() || element.column !== -1)
                     input(properties, 'Rotation (°)', 'rotation', 'number', { min: 0, max: 359 });
-                if (bound(element.type)) advancedFields.append(renderThresholds(element));
                 if (automatic()) {
                     const column = document.createElement('select');
                     column.add(new Option('Left', '0'));

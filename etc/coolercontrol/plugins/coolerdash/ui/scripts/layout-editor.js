@@ -148,6 +148,7 @@
                     element.source = source;
                     element.text = source === 'liquid' ? 'Liquid' : source.toUpperCase();
                 }
+                if (temperatureGauge(element)) applySensorThresholds(element, element.source);
                 insertWidget(element);
             }
 

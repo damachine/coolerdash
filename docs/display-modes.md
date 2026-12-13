@@ -105,8 +105,8 @@ droplet, or power symbol. Use **Choose Image** on an **Image** widget to
 import a local file up to 16 MiB. The image fits inside the widget and keeps
 its aspect ratio. An animated file uses its first frame as a widget.
 
-**Sensor Chart** plots up to 60 recent samples for its assigned sensor or
-channel. Set its range under **Advanced settings**. The daemon samples
+**Sensor Chart** plots up to 60 recent samples for its assigned reading.
+Set its range under **Advanced settings**. The daemon samples
 at most once a second using its existing display updates, including for
 screens outside the current rotation slot. Missing samples leave gaps.
 The history starts fresh when CoolerDash starts or reloads its display.
@@ -136,10 +136,11 @@ With a widget or its layer entry focused, press **Ctrl/Cmd + C** to copy it,
 or the layer list and press **Ctrl/Cmd + V** to paste the widget into the
 current screen.
 
-Choose a local sensor in the inspector for each value, bar, or ring. A missing
-reading displays a dash or an empty gauge. A ring turns the sensor's range
-into a full circle or an arc. Set the thickness, start angle, arc length,
-number of segments, and color in the inspector. The Cairo previews use sample
+Use **Sensor** in the inspector to choose the reading for each value, bar,
+or ring. An existing device-relative reading stays selected until you choose
+a sensor. A missing reading displays a dash or an empty gauge. A ring turns
+the sensor's range into a full circle or an arc. Set the thickness, start angle,
+arc length, number of segments, and color in the inspector. The Cairo previews use sample
 readings. The editor fits the upright preview to the available space. The
 **Display** tab previews the configured LCD rotation.
 
@@ -150,10 +151,14 @@ default. Set **Font size** to 0 for automatic sizing or enter a size at
 **Font Weight** offers **Normal** or
 **Bold**. Circle (Rings) copies start with **Bold**.
 
-Use **Add Threshold** on a sensor value, bar, or ring to set up to three
-values and colors.
-The highest value reached sets the widget color. **Base Color** applies
-below the first threshold. Thresholds use the selected reading's units.
+For bars and rings, **Color Thresholds** appears next to **Base Color**.
+Set up to three values and colors. The highest value reached sets the widget
+color, and the base color applies below the first threshold.
+**Use Sensor Defaults** restores the temperature palette. It starts green,
+then switches to orange, red-orange, and red at 55, 65, and 75 °C for CPU and
+GPU, or 30, 35, and 40 °C for liquid. New temperature bars and rings start
+with these defaults. Values and charts use **Color Thresholds** under
+**Advanced settings**. Thresholds use the selected reading's units.
 
 Give the layout a name distinct from the built-in templates. Template copies
 get their own names when you create them. Select a layout in the bank and click **Save** to
@@ -272,8 +277,7 @@ Select **Edit as Custom Layout** to copy the active sensors, labels, font,
 and the load and power rows. The temperature values copy their
 sensors' threshold colors. The copy starts with **Automatic
 Columns** and uses the same spacing as Split. Remove a reading to give the
-remaining widgets more space. The **Channel** field selects a reading from
-the bound device.
+remaining widgets more space.
 
 <a id="circle-mode"></a>
 
