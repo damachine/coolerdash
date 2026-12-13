@@ -4,6 +4,8 @@
 
 #include "display.h"
 
+#define DEGREE_FONT_DIVISOR 2.05
+
 /**
  * @brief Measured layout for a rendered sensor value block.
  */

@@ -17,11 +17,13 @@ TTY use the selected sensor's name or its configured custom label on the LCD.
 Choose **Display → TTY (Terminal)** for a monospace dashboard that fits
 the detected LCD. The five slots below **TTY Icon** start with CPU, GPU, LIQ,
 PWR, and RAM. CPU and GPU show temperatures and load bars. LIQ shows liquid
-temperature, PWR shows processor power, and RAM shows memory used on the host.
+temperature, PWR shows processor power, and RAM shows host memory used in GiB
+with the suffix `G`.
 Select a row in any slot to move it. Selecting a row that is
 already assigned swaps the two slots. **Off** hides the entire row, including
-its load bar. The remaining rows scale to fit the freed space and keep their
-columns aligned.
+its load bar. The remaining readings and bars can grow to fill the available
+space. Labels stay compact, and readings align at their first digit. Liquid
+temperature uses the same size for the whole reading, including its decimal.
 
 Under **TTY Sensor Sources**, each value and load bar can use a standard
 reading, a discovered CoolerControl sensor, or **Off**. Turning a value off

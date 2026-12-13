@@ -11,7 +11,6 @@
 #include "text.h"
 
 static const double label_scale = 0.68;
-static const double fraction_scale = 0.62;
 static const double unit_scale = 0.64;
 
 typedef struct
@@ -67,13 +66,14 @@ typedef struct
     const char *value_source;
     const char *bar_source;
     double left;
+    double value_left;
     double value_right;
     double bar_left;
     double bar_width;
     double baseline;
     double font_size;
     double scale;
-    int fit_text_together;
+    int sparse;
 } TerminalRow;
 
 static int ordered_terminal_widgets(const Config *config, const TerminalWidgets *ordered[])
@@ -145,10 +145,7 @@ typedef struct
 {
     cairo_text_extents_t label;
     cairo_text_extents_t value;
-    cairo_text_extents_t fraction;
     cairo_text_extents_t unit;
-    double value_width;
-    double unit_width;
 } TerminalText;
 
 static void draw_centered(cairo_t *cr, double x, double baseline, const char *text)
@@ -160,21 +157,13 @@ static void draw_centered(cairo_t *cr, double x, double baseline, const char *te
 }
 
 static double measure_row_text(cairo_t *cr, TerminalText *text, double size, double unit_size,
-                               const char *value, const char *fraction, const char *unit)
+                               const char *value, const char *unit)
 {
     cairo_set_font_size(cr, size);
     cairo_text_extents(cr, value, &text->value);
-    text->value_width = text->value.width;
-    if (*fraction)
-    {
-        cairo_set_font_size(cr, size * fraction_scale);
-        cairo_text_extents(cr, fraction, &text->fraction);
-        text->value_width += text->fraction.width + size * 0.03;
-    }
     cairo_set_font_size(cr, unit_size);
     cairo_text_extents(cr, unit, &text->unit);
-    text->unit_width = *unit ? text->unit.width + size * 0.12 : 0;
-    return text->label.width + text->value_width + text->unit_width + size * 0.34;
+    return text->value.width + (*unit ? text->unit.width + size * 0.12 : 0.0);
 }
 
 static void draw_terminal_border(cairo_t *cr, const Config *config, const WidgetTuning *tuning,
@@ -197,7 +186,7 @@ static void select_terminal_font(cairo_t *cr, const Config *config,
 }
 
 static void draw_row(cairo_t *cr, const Config *config, const TerminalRow *row,
-                     const char *label, const char *value, const char *fraction, const char *unit)
+                     const char *label, const char *value, const char *unit)
 {
     TerminalText text;
     const TerminalWidgets *widgets = row->widgets;
@@ -206,46 +195,44 @@ static void draw_row(cairo_t *cr, const Config *config, const TerminalRow *row,
     const WidgetTuning *value_style = get_widget_tuning(config, widgets->value);
     const int custom_face = label_style->font_face[0] || value_style->font_face[0];
     const int temperature = strcmp(unit, "°") == 0;
-    double label_size = label_style->font_size ? label_style->font_size * scale : row->font_size * label_scale;
+    const int ram_used = get_custom_source(row->value_source) == CUSTOM_SOURCE_RAM_USED;
+    double label_size = row->font_size * label_scale;
+    if (row->sparse)
+        label_size = fmin(label_size, widgets->label->font_size * scale);
+    if (label_style->font_size)
+        label_size = label_style->font_size * scale;
     double font_size = value_style->font_size ? value_style->font_size * scale : row->font_size;
-    double unit_size = font_size * unit_scale * (temperature ? 1.75 : 1);
-    const double available = row->value_right - row->left;
+    const double unit_ratio = temperature ? 1.0 / DEGREE_FONT_DIVISOR : unit_scale;
+    double unit_size = font_size * unit_ratio;
+    double value_right = row->value_right;
+    if (row->bar_source && ram_used)
+    {
+        const WidgetTuning *bar_style = get_widget_tuning(config, widgets->bar);
+        const double offset = fmin(0.0, bar_style->x - value_style->x);
+        value_right = fmax(value_right, row->bar_left + (offset - 3.0) * scale);
+    }
+    const double available = fmax(1.0, value_right - row->value_left);
+    /* Fit RAM horizontally first so its digits can keep the row's font size. */
+    const double span_limit = ram_used ? available / 0.62 : available;
+    const double label_width = fmax(1.0, row->value_left - row->left - 4.0 * scale);
     if (label_style->font_face[0])
         select_terminal_font(cr, config, label_style, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, label_size);
     cairo_text_extents(cr, label, &text.label);
-    if (strcmp(row->value_source, widgets->value->source) != 0 && text.label.width > available * 0.48)
+    if (text.label.width > label_width)
     {
-        label_size *= available * 0.48 / text.label.width;
+        label_size = fit_text_font_size(cr, label, label_size, label_width, label_size, 1.0);
         cairo_set_font_size(cr, label_size);
         cairo_text_extents(cr, label, &text.label);
     }
     if (custom_face)
         select_terminal_font(cr, config, value_style, CAIRO_FONT_WEIGHT_NORMAL);
-    const double span = measure_row_text(cr, &text, font_size, unit_size, value, fraction, unit);
-    if (span > available)
+    double span = measure_row_text(cr, &text, font_size, unit_size, value, unit);
+    while (span > span_limit && font_size > 1.0)
     {
-        if (row->fit_text_together && !label_style->font_size && !value_style->font_size)
-        {
-            const double factor = available / span;
-            label_size *= factor;
-            font_size *= factor;
-            unit_size *= factor;
-            if (custom_face)
-                select_terminal_font(cr, config, label_style, CAIRO_FONT_WEIGHT_NORMAL);
-            cairo_set_font_size(cr, label_size);
-            cairo_text_extents(cr, label, &text.label);
-            if (custom_face)
-                select_terminal_font(cr, config, value_style, CAIRO_FONT_WEIGHT_NORMAL);
-        }
-        else
-        {
-            const double fixed_width = text.label.width + (temperature ? text.unit.width : 0);
-            font_size = fmax(1, floor(font_size * (available - fixed_width) / (span - fixed_width)));
-            if (!temperature)
-                unit_size = font_size * unit_scale;
-        }
-        measure_row_text(cr, &text, font_size, unit_size, value, fraction, unit);
+        font_size = fmax(1.0, fmin(font_size - 1.0, font_size * span_limit / span));
+        unit_size = font_size * unit_ratio;
+        span = measure_row_text(cr, &text, font_size, unit_size, value, unit);
     }
 
     double value_top = row->baseline + text.value.y_bearing;
@@ -265,27 +252,29 @@ static void draw_row(cairo_t *cr, const Config *config, const TerminalRow *row,
                      text.label.width, CUSTOM_TEXT_ALIGN_LEFT);
 
     set_cairo_color(cr, &config->font_color_temp);
-    const double right = row->value_right + value_style->x * scale;
+    const double left = row->value_left + value_style->x * scale;
     const double baseline = row->baseline + value_style->y * scale;
-    const double value_end = right - text.unit_width;
     if (custom_face)
         select_terminal_font(cr, config, value_style, CAIRO_FONT_WEIGHT_NORMAL);
-    cairo_set_font_size(cr, font_size);
-    render_text_line(cr, value, &text.value, value_end - text.value_width,
-                     baseline, text.value.width, CUSTOM_TEXT_ALIGN_LEFT);
-    if (*fraction)
+    const double width_scale = ram_used && span > available ? available / span : 1.0;
+    if (width_scale < 1.0)
     {
-        cairo_set_font_size(cr, font_size * fraction_scale);
-        render_text_line(cr, fraction, &text.fraction, value_end - text.fraction.width,
-                         baseline, text.fraction.width, CUSTOM_TEXT_ALIGN_LEFT);
+        cairo_save(cr);
+        cairo_translate(cr, left, 0);
+        cairo_scale(cr, width_scale, 1.0);
+        cairo_translate(cr, -left, 0);
     }
+    cairo_set_font_size(cr, font_size);
+    render_text_line(cr, value, &text.value, left, baseline, text.value.width, CUSTOM_TEXT_ALIGN_LEFT);
     if (*unit)
     {
         const double unit_baseline = temperature ? value_top - text.unit.y_bearing + value_style->y * scale : baseline;
         cairo_set_font_size(cr, unit_size);
-        render_text_line(cr, unit, &text.unit, right - text.unit.width,
+        render_text_line(cr, unit, &text.unit, left + text.value.width + font_size * 0.12,
                          unit_baseline, text.unit.width, CUSTOM_TEXT_ALIGN_LEFT);
     }
+    if (width_scale < 1.0)
+        cairo_restore(cr);
     if (value_style->font_face[0])
         cairo_select_font_face(cr, config->tty_font_face, CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
 }
@@ -308,7 +297,8 @@ static void draw_terminal_bar(cairo_t *cr, const Config *config, const monitor_s
     }
     const WidgetTuning *style = get_widget_tuning(config, bar);
     const double width = style->width ? style->width * scale : row->bar_width;
-    const double default_height = fmin(row->font_size * 0.35, row->bar_width / 3.0);
+    const double default_height = fmin(row->font_size * 0.35,
+                                      row->bar_width / (row->sparse ? 2.0 : 3.0));
     const double height = style->height ? style->height * scale : default_height;
     const LayoutBox box = {row->bar_left + style->x * scale,
                            row->baseline - default_height * 1.18 + style->y * scale, width, height};
@@ -345,7 +335,6 @@ static void draw_sensor_value(cairo_t *cr, const Config *config, const monitor_s
     const char *label = terminal_label(config, row);
     const CustomSource source = get_custom_source(slot);
     char value[24] = "—";
-    char fraction[sizeof(value)] = "";
     char unit[SENSOR_UNIT_LEN] = "";
     if (source == CUSTOM_SOURCE_POWER)
     {
@@ -366,20 +355,11 @@ static void draw_sensor_value(cairo_t *cr, const Config *config, const monitor_s
         {
             const char *display_unit = row->widgets->value->channel == SENSOR_CATEGORY_TEMP &&
                 source == CUSTOM_SOURCE_SENSOR && get_slot_is_temp(data, slot) ? "°" : sensor->unit;
-            snprintf(unit, sizeof(unit), "%s", display_unit);
+            snprintf(unit, sizeof(unit), "%s", source == CUSTOM_SOURCE_RAM_USED ? "G" : display_unit);
             snprintf(value, sizeof(value), "%.*f", sensor->use_decimal ? 1 : 0, sensor->value);
-            if (strcmp(slot, "liquid") == 0)
-            {
-                char *decimal = strpbrk(value, ".,");
-                if (decimal)
-                {
-                    snprintf(fraction, sizeof(fraction), "%s", decimal);
-                    *decimal = '\0';
-                }
-            }
         }
     }
-    draw_row(cr, config, row, label, value, fraction, unit);
+    draw_row(cr, config, row, label, value, unit);
 }
 
 static void draw_prompt(cairo_t *cr, const Config *config, const ScalingParams *params,
@@ -451,27 +431,29 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
     else if (config->tty_icon == TTY_ICON_OFF)
         first_row = params->is_circular ? 0.26 : 0.22;
     const double earliest = top + height * first_row;
-    const double last = top + height * (params->is_circular ? 0.84 : 0.90);
     const int intervals = count ? count - 1 : 0;
     const int sparse = count > 0 && count < tty_row_count;
+    const double last = top + height * (params->is_circular ? 0.84 : (sparse ? 0.96 : 0.90));
     const double ascent = 0.85;
     const double descent = 0.25;
     const double width_limit = config->display_width / (3.0 + 3.0 * count / tty_row_count);
+    const double spacing_offset = config->tty_row_spacing * scale;
     double step = fmin((last - earliest) / (intervals > 0 ? intervals : 1),
                        width_limit);
     double font_size = step * 1.10;
     double row_top = earliest;
-    if (sparse && params->is_circular)
+    if (sparse)
     {
-        /* Fit the full text bands and keep the shared columns near the widest part of the LCD. */
+        /* Reserve room for the first row's ascent and the last row's descent. */
         const double line_height = 0.92;
         row_top -= height * 0.08;
-        font_size = fmin((last - row_top) / (intervals * line_height + ascent + descent),
+        const double available_height = last - row_top - intervals * fmax(0.0, spacing_offset);
+        font_size = fmin(available_height / (intervals * line_height + ascent + descent),
                          width_limit * 1.10);
         step = font_size * line_height;
     }
     const double baseline_offset = sparse ? font_size * (ascent - descent) / 2.0 : 0.0;
-    const double spacing = fmax(scale * 4, step + config->tty_row_spacing * scale);
+    const double spacing = fmax(scale * 4, step + spacing_offset);
     const double first = (row_top + last - intervals * spacing) / 2.0 + baseline_offset;
     const double margin = config->display_width * 0.05;
     const double fallback_width = config->display_width - 2 * margin;
@@ -485,7 +467,7 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
         row->baseline = first + i * spacing;
         row->font_size = font_size;
         row->scale = scale;
-        row->fit_text_together = sparse;
+        row->sparse = sparse;
         if (row->bar_source)
         {
             has_bars = 1;
@@ -500,14 +482,17 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
         column_width = fmin(column_width, width);
     }
 
-    const double value_right = column_left + column_width * (has_bars ? 0.73 : 1);
+    const double value_right = column_left + column_width * 0.73;
+    /* Keep the shared reading column near the bars on wide displays. */
+    const double value_left = fmax(column_left + column_width * (sparse ? 0.35 : 0.43),
+                                   value_right - font_size * 1.8);
     const double bar_left = column_left + column_width * 0.78;
     const double bar_width = column_width * 0.22;
     for (int i = 0; i < count; i++)
     {
         rows[i].left = column_left;
-        rows[i].value_right = !rows[i].bar_source && rows[i].widgets->bar
-                                  ? column_left + column_width : value_right;
+        rows[i].value_left = value_left;
+        rows[i].value_right = rows[i].bar_source ? value_right : column_left + column_width;
         rows[i].bar_left = rows[i].value_source ? bar_left : column_left;
         rows[i].bar_width = rows[i].value_source ? bar_width : column_width;
         log_layout_box(cr, config, "row", column_left, rows[i].baseline - font_size * ascent,
@@ -523,8 +508,9 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
         const WidgetTuning *style = get_widget_tuning(config, tty_heading);
         if (style->font_face[0])
             select_terminal_font(cr, config, style, CAIRO_FONT_WEIGHT_NORMAL);
+        const double heading_size = tty_heading->font_size * scale;
         cairo_set_font_size(cr, style->font_size ? style->font_size * scale :
-                            fmax(tty_heading->font_size * scale, font_size * 0.40));
+                            sparse ? heading_size : fmax(heading_size, font_size * 0.40));
         set_cairo_color(cr, &config->font_color_label);
         const double heading_y = first - font_size * 0.82;
         cairo_text_extents_t heading;

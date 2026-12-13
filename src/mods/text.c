@@ -116,7 +116,7 @@ static SlotValueMetrics measure_slot_value(cairo_t *cr, const char *value_text,
     metrics.height = metrics.number.height;
     if (is_temp)
     {
-        cairo_set_font_size(cr, font_size / 2.05);
+        cairo_set_font_size(cr, font_size / DEGREE_FONT_DIVISOR);
         cairo_text_extents(cr, "\xC2\xB0", &metrics.degree);
         cairo_set_font_size(cr, font_size);
         metrics.width += degree_spacing +
@@ -274,7 +274,7 @@ void layout_and_render_slot_value(cairo_t *cr,
             const double degree_left = block_left + metrics.number_width + degree_spacing;
             const double degree_y = degree_top - metrics.degree.y_bearing;
 
-            cairo_set_font_size(cr, font_size / 2.05);
+            cairo_set_font_size(cr, font_size / DEGREE_FONT_DIVISOR);
             render_text_line(cr, "\xC2\xB0", &metrics.degree, degree_left, degree_y,
                              metrics.degree.width, CUSTOM_TEXT_ALIGN_LEFT);
             cairo_set_font_size(cr, font_size);
