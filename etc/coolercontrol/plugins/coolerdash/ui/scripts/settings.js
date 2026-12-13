@@ -52,6 +52,7 @@
                     /^-?\d+(\.\d+)?$/.test(value.trim());
                 config[section][key] = numeric ? Number(value) : value;
             }
+            if (config.layout.bar_border_enabled === '') config.layout.bar_border_enabled = null;
 
             // Global colors
             config.colors.display_background = getColorFromPicker('color_display_background');
@@ -134,6 +135,10 @@
                     setSensorSlotValue(document.getElementById(key), slotValue);
                 }
             }
+
+            const barBorder = config.layout?.bar_border_enabled;
+            document.getElementById('layout_bar_border_enabled').value =
+                typeof barBorder === 'boolean' || Number.isInteger(barBorder) ? (barBorder ? '1' : '0') : '';
 
             // Global colors
             const barBackground = config.colors?.bar_background;

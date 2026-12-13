@@ -322,7 +322,9 @@
             document.getElementById('layout_positioning_settings').hidden = isTerminal || isCircleRings;
             document.getElementById('custom_text_settings').hidden = !isCustom;
             document.getElementById('bar_border_color_group').hidden = isSplit || isCustom || isCircleRings;
-            const barBackgroundLevel = isDual ? 80 : 52;
+            document.getElementById('bar_border_default').textContent = isDual ? 'Default: Off' : 'Default: On';
+            document.getElementById('bar_background_group').hidden = !isDual && !isCircle && !isTerminal;
+            const barBackgroundLevel = isDual || isTerminal ? 80 : 52;
             setupColorPicker('color_bar_background', 'rgb_bar_background', barBackgroundOverride ??
                 { r: barBackgroundLevel, g: barBackgroundLevel, b: barBackgroundLevel });
             document.getElementById('bar_border_color_label').textContent =

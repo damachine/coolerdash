@@ -33,9 +33,8 @@ static void set_layout_defaults(Config *config)
     if (config->layout_ring_opacity < 0.0f ||
         config->layout_ring_opacity > 1.0f)
         config->layout_ring_opacity = 1.0f;
-    // bar_border_enabled: -1 = auto (enabled), 0 = disabled, 1 = enabled
     if (config->layout_bar_border_enabled < 0)
-        config->layout_bar_border_enabled = 1; // Default: enabled
+        config->layout_bar_border_enabled = strcmp(config->display_mode, "dual") != 0;
 
     // Individual bar heights default to inherit-from-global when unspecified.
     if (config->layout_bar_height_1 == CONFIG_LAYOUT_U16_UNSET)
@@ -111,9 +110,11 @@ typedef struct
 static void set_color_defaults(Config *config)
 {
     /* Global color defaults */
+    const uint8_t bar_background = strcmp(config->display_mode, "dual") == 0 ||
+                                   strcmp(config->display_mode, "terminal") == 0 ? 80 : 52;
     ColorDefault color_defaults[] = {
         {&config->display_background_color, 0, 0, 0},
-        {&config->layout_bar_color_background, 52, 52, 52},
+        {&config->layout_bar_color_background, bar_background, bar_background, bar_background},
         {&config->layout_bar_color_border, 192, 192, 192},
         {&config->font_color_temp, 255, 255, 255},
         {&config->font_color_label, 200, 200, 200}};
@@ -469,7 +470,7 @@ void config_init_style(Config *config)
     config->layout_bar_opacity = -1.0f;     // Sentinel for "use default"
     config->layout_ring_width = -1.0f;      // Sentinel for automatic width
     config->layout_ring_opacity = -1.0f;    // Sentinel for fully visible
-    config->layout_bar_border_enabled = -1; // Sentinel for "auto" (enabled)
+    config->layout_bar_border_enabled = -1; // Sentinel for the mode default
     config->display_degree_spacing = -1;
 }
 

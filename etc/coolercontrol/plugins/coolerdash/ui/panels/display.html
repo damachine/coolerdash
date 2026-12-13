@@ -270,10 +270,10 @@
                                                 <span class="color-rgb" id="rgb_display_background"></span>
                                             </div>
                                         </div>
-                                        <div class="form-group bar-mode-only">
+                                        <div class="form-group" id="bar_background_group">
                                             <label for="color_bar_background" class="form-label">Bar Background</label>
                                             <div class="color-group">
-                                                <input data-help="Choose the color behind the filled part of a temperature bar." type="color" id="color_bar_background" class="color-swatch" oninput="updateBarBackground()">
+                                                <input data-help="Choose the background color of the bars." type="color" id="color_bar_background" class="color-swatch" oninput="updateBarBackground()">
                                                 <span class="color-rgb" id="rgb_bar_background"></span>
                                             </div>
                                         </div>
@@ -407,8 +407,9 @@
                                     <div class="grid grid-2">
                                         <div class="form-group">
                                             <label for="layout_bar_border_enabled" class="form-label">Show Border</label>
-                                            <span class="form-hint">Default: On</span>
+                                            <span class="form-hint" id="bar_border_default">Default: Off</span>
                                             <select id="layout_bar_border_enabled" data-help="Show or hide the outline around temperature bars." name="layout.bar_border_enabled" class="form-control">
+                                                <option value="">Default</option>
                                                 <option value="1">On</option>
                                                 <option value="0">Off</option>
                                             </select>

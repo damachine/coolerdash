@@ -288,13 +288,16 @@ static void draw_terminal_bar(cairo_t *cr, const Config *config, const monitor_s
     const double width = style->width ? style->width * scale : row->bar_width;
     const double default_height = fmin(row->font_size * 0.40,
                                       row->bar_width / (row->sparse ? 1.8 : 2.6));
-    const double height = style->height ? style->height * scale : default_height;
+    const double added_height = style->height ? 0.0 : default_height * 0.10;
+    const double height = style->height ? style->height * scale : default_height + added_height;
     const LayoutBox box = {row->bar_left + style->x * scale,
-                           row->baseline - default_height * 1.18 + style->y * scale, width, height};
+                           row->baseline - default_height * 1.18 - added_height / 2.0 + style->y * scale,
+                           width, height};
     const int segments = style->segments ? style->segments : bar->segments;
     log_layout_box(cr, config, "bar", box.x, box.y, width, height);
     draw_segment_bar(cr, box.x, box.y, width, height, segments,
-                     fmax(0, fmin(1, progress)), &bar->color, style->gap);
+                     fmax(0, fmin(1, progress)), &bar->color,
+                     &config->layout_bar_color_background, style->gap);
     draw_terminal_border(cr, config, style, &box, scale);
 }
 

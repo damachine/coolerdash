@@ -5,7 +5,8 @@
 #include "bar.h"
 
 void draw_segment_bar(cairo_t *cr, double x, double y, double width, double height,
-                      int segments, double progress, const Color *color, double gap_ratio)
+                      int segments, double progress, const Color *color,
+                      const Color *background, double gap_ratio)
 {
     const double step = width / segments;
     const double gap = segments <= 1 ? 0 :
@@ -14,7 +15,10 @@ void draw_segment_bar(cairo_t *cr, double x, double y, double width, double heig
     for (int i = 0; i < segments; i++)
         cairo_rectangle(cr, x + step * i, y, step - gap, height);
     cairo_clip(cr);
-    set_cairo_color_alpha(cr, color, 0.22);
+    if (background)
+        set_cairo_color(cr, background);
+    else
+        set_cairo_color_alpha(cr, color, 0.22);
     cairo_paint(cr);
     if (progress > 0)
     {
@@ -41,11 +45,7 @@ void draw_temperature_bar(cairo_t *cr, const Config *config, const ScalingParams
                           const LayoutBox *box, int fill_width, const Color *color, BarStyle style)
 {
     const double opacity = config->layout_bar_opacity;
-    const Color dual_background = {.r = 80, .g = 80, .b = 80};
-    const Color *background = &config->layout_bar_color_background;
-    if (!background->is_set && strcmp(config->display_mode, "dual") == 0)
-        background = &dual_background;
-    set_cairo_color_alpha(cr, background, opacity);
+    set_cairo_color_alpha(cr, &config->layout_bar_color_background, opacity);
     draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, params->corner_radius);
     cairo_fill(cr);
 

@@ -213,7 +213,7 @@ Ring widgets accept these optional fields:
     "bar_border": 1.0,
     "ring_width": 0,
     "ring_opacity": 1.0,
-    "bar_border_enabled": 1,
+    "bar_border_enabled": null,
     "label_margin_left": 1,
     "label_margin_bar": 1,
     "bar_height_1": 0,
@@ -230,7 +230,7 @@ Ring widgets accept these optional fields:
 | `bar_border` | `0.6` | Border thickness (px) |
 | `ring_width` | `0` | Ring thickness in scaled logical units; `0` selects automatic sizing |
 | `ring_opacity` | `1.0` | Opacity of the complete ring (`0.0`–`1.0`) |
-| `bar_border_enabled` | `1` | Border on/off (`1`/`0`) |
+| `bar_border_enabled` | `null` | Mode default (off in Dual, on in Circle (Bars)). Set `1` or `0` to override. |
 | `label_margin_left` | `1` | Left label margin multiplier |
 | `label_margin_bar` | `1` | Label-to-bar margin multiplier |
 | `bar_height_1/2/3` | `0` | Per-slot height override. `0` = use `bar_height` |
@@ -275,7 +275,8 @@ RGB values (0–255):
 ```
 
 Omit `bar_background` or set it to `null` to use RGB(80, 80, 80) in Dual and
-RGB(52, 52, 52) in other modes. An explicit RGB value applies across modes.
+TTY and RGB(52, 52, 52) for the Split ring and Circle (Bars). An explicit RGB
+value overrides these defaults.
 
 ---
 

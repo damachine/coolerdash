@@ -24,6 +24,7 @@ already assigned swaps the two slots. **Off** hides the entire row, including
 its load bar. The remaining readings and bars can grow to fill the available
 space. Labels stay compact, and readings align at their first digit. Liquid
 temperature uses the same size for the whole reading, including its decimal.
+The load bars use RGB(80, 80, 80) as their default background.
 
 Under **TTY Sensor Sources**, each value and load bar can use a standard
 reading, a discovered CoolerControl sensor, or **Off**. Turning a value off
@@ -221,7 +222,7 @@ lower readings and their respective bars. Each bar uses the scale and
 thresholds of the sensor assigned to its row. **Slot 2 · Center Bar** turns
 both bars on or off. With the bars off, the readings can grow into the freed
 space. Compact labels stay on the left, and readings stay right-aligned.
-The default bar background is RGB(80, 80, 80).
+The default bar background is RGB(80, 80, 80), and **Show Border** defaults to **Off**.
 
 Select **Edit as Custom Layout** to copy the rows from `presets.json` with
 their configured sensors, labels, font, and text colors. The copy uses
