@@ -73,6 +73,7 @@ typedef struct
     double baseline;
     double font_size;
     double scale;
+    int fit_text_together;
 } TerminalRow;
 
 static int ordered_terminal_widgets(const Config *config, const TerminalWidgets *ordered[])
@@ -224,10 +225,26 @@ static void draw_row(cairo_t *cr, const Config *config, const TerminalRow *row,
     const double span = measure_row_text(cr, &text, font_size, unit_size, value, fraction, unit);
     if (span > available)
     {
-        const double fixed_width = text.label.width + (temperature ? text.unit.width : 0);
-        font_size = fmax(1, floor(font_size * (available - fixed_width) / (span - fixed_width)));
-        if (!temperature)
-            unit_size = font_size * unit_scale;
+        if (row->fit_text_together && !label_style->font_size && !value_style->font_size)
+        {
+            const double factor = available / span;
+            label_size *= factor;
+            font_size *= factor;
+            unit_size *= factor;
+            if (custom_face)
+                select_terminal_font(cr, config, label_style, CAIRO_FONT_WEIGHT_NORMAL);
+            cairo_set_font_size(cr, label_size);
+            cairo_text_extents(cr, label, &text.label);
+            if (custom_face)
+                select_terminal_font(cr, config, value_style, CAIRO_FONT_WEIGHT_NORMAL);
+        }
+        else
+        {
+            const double fixed_width = text.label.width + (temperature ? text.unit.width : 0);
+            font_size = fmax(1, floor(font_size * (available - fixed_width) / (span - fixed_width)));
+            if (!temperature)
+                unit_size = font_size * unit_scale;
+        }
         measure_row_text(cr, &text, font_size, unit_size, value, fraction, unit);
     }
 
@@ -437,12 +454,26 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
     const double earliest = top + height * first_row;
     const double last = top + height * (params->is_circular ? 0.84 : 0.90);
     const int intervals = count ? count - 1 : 0;
-    const double width_limit = config->display_width / (4.0 + 2.0 * count / tty_row_count);
-    const double step = fmin((last - earliest) / (intervals > 0 ? intervals : 1),
-                             width_limit);
+    const int sparse = count > 0 && count < tty_row_count;
+    const double ascent = 0.85;
+    const double descent = 0.25;
+    const double width_limit = config->display_width / (3.0 + 3.0 * count / tty_row_count);
+    double step = fmin((last - earliest) / (intervals > 0 ? intervals : 1),
+                       width_limit);
+    double font_size = step * 1.10;
+    double row_top = earliest;
+    if (sparse && params->is_circular)
+    {
+        /* Fit the full text bands and keep the shared columns near the widest part of the LCD. */
+        const double line_height = 0.92;
+        row_top -= height * 0.08;
+        font_size = fmin((last - row_top) / (intervals * line_height + ascent + descent),
+                         width_limit * 1.10);
+        step = font_size * line_height;
+    }
+    const double baseline_offset = sparse ? font_size * (ascent - descent) / 2.0 : 0.0;
     const double spacing = fmax(scale * 4, step + config->tty_row_spacing * scale);
-    const double first = (earliest + last - intervals * spacing) / 2.0;
-    const double font_size = step * 1.10;
+    const double first = (row_top + last - intervals * spacing) / 2.0 + baseline_offset;
     const double margin = config->display_width * 0.05;
     const double fallback_width = config->display_width - 2 * margin;
     double column_left = margin;
@@ -455,6 +486,7 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
         row->baseline = first + i * spacing;
         row->font_size = font_size;
         row->scale = scale;
+        row->fit_text_together = sparse;
         if (row->bar_source)
         {
             has_bars = 1;
@@ -462,8 +494,8 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
                 heading_text = "GAUGE";
         }
         double left, width;
-        calculate_safe_region_bounds(params, row->baseline - font_size * 0.85,
-                                     font_size * 1.10, 0.94, margin, fallback_width,
+        calculate_safe_region_bounds(params, row->baseline - font_size * ascent,
+                                     font_size * (ascent + descent), 0.94, margin, fallback_width,
                                      &left, &width);
         column_left = fmax(column_left, left);
         column_width = fmin(column_width, width);
@@ -479,8 +511,8 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
                                   ? column_left + column_width : value_right;
         rows[i].bar_left = rows[i].value_source ? bar_left : column_left;
         rows[i].bar_width = rows[i].value_source ? bar_width : column_width;
-        log_layout_box(cr, config, "row", column_left, rows[i].baseline - font_size * 0.85,
-                       column_width, font_size * 1.10);
+        log_layout_box(cr, config, "row", column_left, rows[i].baseline - font_size * ascent,
+                       column_width, font_size * (ascent + descent));
     }
 
     cairo_save(cr);

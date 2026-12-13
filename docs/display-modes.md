@@ -17,7 +17,8 @@ PWR, and RAM. CPU and GPU show temperatures and load bars. LIQ shows liquid
 temperature, PWR shows processor power, and RAM shows memory used on the host.
 Select a row in any slot to move it. Selecting a row that is
 already assigned swaps the two slots. **Off** hides the entire row, including
-its load bar. The remaining rows use the freed space.
+its load bar. The remaining rows scale to fit the freed space and keep their
+columns aligned.
 
 Under **TTY Sensor Sources**, each value and load bar can use a standard
 reading, a discovered CoolerControl sensor, or **Off**. Turning a value off
