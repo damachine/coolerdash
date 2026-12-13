@@ -118,8 +118,7 @@ static int calculate_dual_layout(const Config *config,
         row->align_bottom = i == DUAL_UP;
         row->bar_width = params->safe_bar_width;
         row->bar_x = (int)lround(params->safe_content_margin);
-        /* Text uses the same geometry when the bars are hidden. */
-        row->bar_height = dual_preset_rows[i].bar
+        row->bar_height = config->dual_show_bars && dual_preset_rows[i].bar
                               ? (uint16_t)get_scaled_slot_bar_height(config, params, slot_numbers[i])
                               : 0;
         if (row->active)
@@ -128,7 +127,7 @@ static int calculate_dual_layout(const Config *config,
 
     if (!rows[DUAL_UP].active && !rows[DUAL_DOWN].active)
         return 0;
-    const int bar_gap = dual_preset_rows[DUAL_UP].bar && dual_preset_rows[DUAL_DOWN].bar
+    const int bar_gap = rows[DUAL_UP].bar_height && rows[DUAL_DOWN].bar_height
                             ? get_scaled_bar_gap(config, params) : 0;
     if (rows[DUAL_UP].active && rows[DUAL_DOWN].active)
         total_height += bar_gap;
@@ -152,21 +151,20 @@ static int calculate_dual_layout(const Config *config,
         row->label = sensor && sensor->label[0] ? sensor->label : preset->label->text;
         row->label_to_value_ratio = (double)preset->label->font_size / preset->value->font_size;
         row->temperature = get_slot_temperature(data, row->slot);
-        if (config->dual_show_bars && preset->bar)
+        if (row->bar_height)
         {
             row->max_scale = sensor && sensor->max_scale > 0.0f
                                  ? sensor->max_scale : (float)preset->bar->maximum;
             row->bar_color = sensor ? get_slot_bar_color(config, row->slot, row->temperature)
                                     : preset->bar->color;
         }
-        calculate_bar_bounds(config, params, row->bar_y, row->bar_height,
-                             &row->bar_x, &row->bar_width);
-
-        double gap = label_spacing;
-        if (preset->bar && sensor && sensor->value_to_bar_gap > 0.0f)
-            gap = fmax(gap, geometry.height * (sensor->value_to_bar_gap / 100.0));
-        if (preset->bar && sensor && sensor->label_to_bar_gap > 0.0f)
-            gap = fmax(gap, geometry.height * (sensor->label_to_bar_gap / 100.0));
+        double gap = config->dual_show_bars ? label_spacing
+                                          : get_dual_minimum_spacing(config, params) * 0.5;
+        if (row->bar_height && sensor)
+        {
+            const double sensor_gap = fmax(sensor->value_to_bar_gap, sensor->label_to_bar_gap);
+            gap = fmax(gap, geometry.height * sensor_gap / 100.0);
+        }
 
         if (row->align_bottom)
         {
@@ -178,6 +176,9 @@ static int calculate_dual_layout(const Config *config,
             row->box_y = row->bar_y + row->bar_height + gap;
             row->box_height = fmax(0.0, geometry.bottom - row->box_y);
         }
+        if (config->dual_show_bars)
+            calculate_bar_bounds(config, params, row->bar_y, row->bar_height,
+                                 &row->bar_x, &row->bar_width);
     }
 
     return 1;
@@ -189,17 +190,28 @@ static void calculate_dual_text_row(cairo_t *cr, const Config *config,
 {
     double safe_x = row->bar_x;
     double safe_width = row->bar_width;
-    calculate_text_lane_bounds(config, params, row->box_y, row->box_height,
-                               row->align_bottom, row->bar_x, row->bar_width,
-                               &safe_x, &safe_width);
+    if (!config->dual_show_bars)
+    {
+        /* Text can use the content width independently of the bar width. */
+        const double content_scale = config->display_content_scale_factor;
+        safe_width = config->display_width * content_scale;
+        safe_x = (config->display_width - safe_width) / 2.0;
+    }
     if (row->bar_height == 0)
     {
-        const double band_height = row->box_height * 0.65;
+        const double band_height = row->box_height * (config->dual_show_bars ? 0.65 : 0.46);
+        const double width_factor = config->dual_show_bars ? 0.96 : 0.98;
         const double band_y = row->align_bottom
                                   ? row->box_y + row->box_height - band_height
                                   : row->box_y;
-        calculate_safe_region_bounds(params, band_y, band_height, 0.96,
-                                     row->bar_x, row->bar_width, &safe_x, &safe_width);
+        calculate_safe_region_bounds(params, band_y, band_height, width_factor,
+                                     safe_x, safe_width, &safe_x, &safe_width);
+    }
+    else
+    {
+        calculate_text_lane_bounds(config, params, row->box_y, row->box_height,
+                                   row->align_bottom, row->bar_x, row->bar_width,
+                                   &safe_x, &safe_width);
     }
 
     const double margin = config->layout_label_margin_left > 0
@@ -207,7 +219,7 @@ static void calculate_dual_text_row(cairo_t *cr, const Config *config,
                               : 0.01;
     row->label_x = fmax(safe_x, safe_x + safe_width * margin +
                                 get_scaled_label_offset_x(config, params));
-    const double gap = get_dual_minimum_spacing(config, params);
+    const double gap = get_dual_minimum_spacing(config, params) * (config->dual_show_bars ? 1.0 : 0.5);
     const double label_width = fmax(1.0, safe_x + safe_width - row->label_x - gap - 1.0);
     row->label_size = fit_text_font_size(cr, row->label, preferred_size,
                                         label_width, row->box_height, 1.0);
@@ -286,12 +298,9 @@ int paint_dual_overlay(cairo_t *cr, const Config *config,
     if (!calculate_dual_layout(config, data, params, rows))
         return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 
-    if (config->dual_show_bars)
-    {
-        for (int i = 0; i < DUAL_ROW_COUNT; i++)
-            if (rows[i].active && dual_preset_rows[i].bar)
-                draw_dual_bar(cr, config, params, &rows[i]);
-    }
+    for (int i = 0; i < DUAL_ROW_COUNT; i++)
+        if (rows[i].active && rows[i].bar_height)
+            draw_dual_bar(cr, config, params, &rows[i]);
 
     const char *face = config->font_face[0]
                            ? config->font_face : dual_preset_rows[DUAL_UP].value->font_face;
@@ -306,7 +315,7 @@ int paint_dual_overlay(cairo_t *cr, const Config *config,
     cairo_set_font_size(cr, config->font_size_labels);
     set_cairo_color(cr, &config->font_color_label);
     for (int i = 0; i < DUAL_ROW_COUNT; i++)
-        if (rows[i].active)
+        if (rows[i].active && rows[i].box_height > 0.0)
             draw_dual_label(cr, config, params, &rows[i]);
     return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 }
