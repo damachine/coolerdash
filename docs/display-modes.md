@@ -212,9 +212,9 @@ The TTY renderer takes its rows, sensor bindings, and bars from the same
 Dual stacks two sensor rows vertically. Slots 1 and 3 supply the upper and
 lower readings and their respective bars. Each bar uses the scale and
 thresholds of the sensor assigned to its row. **Slot 2 · Center Bar** turns
-both bars on or off. With the bars off, the labels and readings use the freed
-space while keeping the same row order and side-by-side alignment. The default
-bar background is RGB(80, 80, 80).
+both bars on or off. With the bars off, the readings can grow into the freed
+space. Compact labels stay on the left, and readings stay right-aligned.
+The default bar background is RGB(80, 80, 80).
 
 Select **Edit as Custom Layout** to copy the rows from `presets.json` with
 their configured sensors, labels, font, and text colors. The copy uses

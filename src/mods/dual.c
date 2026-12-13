@@ -87,7 +87,6 @@ typedef struct
     uint16_t bar_height;
     double box_y, box_height;
     double label_x, label_size;
-    double label_to_value_ratio;
     double value_x, value_width;
 } DualRow;
 
@@ -159,7 +158,6 @@ static int calculate_dual_layout(const Config *config,
         const DualPresetRow *preset = &dual_preset_rows[i];
         const SensorConfig *sensor = get_sensor_config(config, row->slot);
         row->label = dual_row_label(row->slot, sensor);
-        row->label_to_value_ratio = (double)preset->label->font_size / preset->value->font_size;
         row->temperature = get_slot_temperature(data, row->slot);
         if (row->bar_height)
         {
@@ -230,9 +228,11 @@ static void calculate_dual_text_row(cairo_t *cr, const Config *config,
     row->label_x = fmax(safe_x, safe_x + safe_width * margin +
                                 get_scaled_label_offset_x(config, params));
     const double gap = get_dual_minimum_spacing(config, params) * (config->dual_show_bars ? 1.0 : 0.5);
-    const double label_width = fmax(1.0, safe_x + safe_width - row->label_x - gap - 1.0);
+    double label_width = safe_x + safe_width - row->label_x - gap - 1.0;
+    if (!config->dual_show_bars)
+        label_width /= 3.0;
     row->label_size = fit_text_font_size(cr, row->label, preferred_size,
-                                        label_width, row->box_height, 1.0);
+                                        fmax(1.0, label_width), row->box_height, 1.0);
 
     cairo_text_extents_t ext = {0};
     cairo_set_font_size(cr, row->label_size);
@@ -241,31 +241,51 @@ static void calculate_dual_text_row(cairo_t *cr, const Config *config,
     row->value_width = fmax(1.0, safe_x + safe_width - row->value_x);
 }
 
-/* Keep the preset's font-size ratio when fitting the reading and its label. */
 static int draw_dual_value(cairo_t *cr, const Config *config,
                            const monitor_sensor_data_t *data,
-                           const ScalingParams *params, DualRow *row)
+                           const ScalingParams *params, const DualPresetRow *preset,
+                           DualRow *row)
 {
     SlotValueLayout value = {0};
-    double label_size = fmax(1.0, row->box_height * 0.5);
+    const double ratio = (double)preset->label->font_size / preset->value->font_size;
+    double label_size = config->dual_show_bars ? row->box_height * 0.5
+                                               : scale_value_avg(params, preset->label->font_size) * 0.93;
     for (int pass = 0; pass < 24; pass++)
     {
         calculate_dual_text_row(cr, config, params, label_size, row);
+        if (!config->dual_show_bars)
+            break;
+
         layout_and_render_slot_value(cr, data, config, params, row->slot, row->temperature,
                                      row->value_x, row->box_y, row->value_width,
                                      row->box_height, row->align_bottom, 0, &value);
         if (!value.active)
             return 0;
 
-        label_size = value.font_size * row->label_to_value_ratio;
+        label_size = value.font_size * ratio;
         if (fabs(row->label_size - label_size) < 0.05)
             break;
     }
 
+    double value_y = row->box_y;
+    double value_height = row->box_height;
+    if (!config->dual_show_bars && params->is_circular)
+    {
+        /* Fit the full value inside the circle while keeping the label's anchor. */
+        value_height *= 2.0 / 3.0;
+        if (row->align_bottom)
+            value_y += row->box_height - value_height;
+        double left, width;
+        calculate_safe_region_bounds(params, value_y, value_height, 0.98,
+                                     row->value_x, row->value_width, &left, &width);
+        row->value_x = fmax(row->value_x, left);
+        row->value_width = fmax(1.0, left + width - row->value_x);
+    }
+
     layout_and_render_slot_value(cr, data, config, params, row->slot, row->temperature,
-                                 row->value_x, row->box_y, row->value_width,
-                                 row->box_height, row->align_bottom, 1, &value);
-    return 1;
+                                 row->value_x, value_y, row->value_width,
+                                 value_height, row->align_bottom, 1, &value);
+    return value.active;
 }
 
 static void draw_dual_label(cairo_t *cr, const Config *config,
@@ -319,7 +339,7 @@ int paint_dual_overlay(cairo_t *cr, const Config *config,
     set_cairo_color(cr, &config->font_color_temp);
     for (int i = 0; i < DUAL_ROW_COUNT; i++)
         if (rows[i].active && rows[i].box_height > 0.0 &&
-            !draw_dual_value(cr, config, data, params, &rows[i]))
+            !draw_dual_value(cr, config, data, params, &dual_preset_rows[i], &rows[i]))
             return cairo_status(cr) == CAIRO_STATUS_SUCCESS;
 
     cairo_set_font_size(cr, config->font_size_labels);
