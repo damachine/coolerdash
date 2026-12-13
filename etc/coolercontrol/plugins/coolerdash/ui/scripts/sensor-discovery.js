@@ -85,11 +85,12 @@
                 }
                 if (selected) setSensorSlotValue(select, selected);
             }
+            updateSensorSlotLabels(document.getElementById('display_mode').value);
         }
 
         function setSensorSlotValue(select, value) {
             if (value && !Array.from(select.options).some(option => option.value === value)) {
-                select.prepend(new Option(getSensorDisplayName(value), value));
+                select.prepend(new Option(value.slice(value.indexOf(':') + 1), value));
             }
             select.value = value;
         }

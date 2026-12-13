@@ -131,10 +131,7 @@ static void format_channel_value(char *buffer, size_t buffer_size,
              strcmp(unit, "%") == 0 ? "" : " ", unit);
 }
 
-static const char *get_split_label(const struct Config *config,
-                                   const monitor_sensor_data_t *data,
-                                   const char *slot_value,
-                                   char short_name[static SENSOR_DEVICE_NAME_LEN])
+static const char *get_split_label(const struct Config *config, const char *slot_value)
 {
     const SensorConfig *sensor_config = get_sensor_config(config, slot_value);
     if (sensor_config && sensor_config->label[0] != '\0')
@@ -145,7 +142,7 @@ static const char *get_split_label(const struct Config *config,
         if (column->label && strcmp(slot_value, column->values[SENSOR_CATEGORY_TEMP]->source) == 0)
             return column->label->text;
     }
-    return get_slot_label(config, data, slot_value, short_name);
+    return get_slot_label(NULL, slot_value);
 }
 
 static void draw_split_pane(cairo_t *cr, const struct Config *config,
@@ -211,8 +208,7 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
         const double center_y = row->y + row->height * 0.5 + offset_y;
         if (widget->type == CUSTOM_TEXT)
         {
-            char short_name[SENSOR_DEVICE_NAME_LEN];
-            const char *label = get_split_label(config, data, slot_value, short_name);
+            const char *label = get_split_label(config, slot_value);
             const double label_ratio = (double)widget->font_size / temperature_widget->font_size;
             render_centered_text(cr, label ? label : "???", center_x, center_y,
                                  fmax(1.0, rendered_temp_size * label_ratio), text_width,

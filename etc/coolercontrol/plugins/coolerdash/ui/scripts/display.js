@@ -363,16 +363,20 @@
                     ? '<strong>Resolution-aware split layout</strong> The divider and both text columns adapt automatically to the detected LCD shape and size. Temperature values use each sensor\'s threshold colors.'
                     : '<strong>Resolution-aware layout</strong> Bar height, gap, border thickness, degree spacing, and global offsets use logical base units and are scaled uniformly to the LCD resolution. Width and label margins are percentage-based relative to the safe drawable area.';
             }
-            var slot1Label = document.getElementById('sensor_slot_1_label');
-            var slot2Label = document.getElementById('sensor_slot_2_label');
-            var slot2Hint = document.getElementById('sensor_slot_2_hint');
-            if (slot1Label) slot1Label.textContent = isSplit ? 'Left' : 'Slot 1';
-            if (slot2Label) slot2Label.textContent = isSplit ? 'Right' : 'Slot 2';
-            if (slot2Hint) slot2Hint.textContent = 'Default: GPU';
             layoutTuning.sync();
             customLayouts.update();
             updateModePreview();
             validateSensorSlots();
+        }
+
+        function updateSlotLabel(select, position) {
+            const name = select.selectedOptions[0]?.text;
+            select.labels[0].textContent = name ? position + ' · ' + name : position;
+        }
+
+        function updateSensorSlotLabels(mode) {
+            const positions = mode === 'split' ? ['Left', 'Right', 'Slot 3'] : ['Slot 1', 'Slot 2', 'Slot 3'];
+            SENSOR_SLOT_FIELDS.forEach((id, index) => updateSlotLabel(document.getElementById(id), positions[index]));
         }
 
         function validateSensorSlots() {
@@ -381,6 +385,7 @@
                 document.getElementById('sensor_slot_warning').style.display = 'none';
                 return true;
             }
+            updateSensorSlotLabels(mode);
             var slotUp = document.getElementById('sensor_slot_1').value;
             var slotMid = document.getElementById('sensor_slot_2').value;
             var slotDown = document.getElementById('sensor_slot_3').value;

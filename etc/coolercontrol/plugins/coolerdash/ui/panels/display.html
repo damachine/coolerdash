@@ -58,9 +58,8 @@
                         <p class="form-hint" id="legacy_sensor_help">Choose which sensors the layout shows. Select None to leave a slot empty.</p>
                         <div class="grid grid-2" id="sensor_grid">
                             <div class="form-group" id="sensor_slot_1_group">
-                                <label for="sensor_slot_1" class="form-label" id="sensor_slot_1_label">Slot 1</label>
-                                <span class="form-hint" id="sensor_slot_1_hint">Default: CPU</span>
-                                <select data-help="Choose the first sensor. In Split mode, it appears on the left." name="display.sensor_slot_1" id="sensor_slot_1" aria-describedby="sensor_slot_1_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                                <label for="sensor_slot_1" class="form-label">Slot 1</label>
+                                <select data-help="Choose the first sensor. In Split mode, it appears on the left." name="display.sensor_slot_1" id="sensor_slot_1" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                                     <optgroup label="Standard">
                                         <option value="cpu">CPU</option>
                                         <option value="gpu">GPU</option>
@@ -71,9 +70,8 @@
                             </div>
 
                             <div class="form-group" id="sensor_slot_2_group">
-                                <label for="sensor_slot_2" class="form-label" id="sensor_slot_2_label">Slot 2</label>
-                                <span class="form-hint" id="sensor_slot_2_hint">Default: GPU in Circle (Bars)</span>
-                                <select data-help="Choose the right sensor in Split or the second sensor in Circle (Bars)." name="display.sensor_slot_2" id="sensor_slot_2" aria-describedby="sensor_slot_2_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                                <label for="sensor_slot_2" class="form-label">Slot 2</label>
+                                <select data-help="Choose the right sensor in Split or the second sensor in Circle (Bars)." name="display.sensor_slot_2" id="sensor_slot_2" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                                     <optgroup label="Standard">
                                         <option value="cpu">CPU</option>
                                         <option value="gpu">GPU</option>
@@ -92,9 +90,8 @@
                             </div>
 
                             <div class="form-group" id="sensor_slot_3_group">
-                                <label for="sensor_slot_3" class="form-label" id="sensor_slot_3_label">Slot 3</label>
-                                <span class="form-hint" id="sensor_slot_3_hint">Default: Liquid in Circle (Bars) / GPU in Dual</span>
-                                <select data-help="Choose the lower sensor in Dual or the third sensor in Circle (Bars)." name="display.sensor_slot_3" id="sensor_slot_3" aria-describedby="sensor_slot_3_hint" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
+                                <label for="sensor_slot_3" class="form-label">Slot 3</label>
+                                <select data-help="Choose the lower sensor in Dual or the third sensor in Circle (Bars)." name="display.sensor_slot_3" id="sensor_slot_3" class="form-control sensor-slot-select" onchange="validateSensorSlots()">
                                     <optgroup label="Standard">
                                         <option value="cpu">CPU</option>
                                         <option value="gpu">GPU</option>

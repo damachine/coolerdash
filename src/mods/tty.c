@@ -322,14 +322,13 @@ static void draw_terminal_bar(cairo_t *cr, const Config *config, const monitor_s
 static const char *terminal_label(const Config *config, const TerminalRow *row)
 {
     const char *source = row->value_source;
-    if (strcmp(source, row->widgets->value->source) == 0)
-        return row->widgets->label->text;
     const SensorConfig *sensor = get_sensor_config(config, source);
     if (sensor && sensor->label[0])
         return sensor->label;
-    const char *name = strchr(source, ':');
-    if (name)
-        return name + 1;
+    if (strcmp(source, row->widgets->value->source) == 0)
+        return row->widgets->label->text;
+    if (strchr(source, ':'))
+        return get_slot_label(NULL, source);
     if (strncmp(source, "cpu", 3) == 0)
         return "CPU";
     if (strncmp(source, "gpu", 3) == 0)

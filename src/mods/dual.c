@@ -98,6 +98,16 @@ static double get_dual_minimum_spacing(const Config *config,
     return fmax(scale_value_avg(params, 1.0), min_dimension * 0.04);
 }
 
+static const char *dual_row_label(const char *slot, const SensorConfig *sensor)
+{
+    if (sensor && sensor->label[0])
+        return sensor->label;
+    for (int i = 0; i < DUAL_ROW_COUNT; i++)
+        if (strcmp(slot, dual_sources[i]) == 0)
+            return dual_preset_rows[i].label->text;
+    return get_slot_label(NULL, slot);
+}
+
 static int calculate_dual_layout(const Config *config,
                                  const monitor_sensor_data_t *data,
                                  const ScalingParams *params,
@@ -148,7 +158,7 @@ static int calculate_dual_layout(const Config *config,
 
         const DualPresetRow *preset = &dual_preset_rows[i];
         const SensorConfig *sensor = get_sensor_config(config, row->slot);
-        row->label = sensor && sensor->label[0] ? sensor->label : preset->label->text;
+        row->label = dual_row_label(row->slot, sensor);
         row->label_to_value_ratio = (double)preset->label->font_size / preset->value->font_size;
         row->temperature = get_slot_temperature(data, row->slot);
         if (row->bar_height)

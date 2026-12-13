@@ -182,9 +182,8 @@ static sensor_entry_t *add_preview_entry(monitor_sensor_data_t *data,
                                       : "Liquidctl";
         cc_safe_strcpy(entry->name, sizeof(entry->name), slot_value);
         cc_safe_strcpy(entry->device_uid, sizeof(entry->device_uid), slot_value);
-        char short_name[SENSOR_DEVICE_NAME_LEN];
         cc_safe_strcpy(entry->device_name, sizeof(entry->device_name),
-                       get_slot_label(NULL, NULL, slot_value, short_name));
+                       get_slot_label(NULL, slot_value));
         cc_safe_strcpy(entry->device_type, sizeof(entry->device_type), device_type);
     }
     cc_safe_strcpy(entry->unit, sizeof(entry->unit), unit);

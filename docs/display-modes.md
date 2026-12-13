@@ -9,6 +9,9 @@ supports `--split`, `--dual`, `--circle`, `--terminal`, and `--circle-rings`.
 Built-in modes use a fixed set of display elements. Choose **Edit as Custom
 Layout** to add or remove widgets in an editable copy.
 
+Slot selectors show the current assignment. Dual, Split, Circle (Bars), and
+TTY use the selected sensor's name or its configured custom label on the LCD.
+
 ## TTY (Terminal)
 
 Choose **Display → TTY (Terminal)** for a monospace dashboard that fits

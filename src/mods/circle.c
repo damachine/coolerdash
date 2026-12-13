@@ -134,8 +134,7 @@ static void update_sensor_mode(const struct Config *config)
         if (verbose_logging)
         {
             const char *slot_value = get_slot_value_by_index(config, current_slot_index);
-            char short_name[SENSOR_DEVICE_NAME_LEN];
-            const char *label = get_slot_label(config, NULL, slot_value, short_name);
+            const char *label = get_slot_label(config, slot_value);
             log_message(LOG_INFO,
                         "Circle mode: switched to %s display (slot: %s, interval: %us)",
                         label ? label : "unknown",
@@ -190,8 +189,7 @@ int render_circle_preview(const struct Config *config,
     if (verbose_logging)
     {
         const char *slot_value = displayed_circle_source(config);
-        char short_name[SENSOR_DEVICE_NAME_LEN];
-        const char *label = get_slot_label(config, data, slot_value, short_name);
+        const char *label = get_slot_label(config, slot_value);
         float temp = get_slot_temperature(data, slot_value);
         log_message(LOG_INFO,
                     "Circle mode: slot=%s label=%s temp=%.1f font=%s",

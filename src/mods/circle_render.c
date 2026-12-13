@@ -74,9 +74,7 @@ int paint_circle_sensor(cairo_t *cr, const Config *config, const ScalingParams *
 
     // Get temperature and label for current slot
     const float temp_value = get_slot_temperature(data, slot_value);
-    char short_name[SENSOR_DEVICE_NAME_LEN];
-    const char *label_text = circle_widgets.label
-        ? get_slot_label(config, data, slot_value, short_name) : NULL;
+    const char *label_text = circle_widgets.label ? get_slot_label(config, slot_value) : NULL;
     const float max_temp = get_slot_max_scale(config, slot_value);
     const int centered = strcmp(config->circle_layout, "centered") == 0;
 

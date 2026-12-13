@@ -22,6 +22,12 @@
                 }).filter(slot => slot && slot !== 'none');
             }
 
+            function sensorLabel(slot, sensor, presetLabel) {
+                const name = slot === 'liquid' ? 'LIQ' :
+                    standardSensorNames[slot] ?? slot.slice(slot.indexOf(':') + 1);
+                return [sensor?.label, presetLabel, name].find(label => label && string(label, 96)) || 'Sensor';
+            }
+
             function copySensorBar(element, slot, sensor) {
                 const widget = { ...element, source: slot };
                 if (!sensor) return widget;
@@ -99,13 +105,10 @@
                 const primary = screen.elements.filter(element => !element.channel);
                 const duty = details.find(element => element.channel === 'duty');
                 const duration = integer(interval, 1, 60) ? interval : screen.duration;
-                const names = { cpu: 'CPU', gpu: 'GPU', liquid: 'LIQ' };
                 layout.screens = slots.map(slot => {
                     const hasDuty = duty && (slot === 'cpu' || slot === 'gpu');
                     const sensor = sensors[slot] || (copyCurrent ? getDefaultSensorConfig(slot) : null);
-                    const discovered = discoveredSensors.find(item => item.id === slot);
-                    const label = [sensor?.label, names[slot], discovered?.device, slot.slice(slot.indexOf(':') + 1)]
-                        .find(name => name && string(name, 96)) || 'Sensor';
+                    const label = sensorLabel(slot, sensor);
                     const elements = primary.map(element => {
                         if (element.type === 'text')
                             return { ...element, ...labelStyle, text: label };
@@ -168,7 +171,7 @@
                         const slot = slots ? slots[value.source] : value.source;
                         if (!slot || slot === 'none') continue;
                         const sensor = sensors[slot] || (copyCurrent ? getDefaultSensorConfig(slot) : null);
-                        label.text = sensor?.label || label.text;
+                        label.text = sensorLabel(slot, sensor, slot === value.source ? label.text : '');
                         label.font = value.font = font;
                         label.color = labelColor;
                         value.color = valueColor;
@@ -210,12 +213,7 @@
                         const slot = slots ? slots[column] : temperature?.source;
                         if (slots && !slot) continue;
                         if (widget === label) {
-                            if (slot) {
-                                const discovered = discoveredSensors.find(item => item.id === slot);
-                                const name = (copyCurrent && sensors[slot]?.label) || presetLabels[slot] ||
-                                    (slot === 'liquid' ? 'LIQ' : discovered?.device || slot.split(':').slice(1).join(':'));
-                                if (name && string(name, 96)) widget.text = name;
-                            }
+                            if (slot) widget.text = sensorLabel(slot, sensors[slot], presetLabels[slot]);
                             widget.font = font;
                             widget.color = labelColor;
                         } else if (widget === temperature && slot) {

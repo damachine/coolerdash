@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../srv/cc_conf.h"
 #include "readings.h"
 
 static int reading_is_valid(const sensor_entry_t *sensor)
@@ -163,50 +162,16 @@ float get_slot_temperature(const monitor_sensor_data_t *data, const char *slot_v
 
 /**
  * @brief Get display label for a sensor slot.
- * @details Returns custom label from SensorConfig if set, otherwise
- * uses legacy names or sensor name from data.
+ * @details Use the configured label, standard slot name, or explicit sensor name.
  */
-const char *get_slot_label(const struct Config *config,
-                           const monitor_sensor_data_t *data,
-                           const char *slot_value,
-                           char short_name[static SENSOR_DEVICE_NAME_LEN])
+const char *get_slot_label(const struct Config *config, const char *slot_value)
 {
     if (!slot_value || slot_value[0] == '\0' || strcmp(slot_value, "none") == 0)
         return NULL;
 
-    /* Check for custom label override in SensorConfig */
-    if (config)
-    {
-        const SensorConfig *sc = get_sensor_config(config, slot_value);
-        if (sc && sc->label[0] != '\0')
-            return sc->label;
-    }
-
-    /* Use device name from API if available (first two words only) */
-    if (data)
-    {
-        const sensor_entry_t *entry = find_sensor_for_slot(data, slot_value);
-        if (entry && entry->device_name[0] != '\0')
-        {
-            cc_safe_strcpy(short_name, SENSOR_DEVICE_NAME_LEN,
-                           entry->device_name);
-            /* Find end of second word */
-            int words = 0;
-            for (size_t i = 0; short_name[i] != '\0'; i++)
-            {
-                if (short_name[i] == ' ')
-                {
-                    words++;
-                    if (words >= 2)
-                    {
-                        short_name[i] = '\0';
-                        break;
-                    }
-                }
-            }
-            return short_name;
-        }
-    }
+    const SensorConfig *sc = get_sensor_config(config, slot_value);
+    if (sc && sc->label[0])
+        return sc->label;
 
     /* Fallback: legacy labels */
     if (strcmp(slot_value, "cpu") == 0)
@@ -216,15 +181,8 @@ const char *get_slot_label(const struct Config *config,
     if (strcmp(slot_value, "liquid") == 0)
         return "LIQ";
 
-    /* Dynamic: use sensor name */
-    if (data)
-    {
-        const sensor_entry_t *entry = find_sensor_for_slot(data, slot_value);
-        if (entry)
-            return entry->name;
-    }
-
-    return "???";
+    const char *name = strchr(slot_value, ':');
+    return name ? name + 1 : "???";
 }
 
 /**

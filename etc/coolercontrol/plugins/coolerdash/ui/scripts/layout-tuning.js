@@ -209,6 +209,8 @@
             async function sync() {
                 const rings = mode.value === 'circle-rings';
                 const tty = mode.value === 'terminal';
+                if (tty)
+                    ttySlotSelects.forEach((select, index) => updateSlotLabel(select, 'Slot ' + (index + 1)));
                 panel.hidden = !rings && !tty;
                 ttySlots.hidden = !tty;
                 ttySources.hidden = !tty || ttyOrder.every(source => source === 'none');
