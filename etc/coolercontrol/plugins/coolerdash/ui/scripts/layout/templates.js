@@ -286,12 +286,9 @@
                         rowWidgets.forEach((element, index) => {
                             element.y -= Math.round(lift * (1 - (centers[index] - firstCenter) / span));
                         });
-                        if (icon === 'off') {
-                            screen.elements = rowWidgets;
-                        } else {
-                            if (prompt) Object.assign(prompt, { x: 154, y: 120, size: 16 });
-                            if (heading) heading.y = Math.max(0, heading.y - lift);
-                        }
+                        if (heading) heading.y = Math.max(0, heading.y - lift);
+                        if (icon === 'off') screen.elements.shift();
+                        else if (prompt) Object.assign(prompt, { x: 154, y: 120, size: 16 });
                     }
                     if (!screen.elements.some(element => element.type === 'bar'))
                         screen.elements = screen.elements.filter(element => element !== loadHeading);

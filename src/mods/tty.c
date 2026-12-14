@@ -496,7 +496,7 @@ int paint_terminal_overlay(cairo_t *cr, const Config *config,
     draw_prompt(cr, config, params, column_left, top, height, scale);
 
     cairo_select_font_face(cr, config->tty_font_face, CAIRO_FONT_SLANT_NORMAL, CAIRO_FONT_WEIGHT_NORMAL);
-    if (config->tty_icon != TTY_ICON_OFF && has_bars)
+    if (has_bars)
     {
         const WidgetTuning *style = get_widget_tuning(config, tty_heading);
         if (style->font_face[0])

@@ -36,7 +36,7 @@ available, the row identifies that processor. Missing readings show a dash,
 and unavailable load bars show an empty track. The mode uses the standard
 CoolerControl sensors and uses the configured LCD background color, image or GIF.
 **TTY Icon** offers a large prompt tile or a small, left-aligned prompt.
-**Off** hides both the prompt and the LOAD heading.
+**Off** hides the prompt. The heading stays visible while bars are shown.
 Under **Layout tuning → Elements**, adjust the automatic row spacing and
 select a prompt, label, reading, or load bar to move and style it. Load bars
 have controls for width, thickness, border, segments, and segment gap.

@@ -177,7 +177,7 @@
                     terminalElements();
                 widgets = (elements || []).filter(widget => widget.tuning_key &&
                     (rings || icon.value === 'large' || (widget.tuning_key !== 'tty-prompt-tile' &&
-                        (icon.value !== 'off' || !['tty-prompt', 'tty-load-heading'].includes(widget.tuning_key)))));
+                        (icon.value !== 'off' || widget.tuning_key !== 'tty-prompt'))));
                 const selected = picker.value;
                 picker.replaceChildren(...widgets.map(({ tuning_key: key }) => new Option(widgetTitle(key), key)));
                 if (widgets.some(widget => widget.tuning_key === selected)) picker.value = selected;
