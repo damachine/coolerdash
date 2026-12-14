@@ -313,7 +313,8 @@ static void draw_dual_bar(cairo_t *cr, const Config *config,
 {
     const int fill_width = calculate_temp_fill_width(row->temperature, row->bar_width, row->max_scale);
     const LayoutBox box = {row->bar_x, row->bar_y, row->bar_width, row->bar_height};
-    draw_temperature_bar(cr, config, params, &box, fill_width, &row->bar_color, BAR_ROUNDED_FILL);
+    const BarStyle style = config->dual_bar_rounded ? BAR_ROUNDED_FILL : BAR_FLAT_FILL;
+    draw_temperature_bar(cr, config, params, &box, fill_width, &row->bar_color, style);
 }
 
 int paint_dual_overlay(cairo_t *cr, const Config *config,

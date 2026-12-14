@@ -30,13 +30,13 @@ void draw_segment_bar(cairo_t *cr, double x, double y, double width, double heig
 }
 
 static void paint_bar_border(cairo_t *cr, const Config *config, const ScalingParams *params,
-                             const LayoutBox *box)
+                             const LayoutBox *box, double radius)
 {
     if (!config->layout_bar_border_enabled || config->layout_bar_border <= 0.0f)
         return;
 
     set_cairo_color_alpha(cr, &config->layout_bar_color_border, config->layout_bar_opacity);
-    draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, params->corner_radius);
+    draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, radius);
     cairo_set_line_width(cr, get_scaled_bar_border_width(config, params));
     cairo_stroke(cr);
 }
@@ -45,12 +45,13 @@ void draw_temperature_bar(cairo_t *cr, const Config *config, const ScalingParams
                           const LayoutBox *box, int fill_width, const Color *color, BarStyle style)
 {
     const double opacity = config->layout_bar_opacity;
+    const double radius = style == BAR_FLAT_FILL ? 0.0 : params->corner_radius;
     set_cairo_color_alpha(cr, &config->layout_bar_color_background, opacity);
-    draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, params->corner_radius);
+    draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, radius);
     cairo_fill(cr);
 
     if (style == BAR_CLIPPED_FILL)
-        paint_bar_border(cr, config, params, box);
+        paint_bar_border(cr, config, params, box, radius);
 
     if (fill_width > 0)
     {
@@ -58,7 +59,7 @@ void draw_temperature_bar(cairo_t *cr, const Config *config, const ScalingParams
         if (style == BAR_CLIPPED_FILL)
         {
             cairo_save(cr);
-            draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, params->corner_radius);
+            draw_rounded_rectangle_path(cr, box->x, box->y, box->width, box->height, radius);
             cairo_clip(cr);
             cairo_rectangle(cr, box->x, box->y, fill_width, box->height);
             cairo_fill(cr);
@@ -67,15 +68,15 @@ void draw_temperature_bar(cairo_t *cr, const Config *config, const ScalingParams
         else
         {
             if (fill_width >= 16)
-                draw_rounded_rectangle_path(cr, box->x, box->y, fill_width, box->height, params->corner_radius);
+                draw_rounded_rectangle_path(cr, box->x, box->y, fill_width, box->height, radius);
             else
                 cairo_rectangle(cr, box->x, box->y, fill_width, box->height);
             cairo_fill(cr);
         }
     }
 
-    if (style == BAR_ROUNDED_FILL)
-        paint_bar_border(cr, config, params, box);
+    if (style != BAR_CLIPPED_FILL)
+        paint_bar_border(cr, config, params, box, radius);
 }
 
 /**

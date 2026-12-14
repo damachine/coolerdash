@@ -171,7 +171,7 @@
                         gpu: document.getElementById('sensor_slot_3').value
                     } : null;
                     const sensors = copyCurrent ? collectSensorConfigsFromDOM() : {};
-                    const showBars = !copyCurrent || document.getElementById('dual_show_bars').value === '1';
+                    const showBars = !copyCurrent || document.getElementById('dual_bar_style').value !== 'off';
                     const layout = await loadPreset(id);
                     const screen = layout.screens[0];
                     const elements = [];

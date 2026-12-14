@@ -28,6 +28,7 @@
     "circle_show_frequency": true,
     "circle_show_bar": true,
     "dual_show_bars": true,
+    "dual_bar_style": "flat",
     "split_show_load": true,
     "split_show_watts": true,
     "split_show_rpm": false,

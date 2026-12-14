@@ -53,6 +53,9 @@
                 config[section][key] = numeric ? Number(value) : value;
             }
             if (config.layout.bar_border_enabled === '') config.layout.bar_border_enabled = null;
+            const dualBarStyle = document.getElementById('dual_bar_style').value;
+            config.display.dual_show_bars = dualBarStyle !== 'off';
+            config.display.dual_bar_style = dualBarStyle === 'round' ? 'round' : 'flat';
 
             // Global colors
             config.colors.display_background = getColorFromPicker('color_display_background');
@@ -136,6 +139,10 @@
                 }
             }
 
+            const showDualBars = config.display?.dual_show_bars;
+            const dualBarStyle = config.display?.dual_bar_style === 'round' ? 'round' : 'flat';
+            document.getElementById('dual_bar_style').value =
+                showDualBars === false || showDualBars === 0 ? 'off' : dualBarStyle;
             const barBorder = config.layout?.bar_border_enabled;
             document.getElementById('layout_bar_border_enabled').value =
                 typeof barBorder === 'boolean' || Number.isInteger(barBorder) ? (barBorder ? '1' : '0') : '';

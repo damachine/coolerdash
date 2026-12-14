@@ -249,6 +249,8 @@ static void load_display_from_json(json_t *root, Config *config)
     const json_t *dual_bars = json_object_get(display, "dual_show_bars");
     if (json_is_boolean(dual_bars) || json_is_integer(dual_bars))
         config->dual_show_bars = json_is_true(dual_bars) || json_integer_value(dual_bars) != 0;
+    const char *dual_bar_style = json_string_value(json_object_get(display, "dual_bar_style"));
+    config->dual_bar_rounded = dual_bar_style && strcmp(dual_bar_style, "round") == 0;
 
     json_t *circle_layout = json_object_get(display, "circle_layout");
     if (json_is_string(circle_layout))

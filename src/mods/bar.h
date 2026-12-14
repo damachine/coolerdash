@@ -7,7 +7,8 @@
 typedef enum
 {
     BAR_ROUNDED_FILL,
-    BAR_CLIPPED_FILL
+    BAR_CLIPPED_FILL,
+    BAR_FLAT_FILL
 } BarStyle;
 
 void draw_segment_bar(cairo_t *cr, double x, double y, double width, double height,
