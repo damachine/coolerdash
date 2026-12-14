@@ -239,7 +239,7 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
                 snprintf(number, sizeof(number), "%.*f", sensor->use_decimal ? 1 : 0, sensor->value);
                 render_centered_temperature(cr, number, width / 2.0, height / 2.0, size * scale,
                                             width * 0.96, height * 0.92, &color, params,
-                                            TEMPERATURE_FIT_INK_HEIGHT);
+                                            TEMPERATURE_CENTER_NUMBER);
             }
             else
                 paint_element_text(cr, config, element, sensor, scale, width, height, size);

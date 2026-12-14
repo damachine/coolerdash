@@ -386,7 +386,7 @@ double render_centered_temperature(cairo_t *cr, const char *number,
                                         double preferred_size, double max_width,
                                         double max_height, const Color *color,
                                         const ScalingParams *params,
-                                        TemperatureHeightFit height_fit)
+                                        TemperatureCentering centering)
 {
     if (!cr || !number || number[0] == '\0' || !color || !params ||
         max_width <= 0.0 || max_height <= 0.0)
@@ -394,39 +394,42 @@ double render_centered_temperature(cairo_t *cr, const char *number,
 
     double number_size = fmax(6.0, preferred_size);
     double degree_size;
-    const int fit_ink = height_fit == TEMPERATURE_FIT_INK_HEIGHT;
-    const double degree_divisor = fit_ink ? DEGREE_FONT_DIVISOR : 2.0;
+    const int center_number = centering == TEMPERATURE_CENTER_NUMBER;
+    const double degree_divisor = center_number ? DEGREE_FONT_DIVISOR : 2.0;
     const double degree_gap = fmax(0.5, scale_value_avg(params, 0.5));
     cairo_text_extents_t number_ext = {0};
     cairo_text_extents_t degree_ext = {0};
     cairo_font_extents_t number_font_ext = {0};
-    double total_width = 0.0;
+    double number_width;
+    double centered_width;
 
     for (;;)
     {
         cairo_set_font_size(cr, number_size);
         cairo_text_extents(cr, number, &number_ext);
-        if (!fit_ink)
+        if (!center_number)
             cairo_font_extents(cr, &number_font_ext);
 
         degree_size = number_size / degree_divisor;
         cairo_set_font_size(cr, degree_size);
         cairo_text_extents(cr, "\xC2\xB0", &degree_ext);
 
-        total_width = fmax(number_ext.x_advance, number_ext.width) +
-                      degree_gap +
-                      fmax(degree_ext.x_advance, degree_ext.width);
-        const double content_height = fit_ink
+        number_width = center_number ? number_ext.width : fmax(number_ext.x_advance, number_ext.width);
+        const double degree_width = center_number ? degree_ext.width : fmax(degree_ext.x_advance, degree_ext.width);
+        /* Reserve room for the degree mark on the right of a centered number. */
+        const double required_width = center_number ? number_width + 2.0 * (degree_gap + degree_width)
+                                                    : number_width + degree_gap + degree_width;
+        centered_width = center_number ? number_width : required_width;
+        const double content_height = center_number
             ? fmax(number_ext.height, number_ext.height * 0.08 + degree_ext.height)
             : number_font_ext.ascent + number_font_ext.descent;
-        if ((total_width <= max_width && content_height <= max_height) || number_size <= 1.0)
+        if ((required_width <= max_width && content_height <= max_height) || number_size <= 1.0)
             break;
 
         number_size *= 0.92;
     }
 
-    const double number_width = fmax(number_ext.x_advance, number_ext.width);
-    const double block_left = center_x - total_width / 2.0;
+    const double number_left = center_x - centered_width / 2.0;
     const double number_baseline =
         center_y - (number_ext.height / 2.0 + number_ext.y_bearing);
     const double degree_baseline = number_baseline + number_ext.y_bearing +
@@ -434,11 +437,11 @@ double render_centered_temperature(cairo_t *cr, const char *number,
 
     set_cairo_color(cr, color);
     cairo_set_font_size(cr, number_size);
-    render_text_line(cr, number, &number_ext, block_left, number_baseline,
+    render_text_line(cr, number, &number_ext, number_left, number_baseline,
                      number_width, CUSTOM_TEXT_ALIGN_LEFT);
 
     cairo_set_font_size(cr, degree_size);
-    render_text_line(cr, "\xC2\xB0", &degree_ext, block_left + number_width + degree_gap,
+    render_text_line(cr, "\xC2\xB0", &degree_ext, number_left + number_width + degree_gap,
                      degree_baseline, degree_ext.width, CUSTOM_TEXT_ALIGN_LEFT);
     return number_size;
 }

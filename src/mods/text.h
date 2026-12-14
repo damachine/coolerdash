@@ -70,13 +70,13 @@ void render_centered_value_with_small_unit(cairo_t *cr, const char *text, double
 
 typedef enum
 {
-    TEMPERATURE_FIT_FONT_HEIGHT,
-    TEMPERATURE_FIT_INK_HEIGHT
-} TemperatureHeightFit;
+    TEMPERATURE_CENTER_BLOCK,
+    TEMPERATURE_CENTER_NUMBER
+} TemperatureCentering;
 
 double render_centered_temperature(cairo_t *cr, const char *number, double center_x,
                                    double center_y, double preferred_size, double max_width,
                                    double max_height, const Color *color, const ScalingParams *params,
-                                   TemperatureHeightFit height_fit);
+                                   TemperatureCentering centering);
 
 #endif
