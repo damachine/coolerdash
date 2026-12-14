@@ -158,6 +158,27 @@ int cc_refresh_device_cache(const Config *config)
     return found;
 }
 
+int cc_cached_lcd_is_present(const Config *config)
+{
+    json_t *devices = cc_fetch_devices(config, 0);
+    int found = 0;
+    size_t index;
+    json_t *device;
+    json_array_foreach(devices, index, device)
+    {
+        const char *uid = json_string_value(json_object_get(device, "uid"));
+        if (uid && strcmp(uid, device_cache.device_uid) == 0)
+        {
+            const char *channel;
+            found = cc_lcd_info(device, &channel) && channel &&
+                    strcmp(channel, device_cache.lcd_channel) == 0;
+            break;
+        }
+    }
+    json_decref(devices);
+    return found;
+}
+
 static int initialize_device_cache(const Config *config)
 {
     return device_cache.initialized || cc_refresh_device_cache(config);

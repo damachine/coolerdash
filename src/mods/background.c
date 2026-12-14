@@ -9,11 +9,14 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <time.h>
 #include <unistd.h>
 
 #include "../srv/cc_conf.h"
 #include "../srv/cc_main.h"
 #include "background.h"
+
+#define NATIVE_GIF_DEVICE_CHECK_SECONDS 5
 
 /* Preview requests load their own image. This cache belongs to the render thread. */
 static struct
@@ -22,13 +25,14 @@ static struct
     cairo_surface_t *surface;
 } background_image;
 
-/* Owned by the daemon's render thread. Try native playback once per config. */
+/* Owned by the daemon's render thread. */
 static enum
 {
     NATIVE_GIF_PENDING,
     NATIVE_GIF_INACTIVE,
     NATIVE_GIF_ACTIVE
 } native_gif = NATIVE_GIF_PENDING;
+static time_t next_native_gif_device_check;
 
 static void reset_background_image(void)
 {
@@ -422,6 +426,9 @@ static int try_native_background_gif(const struct Config *config,
     }
 
     reset_background_image();
+    struct timespec now;
+    next_native_gif_device_check = clock_gettime(CLOCK_MONOTONIC, &now) == 0
+        ? now.tv_sec + NATIVE_GIF_DEVICE_CHECK_SECONDS : 0;
     log_message(LOG_STATUS, "Native GIF applied through CoolerControl");
     return 1;
 }
@@ -429,7 +436,18 @@ static int try_native_background_gif(const struct Config *config,
 void draw_background_only_image(const struct Config *config)
 {
     if (native_gif == NATIVE_GIF_ACTIVE)
+    {
+        /* Native playback sends no frames that could report a lost device. */
+        struct timespec now;
+        if (!cc_cache_refresh_pending() && clock_gettime(CLOCK_MONOTONIC, &now) == 0 &&
+            now.tv_sec >= next_native_gif_device_check)
+        {
+            next_native_gif_device_check = now.tv_sec + NATIVE_GIF_DEVICE_CHECK_SECONDS;
+            if (!cc_cached_lcd_is_present(config))
+                cc_request_cache_refresh();
+        }
         return;
+    }
 
     char device_uid[CC_UID_SIZE] = {0};
     const int device_available =

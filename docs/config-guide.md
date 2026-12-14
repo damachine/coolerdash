@@ -52,6 +52,9 @@ that authorization to the signed-in UI.
 
 With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdown image. Animated shutdown images use their first frame; the source file is not changed.
 
+For a background-only display using native GIF playback, CoolerDash checks whether
+the LCD is still available and resends the GIF after a detected disconnect.
+
 ---
 
 ## Display

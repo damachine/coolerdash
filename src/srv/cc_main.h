@@ -31,6 +31,7 @@
 #define CC_REQUEST_TIMEOUT_SECONDS 10L
 
 void cc_note_device_request_result(CURLcode result, long status);
+void cc_request_cache_refresh(void);
 int cc_cache_refresh_pending(void);
 void cc_clear_cache_refresh(void);
 

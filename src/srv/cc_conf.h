@@ -76,6 +76,7 @@ const DisplayProfile *cc_released_lcd_profile(const struct Config *config,
                                              const json_t *devices);
 
 int cc_refresh_device_cache(const struct Config *config);
+int cc_cached_lcd_is_present(const struct Config *config);
 int cc_verify_lcd_write_access(const struct Config *config, const json_t *lcd);
 
 /**

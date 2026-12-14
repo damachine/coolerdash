@@ -35,11 +35,17 @@
 static int cache_refresh_pending;
 static int lcd_settings_applied;
 
+void cc_request_cache_refresh(void)
+{
+    if (!cc_is_stopping())
+        __atomic_store_n(&cache_refresh_pending, 1, __ATOMIC_RELAXED);
+}
+
 void cc_note_device_request_result(CURLcode result, long status)
 {
-    if (!cc_is_stopping() && result != CURLE_ABORTED_BY_CALLBACK &&
+    if (result != CURLE_ABORTED_BY_CALLBACK &&
         (result != CURLE_OK || status == 404 || status >= 500))
-        __atomic_store_n(&cache_refresh_pending, 1, __ATOMIC_RELAXED);
+        cc_request_cache_refresh();
 }
 
 int cc_cache_refresh_pending(void)
