@@ -10,8 +10,15 @@
             ['circle', ['cpu', 'gpu', 'liquid']]
         ]);
         const SENSOR_SLOT_FIELDS = ['sensor_slot_1', 'sensor_slot_2', 'sensor_slot_3'];
+        const LEGACY_DISPLAY_FIELDS = [
+            'split_show_load', 'split_show_watts', 'split_show_rpm', 'split_ring_by_sensor',
+            'circle_show_load', 'circle_show_rpm', 'circle_show_watts', 'circle_show_frequency',
+            'circle_show_bar', 'circle_show_extra_info', 'sensor_ring_enabled', 'sensor_ring_sensor',
+            'show_clock'
+        ];
         const displayModeDrafts = new Map();
         let draftDisplayMode;
+        let legacySettings = {};
 
         let DEFAULT_CONFIG = null;
         let discoveredSensors = [];
@@ -40,7 +47,8 @@
             var form = document.getElementById('configForm');
             var formData = new FormData(form);
             var config = {
-                daemon: {}, device_detection: {}, paths: {}, display: {}, layout: {}, colors: {},
+                daemon: {}, device_detection: {}, paths: {},
+                display: { ...legacySettings.display }, layout: { ...legacySettings.layout }, colors: {},
                 font: {}, sensors: {}, positioning: {}
             };
 
@@ -90,6 +98,13 @@
 
         // ===== POPULATE FORM FROM CONFIG =====
         function populateForm(config) {
+            // These settings have no form controls, but older daemons still read them.
+            legacySettings = {
+                display: Object.fromEntries(LEGACY_DISPLAY_FIELDS
+                    .filter(key => Object.hasOwn(config.display, key))
+                    .map(key => [key, config.display[key]])),
+                layout: { ring_rounded_corners: config.layout.ring_rounded_corners }
+            };
             document.querySelector('[name="daemon.access_token"]').value = '';
             if (config.display) {
                 delete config.display.split_scale_factor;
@@ -325,32 +340,37 @@
                 merged.display.tty_icon = 'large';
             }
 
-            // Keep the fixed element settings explicit for older daemons.
             var displayInput = config.display || {};
             merged.display.dual_show_bars = merged.display.dual_show_bars !== false && merged.display.dual_show_bars !== 0;
-            ['split_show_load', 'split_show_watts', 'split_show_rpm',
-             'circle_show_load', 'circle_show_rpm', 'circle_show_watts',
-             'circle_show_frequency', 'circle_show_bar'].forEach(function (key) {
-                merged.display[key] = FACTORY_DEFAULTS.display[key];
-            });
-            merged.display.split_ring_by_sensor = merged.display.mode === 'split';
-            merged.display.sensor_ring_enabled = false;
-            merged.display.sensor_ring_sensor = FACTORY_DEFAULTS.display.sensor_ring_sensor;
-            merged.layout.ring_rounded_corners = FACTORY_DEFAULTS.layout.ring_rounded_corners;
-            delete merged.display.circle_show_extra_info;
-            delete merged.display.show_clock;
+            if (!Object.hasOwn(displayInput, 'split_ring_by_sensor')) {
+                merged.display.split_ring_by_sensor = merged.display.mode === 'split' &&
+                    !merged.display.sensor_ring_enabled;
+            }
+            if (Object.hasOwn(displayInput, 'circle_show_extra_info')) {
+                for (const key of ['circle_show_rpm', 'circle_show_watts', 'circle_show_frequency']) {
+                    if (!Object.hasOwn(displayInput, key)) merged.display[key] = displayInput.circle_show_extra_info;
+                }
+            }
 
+            const isSplit = merged.display.mode === 'split';
             var modeSlots = DISPLAY_MODE_SLOTS.get(merged.display.mode);
             (modeSlots || DISPLAY_MODE_SLOTS.get('dual')).forEach(function (fallback, index) {
                 var key = 'sensor_slot_' + (index + 1);
                 var value = modeSlots ? displayInput[key] : merged.display[key];
-                const inactive = modeSlots && fallback === 'none';
+                const inactive = modeSlots && fallback === 'none' && !isSplit;
                 if (inactive || !value || /^\d+$/.test(value)) {
                     merged.display[key] = fallback;
                 } else {
                     merged.display[key] = String(value);
                 }
             });
+            if (isSplit && merged.display.sensor_slot_3 !== 'none') {
+                // Older Split layouts rendered the first two active slots, including slot 3.
+                const active = SENSOR_SLOT_FIELDS.map(key => merged.display[key]).filter(slot => slot !== 'none');
+                merged.display.sensor_slot_1 = active[0];
+                merged.display.sensor_slot_2 = active[1] || 'none';
+                merged.display.sensor_slot_3 = 'none';
+            }
 
             // Clean up legacy positioning keys
             delete merged.positioning.temp_offset_x_cpu;
