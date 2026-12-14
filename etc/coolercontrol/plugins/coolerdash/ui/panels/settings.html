@@ -110,25 +110,4 @@
 
                     </div>
                 </details>
-                <details class="collapsible-details">
-                    <summary>Sensor thresholds and colors</summary>
-                    <div class="collapsible-details-content">
-                        <div class="alert">
-                            <strong>Sensor Configuration</strong>
-                            Configure thresholds, value colors, and position offsets for every sensor.
-                            Standard sensors (CPU, GPU, Liquid) are shown first, followed by sensors discovered through CoolerControl.
-                        </div>
-                        <div id="sensor-discovery-status" hidden>
-                            <span id="sensor-discovery-message" role="status"></span>
-                            <button id="sensor-discovery-refresh" type="button" class="btn btn-secondary"
-                                data-help="Read the sensor list again from CoolerControl."
-                                onclick="retrySensorDiscovery()">Refresh</button>
-                        </div>
-                        <div id="sensor-config-container">
-                            <p style="color: rgb(var(--text-color-secondary)); text-align: center; padding: 20px;">
-                                Discovering sensors from CoolerControl API&hellip;
-                            </p>
-                        </div>
-                    </div>
-                </details>
             </div>

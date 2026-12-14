@@ -142,6 +142,32 @@
                 }));
             }
 
+            function ttySensorSettings() {
+                const settings = new Map();
+                if (mode.value !== 'terminal') return settings;
+                const elements = presets?.terminal?.elements || [];
+                const { rows } = ttyRows(elements);
+                for (const slot of ttyOrder) {
+                    const row = rows.get(slot);
+                    if (!row) continue;
+                    const value = elements[row.start + 1];
+                    const valueSource = drafts[value.tuning_key]?.source || value.source;
+                    if (valueSource !== 'none') {
+                        const fields = settings.get(valueSource) || {};
+                        fields.label = true;
+                        settings.set(valueSource, fields);
+                    }
+                    const bar = row.end - row.start === 3 ? elements[row.start + 2] : null;
+                    const barSource = bar && drafts[bar.tuning_key]?.source;
+                    if (barSource && barSource !== 'none' && barSource !== bar.source) {
+                        const fields = settings.get(barSource) || {};
+                        fields.scale = true;
+                        settings.set(barSource, fields);
+                    }
+                }
+                return settings;
+            }
+
             function sensorField(title, id) {
                 const group = document.createElement('div');
                 group.className = 'form-group';
@@ -199,7 +225,7 @@
                     select.value = choice;
                     select.addEventListener('change', () => {
                         setValue(key, 'source', select.value || null);
-                        ensureSensorConfigsForSlots();
+                        renderSensorConfigs();
                     });
                     return group;
                 }));
@@ -216,7 +242,7 @@
                 ttySources.hidden = !tty || ttyOrder.every(source => source === 'none');
                 document.getElementById('tuning_screen_group').hidden = !rings;
                 document.getElementById('tty_row_spacing_group').hidden = !tty;
-                if ((panel.hidden || !panel.open) && (ttySources.hidden || !ttySources.open)) return;
+                if (!tty && (panel.hidden || !panel.open)) return;
                 if (!presets) {
                     status.textContent = ttyStatus.textContent = 'Loading layout elements…';
                     try {
@@ -226,6 +252,7 @@
                         return;
                     }
                 }
+                if (mode.value === 'terminal') renderSensorConfigs();
                 if (!ttySources.hidden && ttySources.open) renderSensorSlots();
                 if (!panel.hidden && panel.open) {
                     renderWidgets();
@@ -254,6 +281,7 @@
             reset.addEventListener('click', () => {
                 delete drafts[picker.value];
                 renderFields();
+                renderSensorConfigs();
                 if (!ttySources.hidden && ttySources.open) renderSensorSlots();
                 picker.focus();
                 updateModePreview();
@@ -281,8 +309,7 @@
                 values: () => cloneConfig(drafts),
                 ttySlots: () => ttyOrder.slice(),
                 ttyRows,
-                sensorSources: () => Object.values(drafts).map(widget => widget.source)
-                    .filter(source => typeof source === 'string' && source && source !== 'none'),
+                ttySensorSettings,
                 previewScreen,
                 sync
             };

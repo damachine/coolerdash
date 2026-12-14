@@ -45,7 +45,7 @@
                 updateSensorSlotOptions();
                 customLayouts.refreshSensorOptions();
                 layoutTuning.sync();
-                renderSensorConfigs({ sensors: currentSensorConfig }, true);
+                renderSensorConfigs();
                 if (sensors.length === 0) {
                     setSensorDiscoveryStatus('warn', 'CoolerControl returned no additional sensor readings. Standard sensors are still available.');
                 } else {

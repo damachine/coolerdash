@@ -12,6 +12,11 @@ Layout** to add or remove widgets in an editable copy.
 Slot selectors show the current assignment. Dual, Split, Circle (Bars), and
 TTY use the selected sensor's name or its configured custom label on the LCD.
 
+Open **Sensor settings** on the **Display** tab to tune the sensors used by the
+current mode. Built-in layouts show the assigned sensors, and Circle (Rings)
+shows its three temperature sources. TTY offers reading labels and scale for
+assigned bar sources. Custom Layout has per-widget settings in its editor.
+
 ## TTY (Terminal)
 
 Choose **Display → TTY (Terminal)** for a monospace dashboard that fits

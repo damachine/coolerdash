@@ -130,6 +130,18 @@
                     </div>
                 </details>
 
+                <details class="collapsible-details" id="sensor_settings" hidden>
+                    <summary>Sensor settings</summary>
+                    <div class="collapsible-details-content" id="sensor-config-container"></div>
+                </details>
+
+                <div id="sensor-discovery-status" hidden>
+                    <span id="sensor-discovery-message" role="status"></span>
+                    <button id="sensor-discovery-refresh" type="button" class="btn btn-secondary"
+                        data-help="Read the sensor list again from CoolerControl."
+                        onclick="retrySensorDiscovery()">Refresh</button>
+                </div>
+
                 <h2 class="section-title">Screen</h2>
                 <div class="grid grid-2">
                     <div class="form-group">

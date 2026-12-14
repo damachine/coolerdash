@@ -383,6 +383,7 @@
 
         function validateSensorSlots() {
             var mode = document.getElementById('display_mode').value;
+            renderSensorConfigs();
             if (mode === 'custom' || mode === 'terminal' || mode === 'circle-rings') {
                 document.getElementById('sensor_slot_warning').style.display = 'none';
                 return true;
@@ -412,9 +413,6 @@
 
             warningDiv.style.display = warnings.length > 0 ? 'block' : 'none';
             warningText.textContent = warnings.join(' ');
-
-            // Ensure sensor configs exist for all active sensors
-            ensureSensorConfigsForSlots();
 
             return warnings.length === 0;
         }

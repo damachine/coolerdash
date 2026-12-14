@@ -307,18 +307,27 @@
 
         /* Sensor Config Sections */
         #sensor-discovery-status {
-            --discovery-color: var(--border-one);
-            margin-bottom: 16px;
-            padding: 12px 16px;
-            border-left: 4px solid rgb(var(--discovery-color));
-            border-radius: var(--radius-sm);
-            background: rgb(var(--discovery-color) / 0.1);
+            --discovery-color: var(--text-color-secondary);
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
             font-size: 13px;
+            color: rgb(var(--discovery-color));
         }
 
-        #sensor-discovery-status[data-state="ok"] { --discovery-color: var(--success); }
+        #sensor-discovery-status[hidden] { display: none; }
         #sensor-discovery-status[data-state="warn"] { --discovery-color: var(--warning); }
         #sensor-discovery-status[data-state="error"] { --discovery-color: var(--error); }
+
+        #sensor_settings[data-mode="circle-rings"] :is(.sensor-display-heading, .sensor-display-fields, .sensor-scale-field),
+        #sensor_settings[data-mode="terminal"] :is(.sensor-display-heading, .sensor-threshold-heading, .sensor-color-fields),
+        #sensor_settings[data-mode="terminal"] .sensor-display-fields > :not(.sensor-label-field),
+        #sensor_settings[data-mode="terminal"] .sensor-threshold-fields > :not(.sensor-scale-field),
+        #sensor_settings[data-mode="terminal"] .sensor-config-section:not(.tty-label) .sensor-display-fields,
+        #sensor_settings[data-mode="terminal"] .sensor-config-section:not(.tty-scale) .sensor-threshold-fields {
+            display: none;
+        }
 
         .sensor-config-section {
             margin-bottom: 16px;

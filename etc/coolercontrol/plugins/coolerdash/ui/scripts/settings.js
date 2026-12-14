@@ -74,7 +74,7 @@
 
             // Sensor configs from dynamic form sections
             const previewSensors = preview ? new Set(['cpu', 'gpu', 'liquid',
-                ...SENSOR_SLOT_FIELDS.map(slot => config.display[slot]), ...layoutTuning.sensorSources()]) : null;
+                ...SENSOR_SLOT_FIELDS.map(slot => config.display[slot]), ...layoutTuning.ttySensorSettings().keys()]) : null;
             config.sensors = collectSensorConfigsFromDOM(previewSensors);
 
             var merged = mergeConfigWithDefaults(config, DEFAULT_CONFIG || FACTORY_DEFAULTS);
@@ -175,9 +175,8 @@
                 setupColorPicker('color_font_label', 'rgb_font_label', config.colors.font_label);
             }
 
-            // Render dynamic sensor configs
             currentSensorConfig = config.sensors || {};
-            renderSensorConfigs(config);
+            document.getElementById('sensor-config-container').replaceChildren();
 
             displayModeDrafts.clear();
             draftDisplayMode = document.getElementById('display_mode').value;
