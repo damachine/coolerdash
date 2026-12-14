@@ -134,29 +134,29 @@
             "align": "center",
             "color": "#5cdef5",
             "font": "Roboto Black",
-            "h": 100,
-            "size": 24,
+            "h": 125,
+            "size": 30,
             "text": "LIQ",
             "tuning_key": "liquid-label",
             "type": "text",
-            "w": 220,
+            "w": 290,
             "weight": "bold",
-            "x": 390,
-            "y": 300
+            "x": 355,
+            "y": 238
           },
           {
             "color": "#e9f1ff",
             "font": "Roboto Black",
-            "h": 240,
-            "size": 62,
+            "h": 328,
+            "size": 80,
             "source": "liquid",
             "text": "",
             "tuning_key": "liquid-temperature",
             "type": "value",
-            "w": 650,
+            "w": 690,
             "weight": "bold",
-            "x": 175,
-            "y": 435
+            "x": 155,
+            "y": 348
           }
         ]
       },
@@ -191,29 +191,29 @@
             "align": "center",
             "color": "#ff6685",
             "font": "Roboto Black",
-            "h": 100,
-            "size": 24,
+            "h": 125,
+            "size": 30,
             "text": "CPU",
             "tuning_key": "cpu-label",
             "type": "text",
-            "w": 220,
+            "w": 290,
             "weight": "bold",
-            "x": 390,
-            "y": 300
+            "x": 355,
+            "y": 238
           },
           {
             "color": "#e9f1ff",
             "font": "Roboto Black",
-            "h": 240,
-            "size": 74,
+            "h": 328,
+            "size": 112,
             "source": "cpu",
             "text": "",
             "tuning_key": "cpu-temperature",
             "type": "value",
-            "w": 650,
+            "w": 664,
             "weight": "bold",
-            "x": 175,
-            "y": 435
+            "x": 168,
+            "y": 370
           }
         ]
       },
@@ -248,29 +248,29 @@
             "align": "center",
             "color": "#b4eb79",
             "font": "Roboto Black",
-            "h": 100,
-            "size": 24,
+            "h": 125,
+            "size": 30,
             "text": "GPU",
             "tuning_key": "gpu-label",
             "type": "text",
-            "w": 220,
+            "w": 290,
             "weight": "bold",
-            "x": 390,
-            "y": 300
+            "x": 355,
+            "y": 238
           },
           {
             "color": "#e9f1ff",
             "font": "Roboto Black",
-            "h": 240,
-            "size": 74,
+            "h": 328,
+            "size": 112,
             "source": "gpu",
             "text": "",
             "tuning_key": "gpu-temperature",
             "type": "value",
-            "w": 650,
+            "w": 664,
             "weight": "bold",
-            "x": 175,
-            "y": 435
+            "x": 168,
+            "y": 370
           }
         ]
       }

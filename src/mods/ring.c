@@ -19,7 +19,7 @@ static void add_ring_arcs(cairo_t *cr, double x, double y, double radius,
 
 void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *color, double progress,
                        double width, double height, double scale,
-                       const WidgetTuning *tuning, const Color *border_color)
+                       const WidgetTuning *tuning, const Color *border_color, double track_opacity)
 {
     const double diameter = fmin(width, height);
     const int thickness = tuning && tuning->thickness ? tuning->thickness : element->ring_thickness;
@@ -38,7 +38,7 @@ void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *c
     cairo_set_line_width(cr, stroke);
     if (count == 1 && degrees < 360)
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-    set_cairo_color_alpha(cr, color, 0.22);
+    set_cairo_color_alpha(cr, color, track_opacity);
     const double track_start = count == 1 && degrees == 360 ? 0 : start;
     add_ring_arcs(cr, x, y, radius, track_start, sweep, count, gap, 1);
     cairo_stroke(cr);

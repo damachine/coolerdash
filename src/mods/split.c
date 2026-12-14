@@ -188,7 +188,7 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
         cr, temperature_text, center_x,
         temp->y + temp->height * 0.5 + offset_y,
         temp_size, pane->width * 0.99, temp->height,
-        &temperature_color, params);
+        &temperature_color, params, TEMPERATURE_FIT_FONT_HEIGHT);
     const CustomElement *secondary = column->values[SENSOR_CATEGORY_WATTS];
     if (!secondary)
         secondary = column->values[SENSOR_CATEGORY_RPM];

@@ -385,7 +385,8 @@ double render_centered_temperature(cairo_t *cr, const char *number,
                                         double center_x, double center_y,
                                         double preferred_size, double max_width,
                                         double max_height, const Color *color,
-                                        const ScalingParams *params)
+                                        const ScalingParams *params,
+                                        TemperatureHeightFit height_fit)
 {
     if (!cr || !number || number[0] == '\0' || !color || !params ||
         max_width <= 0.0 || max_height <= 0.0)
@@ -393,6 +394,8 @@ double render_centered_temperature(cairo_t *cr, const char *number,
 
     double number_size = fmax(6.0, preferred_size);
     double degree_size;
+    const int fit_ink = height_fit == TEMPERATURE_FIT_INK_HEIGHT;
+    const double degree_divisor = fit_ink ? DEGREE_FONT_DIVISOR : 2.0;
     const double degree_gap = fmax(0.5, scale_value_avg(params, 0.5));
     cairo_text_extents_t number_ext = {0};
     cairo_text_extents_t degree_ext = {0};
@@ -403,18 +406,20 @@ double render_centered_temperature(cairo_t *cr, const char *number,
     {
         cairo_set_font_size(cr, number_size);
         cairo_text_extents(cr, number, &number_ext);
-        cairo_font_extents(cr, &number_font_ext);
+        if (!fit_ink)
+            cairo_font_extents(cr, &number_font_ext);
 
-        degree_size = number_size * 0.50;
+        degree_size = number_size / degree_divisor;
         cairo_set_font_size(cr, degree_size);
         cairo_text_extents(cr, "\xC2\xB0", &degree_ext);
 
         total_width = fmax(number_ext.x_advance, number_ext.width) +
                       degree_gap +
                       fmax(degree_ext.x_advance, degree_ext.width);
-        if ((total_width <= max_width &&
-             number_font_ext.ascent + number_font_ext.descent <= max_height) ||
-            number_size <= 1.0)
+        const double content_height = fit_ink
+            ? fmax(number_ext.height, number_ext.height * 0.08 + degree_ext.height)
+            : number_font_ext.ascent + number_font_ext.descent;
+        if ((total_width <= max_width && content_height <= max_height) || number_size <= 1.0)
             break;
 
         number_size *= 0.92;

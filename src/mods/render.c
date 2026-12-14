@@ -233,7 +233,16 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
             cairo_select_font_face(cr, face, CAIRO_FONT_SLANT_NORMAL,
                                    element->bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
             const int size = tuning && tuning->font_size ? tuning->font_size : element->font_size;
-            paint_element_text(cr, config, element, sensor, scale, width, height, size);
+            if (circle_rings && element->type == CUSTOM_VALUE && sensor && strcmp(sensor->unit, "°C") == 0)
+            {
+                char number[32];
+                snprintf(number, sizeof(number), "%.*f", sensor->use_decimal ? 1 : 0, sensor->value);
+                render_centered_temperature(cr, number, width / 2.0, height / 2.0, size * scale,
+                                            width * 0.96, height * 0.92, &color, params,
+                                            TEMPERATURE_FIT_INK_HEIGHT);
+            }
+            else
+                paint_element_text(cr, config, element, sensor, scale, width, height, size);
         }
         else if (element->type == CUSTOM_FRAME)
         {
@@ -260,7 +269,7 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
                                  progress, &color, NULL, -1);
             else
                 paint_widget_ring(cr, element, &color, progress, width, height, scale,
-                                  tuning, &config->layout_bar_color_border);
+                                  tuning, &config->layout_bar_color_border, circle_rings ? 0.32 : 0.22);
         }
         cairo_restore(cr);
     }

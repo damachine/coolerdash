@@ -49,8 +49,9 @@ frame widget. You can move or resize it and edit its color and **Fill Opacity**.
 Choose **Display → Circle (Rings)** to cycle through liquid, CPU, and GPU screens.
 The outer ring shows temperature on a 0–100 °C scale and uses the sensor's
 threshold colors. The inner ring keeps its fixed color and shows pump duty on
-the liquid screen and load on the CPU and GPU screens. The sensor label and
-temperature are centered inside the rings. A missing temperature shows a dash.
+the liquid screen and load on the CPU and GPU screens. A larger temperature
+reading sits below the centered sensor label, with the same small degree
+symbol as Dual. A missing temperature shows a dash.
 Each ring is empty when its reading is unavailable. Set **Switch Interval** to
 control how long each screen stays visible. The LIQ, CPU, and GPU labels use
 **Label Text** under **Layout tuning → Colors and fonts**.
