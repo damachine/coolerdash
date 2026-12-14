@@ -230,7 +230,7 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
     }
 }
 
-static void get_split_slots(const struct Config *config, const char *slots[2])
+void get_split_slots(const struct Config *config, const char *slots[2])
 {
     if (!config)
         return;

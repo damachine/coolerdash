@@ -6,6 +6,8 @@
 #include "../srv/cc_conf.h"
 #include "../srv/cc_main.h"
 #include "display.h"
+#include "ring.h"
+#include "split.h"
 #include <fcntl.h>
 #include <gdk-pixbuf/gdk-pixbuf.h>
 #include <math.h>
@@ -24,6 +26,7 @@ static struct
     GdkPixbufAnimationIter *gif;
     cairo_surface_t *background;
     cairo_surface_t *overlay;
+    cairo_surface_t *ring;
     cairo_surface_t *frame;
     cairo_t *cr;
     ScalingParams scaling;
@@ -220,8 +223,6 @@ static int update_overlay(gint64 now)
     else if (success && sensors.sensor_count)
     {
         Config layout = animation.config;
-        /* The stream rotates the composed background and overlay together. */
-        layout.display_rotation = 0;
         char *slots[] = {layout.sensor_slot_1, layout.sensor_slot_2, layout.sensor_slot_3};
         for (size_t i = 0; i < sizeof(slots) / sizeof(slots[0]); i++)
         {
@@ -237,6 +238,19 @@ static int update_overlay(gint64 now)
         animation.next_overlay = screen_deadline;
     success = success && cairo_status(cr) == CAIRO_STATUS_SUCCESS;
     cairo_destroy(cr);
+    if (success && animation.ring)
+    {
+        const char *slots[2] = {NULL, NULL};
+        get_split_slots(&animation.config, slots);
+        cr = cairo_create(animation.ring);
+        cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
+        cairo_paint(cr);
+        cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+        draw_split_sensor_ring(cr, &animation.config, &sensors, &animation.scaling,
+                               slots[0], slots[1]);
+        success = cairo_status(cr) == CAIRO_STATUS_SUCCESS;
+        cairo_destroy(cr);
+    }
     return success;
 }
 
@@ -261,6 +275,8 @@ static void close_animation(void)
         cairo_surface_destroy(animation.background);
     if (animation.overlay)
         cairo_surface_destroy(animation.overlay);
+    if (animation.ring)
+        cairo_surface_destroy(animation.ring);
     memset(&animation, 0, sizeof(animation));
 }
 
@@ -322,9 +338,14 @@ void stream_start(const Config *config, StreamSource *source)
         CAIRO_FORMAT_ARGB32, profile->native_width, profile->native_height);
     calculate_scaling_params(&animation.config, &animation.scaling,
                               profile->name);
+    if (config->display_rotation != 0 && !animation.scaling.is_circular &&
+        strcmp(config->display_mode, "split") == 0)
+        animation.ring = cairo_image_surface_create(
+            CAIRO_FORMAT_ARGB32, profile->native_width, profile->native_height);
 
     if (animation.cr &&
-        cairo_surface_status(animation.overlay) == CAIRO_STATUS_SUCCESS)
+        cairo_surface_status(animation.overlay) == CAIRO_STATUS_SUCCESS &&
+        (!animation.ring || cairo_surface_status(animation.ring) == CAIRO_STATUS_SUCCESS))
     {
         animation.lcd = lcd_stream_open(profile);
         const int needs_sensors = display_needs_sensor_data(config);
@@ -402,6 +423,12 @@ int64_t stream_draw(const Config *config)
         cairo_set_source_surface(cr, animation.overlay, 0, 0);
         cairo_paint(cr);
         cairo_restore(cr);
+        if (animation.ring)
+        {
+            /* Like the PNG path, paint the ring in physical display coordinates. */
+            cairo_set_source_surface(cr, animation.ring, 0, 0);
+            cairo_paint(cr);
+        }
 
         if (cairo_status(cr) == CAIRO_STATUS_SUCCESS &&
             lcd_stream_send_frame(animation.lcd, animation.frame))

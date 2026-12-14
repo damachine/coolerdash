@@ -15,6 +15,8 @@
 
 #include "display.h"
 
+void get_split_slots(const struct Config *config, const char *slots[2]);
+
 int paint_split_overlay(cairo_t *cr, const struct Config *config,
                         const monitor_sensor_data_t *data,
                         const ScalingParams *params);
