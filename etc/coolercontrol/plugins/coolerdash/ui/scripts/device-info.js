@@ -221,7 +221,8 @@
 
                     document.getElementById('device-status').innerHTML =
                         '<span class="device-status connected"><span class="device-status-dot"></span> Connected</span>';
-                    displayStatus.textContent = name;
+                    const backgroundNotice = cachedDeviceInfo && cachedDeviceInfo.background_notice;
+                    displayStatus.textContent = backgroundNotice ? name + ' · ' + backgroundNotice : name;
                     contentEl.style.display = 'block';
                 } else {
                     document.getElementById('device-name').textContent = '\u2014';

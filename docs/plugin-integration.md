@@ -13,9 +13,19 @@ placeholder.
 
 ## Animated GIF Backgrounds
 
-Select an animated GIF as the background and save. CoolerDash streams it behind
-live sensor values in Split, Dual, and Circle and applies the configured fit,
-opacity, and rotation. It chooses the LCD format for the detected device.
+Select an animated GIF as the background and save. Leave the cooler and its LCD
+channel enabled. CoolerDash uses native playback when the LCD supports it and
+the selected layout only needs the background. On the Kraken 2023
+(`1e71:300e`, firmware 2.x), CoolerDash can send composed frames through a local
+CoolerControl 5.1.x or 5.2.x. This works with live overlays and custom layouts.
+CoolerControl continues to handle sensor reads, pump and fan control, and LCD
+transfers. CoolerDash submits one LCD update at a time and waits at least one
+second after completion before sending another. If animation is unavailable
+or a frame update fails, CoolerDash shows a still background with live sensor
+overlays.
+
+The existing direct USB path is available on these displays when the LCD
+channel has already been released in CoolerControl:
 
 | Device | Direct stream | Frame rate limit |
 |---|---|---|
@@ -25,16 +35,20 @@ opacity, and rotation. It chooses the LCD format for the detected device.
 For direct LCD access, connect to the local CoolerControl daemon. Reset the LCD
 setting and disable that LCD channel. Keep the cooler enabled so CoolerControl
 can read sensors and manage the pump and fans. The unprivileged plugin account
-needs access to the LCD's USB and hidraw nodes. With the LCD channel enabled,
-CoolerControl can receive a still frame with live sensors or the original GIF
-on devices that support native playback with all sensor slots disabled.
+needs access to the LCD's USB and hidraw nodes. Stop the CoolerDash stream before
+re-enabling the LCD channel or using another LCD controller. The USB claim covers
+the bulk interface, and the HID interface is shared with CoolerControl for
+device monitoring and cooling control.
 
 The stream accepts a GIF up to 16 MiB with a canvas up to 2048×2048 and a
 64 MiB decoded frame budget. CoolerDash polls sensors at most once per second.
-A USB failure releases the LCD. CoolerDash retries after five seconds and
-checks device detection and LCD ownership in CoolerControl before reopening
-the USB stream. The CoolerControl shutdown image test requires an enabled
-LCD channel.
+CoolerDash checks the same device's LCD release while streaming and closes
+the USB session if CoolerControl withdraws or cannot confirm the release.
+It also checks for device removal while an RGB565 frame stays on screen.
+Unchanged RGB565 frames are skipped after the first frame has primed both
+buffers. After a failure CoolerDash waits five seconds and checks ownership
+again before reopening the stream. The CoolerControl shutdown image test
+requires an enabled LCD channel.
 
 ## Shutdown Image
 
