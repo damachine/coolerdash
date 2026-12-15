@@ -36,6 +36,7 @@
     "sensor_ring_enabled": false,
     "sensor_ring_sensor": "liquid",
     "refresh_interval": 3.5,
+    "managed_gif_fps": 1,
     "brightness": 80,
     "orientation": 0,
     "tty_icon": "large",

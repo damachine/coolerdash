@@ -65,6 +65,7 @@ the LCD is still available and resends the GIF after a detected disconnect.
     "width": 0,
     "height": 0,
     "refresh_interval": 3.5,
+    "managed_gif_fps": 1,
     "brightness": 80,
     "orientation": 0,
     "circle_switch_interval": 8,
@@ -80,6 +81,7 @@ the LCD is still available and resends the GIF after a detected disconnect.
 | `mode` | `dual` | `dual`, `split`, `circle`, `terminal`, `circle-rings`, or `custom` |
 | `width` / `height` | `0` | Pixels. `0` = auto-detect from API |
 | `refresh_interval` | `3.5` | Display update interval in seconds (0.01–60.0) |
+| `managed_gif_fps` | `1` | GIF frame-rate limit from 1 to 30 for CoolerControl uploads. Limits of 5 and higher are experimental. The interval starts after each upload completes. |
 | `brightness` | `80` | LCD brightness 0–100% |
 | `orientation` | `0` | Clockwise software rotation, whole degrees `0`–`359`. CoolerControl receives `0`. The frame, including background images, rotates and fits the LCD. Uncovered corners use the background color. On non-circular displays, the Split ring follows the physical edge in PNG and GIF output. Existing quarter-turn values remain valid. |
 | `tty_icon` | `large` | Prompt icon in TTY mode. Choose `large`, `small`, or `off`. |

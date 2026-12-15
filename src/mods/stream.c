@@ -21,7 +21,6 @@
 /* Leave time for the normal one-second poll, but stop if CoolerControl
  * cannot confirm the handoff within this window. */
 #define LCD_OWNERSHIP_WINDOW_US (3 * G_USEC_PER_SEC)
-#define MANAGED_FRAME_INTERVAL_US G_USEC_PER_SEC
 
 static struct
 {
@@ -48,6 +47,7 @@ static struct
     int sensor_stop;
     int overlay_dirty;
     gint64 next_frame;
+    gint64 frame_interval;
     gint64 next_overlay;
     monitor_sensor_data_t sensors;
 } animation;
@@ -425,6 +425,9 @@ void stream_start(const Config *config, StreamSource *source)
     animation.ownership_until = source->ownership_until;
     *source = (StreamSource){0};
     animation.config = *config;
+    const unsigned fps = animation.managed ? MAX(1U, (unsigned)config->managed_gif_fps)
+                                           : profile->stream_fps;
+    animation.frame_interval = (G_USEC_PER_SEC + fps - 1) / fps;
     animation.config.display_width = profile->native_width;
     animation.config.display_height = profile->native_height;
     animation.cr = create_cairo_context(&animation.config, &animation.frame);
@@ -456,7 +459,7 @@ void stream_start(const Config *config, StreamSource *source)
             log_message(LOG_STATUS, "LCD stream: %s (%s), up to %u fps", profile->name,
                         animation.managed ? "CoolerControl" :
                         display_transport_name(profile->preferred_transport),
-                        animation.managed ? 1U : profile->stream_fps);
+                        fps);
             return;
         }
     }
@@ -519,7 +522,7 @@ static int send_managed_frame(void)
         const gint64 started = g_get_monotonic_time();
         success = send_image_to_lcd(&animation.config, path, animation.uid);
         const gint64 elapsed = g_get_monotonic_time() - started;
-        animation.next_frame = started + elapsed + MANAGED_FRAME_INTERVAL_US;
+        animation.next_frame = started + elapsed + animation.frame_interval;
         if (success)
         {
             animation.uploads++;
@@ -567,8 +570,7 @@ int64_t stream_draw(const Config *config)
         goto frame_failed;
     if (now < animation.next_frame)
         return animation.next_frame;
-    animation.next_frame = now + (animation.managed ? MANAGED_FRAME_INTERVAL_US :
-        (G_USEC_PER_SEC + profile->stream_fps - 1) / profile->stream_fps);
+    animation.next_frame = now + animation.frame_interval;
 
     int changed = 0;
     if (update_gif(&changed) && update_overlay(now, &changed))

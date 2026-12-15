@@ -26,6 +26,7 @@
 #define CONFIG_MAX_TOKEN_LEN 64
 #define CONFIG_MAX_PATH_LEN 512
 #define CONFIG_MAX_PATTERN_LIST_LEN 512
+#define MANAGED_GIF_MAX_FPS 30
 #ifndef DEFAULT_COOLERDASH_PLUGIN_DIR
 #define DEFAULT_COOLERDASH_PLUGIN_DIR "/var/lib/coolercontrol/plugins/coolerdash"
 #endif
@@ -104,6 +105,7 @@ typedef struct Config
     uint16_t display_width;
     uint16_t display_height;
     float display_refresh_interval;
+    uint8_t managed_gif_fps;
     uint8_t lcd_brightness;
     uint16_t display_rotation; // Clockwise software rotation, 0..359 degrees
     TtyIcon tty_icon;

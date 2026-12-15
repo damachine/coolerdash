@@ -222,6 +222,13 @@
                 setConfigActionStatus('Wait for the image action to finish before saving.');
                 return;
             }
+            const gifLimit = document.getElementById('managed_gif_fps');
+            if (!gifLimit.validity.valid) {
+                switchTab('tab_display');
+                gifLimit.closest('details').open = true;
+                gifLimit.reportValidity();
+                return;
+            }
             if (!validateSensorSlots()) {
                 setConfigActionStatus('Use a different sensor in each active slot before saving.');
                 switchTab('tab_display');

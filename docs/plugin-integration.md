@@ -19,8 +19,11 @@ the selected layout only needs the background. On the Kraken 2023
 (`1e71:300e`, firmware 2.x), CoolerDash can send composed frames through a local
 CoolerControl 5.1.x or 5.2.x. This works with live overlays and custom layouts.
 CoolerControl continues to handle sensor reads, pump and fan control, and LCD
-transfers. CoolerDash submits one LCD update at a time and waits at least one
-second after completion before sending another. If animation is unavailable
+transfers. Set **GIF Upload Limit** under **Display → Background Image** to
+choose 1–30 FPS (default 1). Limits of 5 FPS and higher are experimental and
+can delay other device updates. CoolerDash submits one LCD update at a time and
+starts the selected interval after each upload completes, so the actual
+frame rate can be lower. If animation is unavailable
 or a frame update fails, CoolerDash shows a still background with live sensor
 overlays.
 

@@ -94,6 +94,8 @@ static void set_display_defaults(Config *config)
 {
     if (config->display_refresh_interval == 0.0f)
         config->display_refresh_interval = 3.50f;
+    if (!config->managed_gif_fps)
+        config->managed_gif_fps = 1;
     if (config->display_rotation >= 360)
         config->display_rotation = 0;
     if (config->display_mode[0] == '\0')
@@ -310,6 +312,10 @@ static void load_display_from_json(json_t *root, Config *config)
         if (val >= 0.2 && val <= 60.0)
             config->display_refresh_interval = (float)val;
     }
+
+    const json_int_t gif_fps = json_integer_value(json_object_get(display, "managed_gif_fps"));
+    if (gif_fps >= 1 && gif_fps <= MANAGED_GIF_MAX_FPS)
+        config->managed_gif_fps = (uint8_t)gif_fps;
 
     json_t *brightness = json_object_get(display, "brightness");
     if (brightness && json_is_integer(brightness))
