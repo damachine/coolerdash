@@ -398,8 +398,7 @@ void restore_native_gif_after_test(void)
         native_gif = NATIVE_GIF_PENDING;
 }
 
-static int try_native_background_gif(const struct Config *config,
-                                      const char *device_uid)
+int background_can_use_native_gif(const Config *config)
 {
     /* CoolerControl fits the GIF to cover the screen and rotates in 90° steps. */
     const Color *background = &config->display_background_color;
@@ -408,16 +407,27 @@ static int try_native_background_gif(const struct Config *config,
         (config->background_image_scale_factor > 0.0f &&
          config->background_image_scale_factor != 1.0f) ||
         config->display_background_overlay_opacity > 0.0f ||
-        background->r || background->g || background->b ||
-        !lcd_allows_native_gif(config))
+        background->r || background->g || background->b)
         return 0;
+    return display_uses_sensor_slots(config) && !display_has_active_sensor_slots(config);
+}
 
+static int try_native_background_gif(const struct Config *config,
+                                      const char *device_uid)
+{
+    if (!background_can_use_native_gif(config) || !lcd_allows_native_gif(config))
+        return 0;
     const char *path = config->paths_image_background;
     if (!image_file_is_supported(path))
         return 0;
     const char *mime_type = image_file_mime_type(path);
     if (!mime_type || strcmp(mime_type, "image/gif") != 0)
         return 0;
+    if (!cc_supports_temporary_lcd(config))
+    {
+        log_message(LOG_WARNING, "Animated background unavailable: temporary LCD updates are not verified for this CoolerControl version");
+        return 0;
+    }
     if (!send_gif_to_lcd(config, path, device_uid))
     {
         if (!cc_is_stopping())

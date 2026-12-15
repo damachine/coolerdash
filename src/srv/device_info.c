@@ -19,6 +19,7 @@ typedef struct
     char lcd_channel[CONFIG_MAX_STRING_LEN];
     char display_shape[32];
     char display_profile[CONFIG_MAX_STRING_LEN];
+    char background_notice[128];
     int screen_width;
     int screen_height;
 } DeviceInfoSnapshot;
@@ -29,8 +30,9 @@ static DeviceInfoSnapshot s_device_info = {0};
 void device_info_update(const Config *config)
 {
     DeviceInfoSnapshot next = {0};
+    cc_safe_strcpy(next.background_notice, sizeof(next.background_notice), stream_background_notice());
     const DisplayProfile *stream_profile = stream_active_profile();
-    if (stream_profile)
+    if (stream_profile && stream_uses_usb())
     {
         next.screen_width = stream_profile->native_width;
         next.screen_height = stream_profile->native_height;
@@ -41,7 +43,7 @@ void device_info_update(const Config *config)
         cc_safe_strcpy(next.display_shape, sizeof(next.display_shape),
                        display_shape_name(stream_profile->shape));
     }
-    else if (!stream_selected() &&
+    else if (!stream_uses_usb() &&
              get_cached_lcd_device_data(config, next.device_uid,
                                    sizeof(next.device_uid), next.device_name,
                                    sizeof(next.device_name),
@@ -87,13 +89,14 @@ size_t device_info_write_json(char *body, size_t body_size)
     (void)pthread_mutex_unlock(&s_device_info_mutex);
 
     json_t *root = json_pack(
-        "{s:s,s:s,s:s,s:s,s:s,s:s,s:i,s:i}",
+        "{s:s,s:s,s:s,s:s,s:s,s:s,s:s,s:i,s:i}",
         "device_uid", snapshot.device_uid,
         "device_name", snapshot.device_name,
         "firmware_version", snapshot.firmware_version,
         "lcd_channel", snapshot.lcd_channel,
         "display_shape", snapshot.display_shape,
         "display_profile", snapshot.display_profile,
+        "background_notice", snapshot.background_notice,
         "screen_width", snapshot.screen_width,
         "screen_height", snapshot.screen_height);
     if (!root)

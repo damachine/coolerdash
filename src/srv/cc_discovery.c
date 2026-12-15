@@ -368,7 +368,8 @@ const json_t *cc_find_lcd_device(const Config *config, const json_t *devices)
  * daemon can confirm that this LCD is released. */
 /* devices must come from a fetch that verified the loopback peer. */
 const DisplayProfile *cc_released_lcd_profile(const Config *config,
-                                             const json_t *devices)
+                                             const json_t *devices,
+                                             char released_uid[CC_UID_SIZE])
 {
     const json_t *device;
     size_t index;
@@ -432,7 +433,13 @@ const DisplayProfile *cc_released_lcd_profile(const Config *config,
     int released = json_is_array(settings);
     json_array_foreach(settings, index, device)
     {
-        if (json_is_object(json_object_get(device, "lcd")))
+        json_t *lcd = json_object_get(device, "lcd");
+        if (!json_is_object(device))
+        {
+            released = 0;
+            break;
+        }
+        if (lcd && !json_is_null(lcd))
         {
             log_message(LOG_WARNING, "GIF with sensors: %s has a saved LCD setting in CoolerControl",
                         match->name);
@@ -441,5 +448,7 @@ const DisplayProfile *cc_released_lcd_profile(const Config *config,
         }
     }
     json_decref(settings);
+    if (released)
+        cc_safe_strcpy(released_uid, CC_UID_SIZE, uid);
     return released ? match : NULL;
 }

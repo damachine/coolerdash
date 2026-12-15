@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MIT */
-#define _POSIX_C_SOURCE 200809L
+#define _GNU_SOURCE
 #include "stream.h"
 
 #include "../device/lcd.h"
@@ -18,10 +18,18 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/* Leave time for the normal one-second poll, but stop if CoolerControl
+ * cannot confirm the handoff within this window. */
+#define LCD_OWNERSHIP_WINDOW_US (3 * G_USEC_PER_SEC)
+#define MANAGED_FRAME_INTERVAL_US G_USEC_PER_SEC
+
 static struct
 {
     Config config;
     const DisplayProfile *profile;
+    int managed;
+    char uid[CC_UID_SIZE];
+    gint64 ownership_until;
     StreamLcd *lcd;
     GdkPixbufAnimationIter *gif;
     cairo_surface_t *background;
@@ -29,6 +37,11 @@ static struct
     cairo_surface_t *ring;
     cairo_surface_t *frame;
     cairo_t *cr;
+    unsigned char *sent_pixels;
+    int frame_sent;
+    unsigned uploads;
+    gint64 upload_total;
+    gint64 upload_max;
     ScalingParams scaling;
     pthread_t sensor_thread;
     int sensor_thread_started;
@@ -40,6 +53,7 @@ static struct
 } animation;
 
 static int selected;
+static const char *background_notice = "";
 static gint64 retry_at;
 static GMutex sensor_lock;
 static GCond sensor_changed;
@@ -145,7 +159,7 @@ static GdkPixbufAnimationIter *open_gif(const char *path)
     return iter;
 }
 
-static int update_gif(void)
+static int update_gif(int *changed)
 {
     GTimeVal now = gif_time();
     if (!gdk_pixbuf_animation_iter_advance(animation.gif, &now) &&
@@ -165,27 +179,62 @@ static int update_gif(void)
     cairo_status_t status = cairo_status(cr);
     cairo_destroy(cr);
     cairo_surface_destroy(image);
+    *changed = 1;
     return status == CAIRO_STATUS_SUCCESS;
 }
 G_GNUC_END_IGNORE_DEPRECATIONS
 
-static void *poll_sensors(void *arg)
+static int64_t check_lcd_ownership(const Config *config, const DisplayProfile **profile,
+                                   char uid[CC_UID_SIZE])
+{
+    const gint64 started = g_get_monotonic_time();
+    json_t *devices = cc_fetch_devices(config, 1);
+    *profile = devices ? cc_released_lcd_profile(config, devices, uid) : NULL;
+    json_decref(devices);
+    return *profile ? started + LCD_OWNERSHIP_WINDOW_US : 0;
+}
+
+static void *poll_stream(void *arg)
 {
     const Config *config = arg;
+    const int needs_sensors = display_needs_sensor_data(config);
     const int uses_slots = display_uses_sensor_slots(config);
     g_mutex_lock(&sensor_lock);
     while (!animation.sensor_stop)
     {
         g_mutex_unlock(&sensor_lock);
+        if (!animation.managed)
+        {
+            const DisplayProfile *profile;
+            char uid[CC_UID_SIZE];
+            const gint64 until = check_lcd_ownership(config, &profile, uid);
+            g_mutex_lock(&sensor_lock);
+            if (animation.sensor_stop)
+                break;
+            if (!until || profile != animation.profile || strcmp(uid, animation.uid) != 0 ||
+                g_get_monotonic_time() >= animation.ownership_until)
+            {
+                animation.ownership_until = 0;
+                break;
+            }
+            animation.ownership_until = until;
+            g_mutex_unlock(&sensor_lock);
+        }
+
         monitor_sensor_data_t sensors = {0};
-        const int success = get_sensor_monitor_data(config, &sensors);
+        const int success = needs_sensors && get_sensor_monitor_data(config, &sensors);
         g_mutex_lock(&sensor_lock);
-        if (success || !uses_slots)
+        if (needs_sensors && (success || !uses_slots))
         {
             if (!success)
                 sensors.sensor_count = 0;
-            animation.sensors = sensors;
-            animation.overlay_dirty = 1;
+            if (sensors.sensor_count != animation.sensors.sensor_count ||
+                memcmp(sensors.sensors, animation.sensors.sensors,
+                       (size_t)sensors.sensor_count * sizeof(sensors.sensors[0])) != 0)
+            {
+                animation.sensors = sensors;
+                animation.overlay_dirty = 1;
+            }
         }
         const gint64 next = g_get_monotonic_time() + G_USEC_PER_SEC;
         while (!animation.sensor_stop &&
@@ -197,7 +246,7 @@ static void *poll_sensors(void *arg)
     return NULL;
 }
 
-static int update_overlay(gint64 now)
+static int update_overlay(gint64 now, int *changed)
 {
     g_mutex_lock(&sensor_lock);
     if (!animation.overlay_dirty && now < animation.next_overlay)
@@ -251,6 +300,7 @@ static int update_overlay(gint64 now)
         success = cairo_status(cr) == CAIRO_STATUS_SUCCESS;
         cairo_destroy(cr);
     }
+    *changed = 1;
     return success;
 }
 
@@ -277,6 +327,11 @@ static void close_animation(void)
         cairo_surface_destroy(animation.overlay);
     if (animation.ring)
         cairo_surface_destroy(animation.ring);
+    if (animation.uploads)
+        log_message(LOG_STATUS, "CoolerControl GIF: %u uploads, mean %.1f ms, max %.1f ms",
+                    animation.uploads, animation.upload_total / (1000.0 * animation.uploads),
+                    animation.upload_max / 1000.0);
+    free(animation.sent_pixels);
     memset(&animation, 0, sizeof(animation));
 }
 
@@ -284,6 +339,7 @@ void stream_stop(void)
 {
     close_animation();
     selected = 0;
+    background_notice = "";
     retry_at = 0;
 }
 
@@ -293,23 +349,55 @@ static gint64 retry_stream_later(void)
     return retry_at;
 }
 
-StreamSource stream_prepare(const Config *config)
+StreamSource stream_prepare(const Config *config, const json_t *lcd)
 {
     StreamSource source = {0};
-    if (!config->paths_image_background[0] ||
-        (display_uses_sensor_slots(config) && !display_needs_sensor_data(config)))
+    if (!config->paths_image_background[0])
         return source;
 
     source.gif = open_gif(config->paths_image_background);
-    if (source.gif)
+    if (!source.gif)
+        return source;
+
+    if (lcd)
     {
-        json_t *devices = cc_fetch_devices(config, 1);
-        if (devices)
-            source.profile = cc_released_lcd_profile(config, devices);
-        json_decref(devices);
-        if (!source.profile)
+        const json_t *info = cc_lcd_info(lcd, NULL);
+        const json_t *gif_supported = json_object_get(info, "gif_supported");
+        if (!json_is_false(gif_supported) && background_can_use_native_gif(config))
+        {
             stream_source_cleanup(&source);
+            return source;
+        }
+
+        /* In the verified CoolerControl versions only the Kraken 2023 with
+         * firmware 2.x reports this GIF refusal. Its static frames use RGB565,
+         * without the older bucket allocation and deletion on every upload. */
+        const char *driver = json_string_value(json_object_get(json_object_get(lcd, "lc_info"),
+                                                               "driver_type"));
+        int width, height;
+        const char *uid = json_string_value(json_object_get(lcd, "uid"));
+        const DisplayProfile *base = resolve_display_profile(0x1e71, 0x300e, NULL, 0, 0);
+        if (base && uid && uid[0] && driver && strcmp(driver, "KrakenZ3") == 0 &&
+            json_is_false(gif_supported) && cc_lcd_dimensions(info, &width, &height) &&
+            width == base->native_width && height == base->native_height &&
+            cc_supports_temporary_lcd(config))
+        {
+            source.profile = base;
+            source.managed = 1;
+            cc_safe_strcpy(source.uid, sizeof(source.uid), uid);
+            return source;
+        }
+        stream_source_cleanup(&source);
+        source.notice = "Animated background unavailable for this LCD or CoolerControl version. Showing a still image.";
+        return source;
     }
+    else if (!display_uses_sensor_slots(config) || display_needs_sensor_data(config))
+    {
+        source.ownership_until = check_lcd_ownership(config, &source.profile, source.uid);
+        if (g_get_monotonic_time() < source.ownership_until)
+            return source;
+    }
+    stream_source_cleanup(&source);
     return source;
 }
 
@@ -322,6 +410,9 @@ void stream_source_cleanup(StreamSource *source)
 
 void stream_start(const Config *config, StreamSource *source)
 {
+    background_notice = source->notice ? source->notice : "";
+    if (background_notice[0])
+        log_message(LOG_WARNING, "%s", background_notice);
     const DisplayProfile *profile = source->profile;
     if (!profile)
         return;
@@ -329,6 +420,9 @@ void stream_start(const Config *config, StreamSource *source)
     selected = 1;
     animation.gif = source->gif;
     animation.profile = profile;
+    animation.managed = source->managed;
+    cc_safe_strcpy(animation.uid, sizeof(animation.uid), source->uid);
+    animation.ownership_until = source->ownership_until;
     *source = (StreamSource){0};
     animation.config = *config;
     animation.config.display_width = profile->native_width;
@@ -347,33 +441,104 @@ void stream_start(const Config *config, StreamSource *source)
         cairo_surface_status(animation.overlay) == CAIRO_STATUS_SUCCESS &&
         (!animation.ring || cairo_surface_status(animation.ring) == CAIRO_STATUS_SUCCESS))
     {
-        animation.lcd = lcd_stream_open(profile);
-        const int needs_sensors = display_needs_sensor_data(config);
-        if (animation.lcd &&
-            (!needs_sensors || pthread_create(&animation.sensor_thread, NULL,
-                                              poll_sensors, &animation.config) == 0))
+        if (animation.managed)
+            animation.sent_pixels = malloc((size_t)cairo_image_surface_get_stride(animation.frame) *
+                                            profile->native_height);
+        else if (g_get_monotonic_time() < animation.ownership_until)
+            animation.lcd = lcd_stream_open(profile);
+        const int needs_polling = !animation.managed || display_needs_sensor_data(config);
+        if ((animation.sent_pixels || animation.lcd) &&
+            (!needs_polling ||
+             pthread_create(&animation.sensor_thread, NULL, poll_stream, &animation.config) == 0))
         {
-            animation.sensor_thread_started = needs_sensors;
+            animation.sensor_thread_started = needs_polling;
             retry_at = 0;
-            log_message(LOG_STATUS, "LCD stream: %s (%s), up to %u fps",
-                        profile->name, display_transport_name(profile->preferred_transport),
-                        profile->stream_fps);
+            log_message(LOG_STATUS, "LCD stream: %s (%s), up to %u fps", profile->name,
+                        animation.managed ? "CoolerControl" :
+                        display_transport_name(profile->preferred_transport),
+                        animation.managed ? 1U : profile->stream_fps);
             return;
         }
     }
     log_message(LOG_ERROR, "LCD stream could not start");
+    if (animation.managed)
+    {
+        stream_stop();
+        background_notice = "Animated background could not start. Showing a still image.";
+        return;
+    }
     close_animation();
     retry_stream_later();
 }
 
 const DisplayProfile *stream_active_profile(void)
 {
-    return animation.lcd ? animation.profile : NULL;
+    return animation.lcd || animation.sent_pixels ? animation.profile : NULL;
 }
 
 int stream_selected(void)
 {
     return selected;
+}
+
+int stream_uses_usb(void)
+{
+    return selected && !animation.managed;
+}
+
+const char *stream_background_notice(void)
+{
+    return background_notice;
+}
+
+void stream_invalidate_frame(void)
+{
+    animation.frame_sent = 0;
+    animation.next_overlay = 0;
+}
+
+static int send_managed_frame(void)
+{
+    cairo_surface_flush(animation.frame);
+    const unsigned char *pixels = cairo_image_surface_get_data(animation.frame);
+    const size_t size = (size_t)cairo_image_surface_get_stride(animation.frame) *
+                        animation.profile->native_height;
+    if (animation.frame_sent && memcmp(animation.sent_pixels, pixels, size) == 0)
+        return 1;
+
+    /* Each request gets its own file so a timeout cannot expose a newer
+     * frame to a delayed request. CoolerControl reads it during the PUT. */
+    char path[] = "/tmp/coolerdash-frame-XXXXXX.png";
+    const int fd = mkstemps(path, 4);
+    if (fd < 0)
+        return 0;
+    int success = close(fd) == 0 &&
+                  cairo_surface_write_to_png(animation.frame, path) == CAIRO_STATUS_SUCCESS;
+    if (success)
+    {
+        const gint64 started = g_get_monotonic_time();
+        success = send_image_to_lcd(&animation.config, path, animation.uid);
+        const gint64 elapsed = g_get_monotonic_time() - started;
+        animation.next_frame = started + elapsed + MANAGED_FRAME_INTERVAL_US;
+        if (success)
+        {
+            animation.uploads++;
+            animation.upload_total += elapsed;
+            animation.upload_max = MAX(animation.upload_max, elapsed);
+            memcpy(animation.sent_pixels, pixels, size);
+            animation.frame_sent = 1;
+        }
+    }
+    unlink(path);
+    return success;
+}
+
+static int lcd_ownership_is_current(void)
+{
+    g_mutex_lock(&sensor_lock);
+    const int current = g_get_monotonic_time() < animation.ownership_until;
+    g_mutex_unlock(&sensor_lock);
+    return current;
 }
 
 int64_t stream_draw(const Config *config)
@@ -387,7 +552,7 @@ int64_t stream_draw(const Config *config)
         if (now < retry_at)
             return retry_at;
 
-        StreamSource source = stream_prepare(config);
+        StreamSource source = stream_prepare(config, NULL);
         if (source.profile && !cc_is_stopping())
             stream_start(config, &source);
         else
@@ -396,13 +561,21 @@ int64_t stream_draw(const Config *config)
         return stream_active_profile() ? g_get_monotonic_time() : retry_at;
     }
 
+    if (!animation.managed && !lcd_ownership_is_current())
+        goto ownership_lost;
+    if (!animation.managed && !lcd_stream_is_present(animation.lcd))
+        goto frame_failed;
     if (now < animation.next_frame)
         return animation.next_frame;
-    animation.next_frame = now +
-        (G_USEC_PER_SEC + profile->stream_fps - 1) / profile->stream_fps;
+    animation.next_frame = now + (animation.managed ? MANAGED_FRAME_INTERVAL_US :
+        (G_USEC_PER_SEC + profile->stream_fps - 1) / profile->stream_fps);
 
-    if (update_gif() && update_overlay(now))
+    int changed = 0;
+    if (update_gif(&changed) && update_overlay(now, &changed))
     {
+        if (!changed && profile->preferred_transport == DISPLAY_TRANSPORT_STREAM_RGB565)
+            return animation.next_frame;
+
         cairo_t *cr = animation.cr;
         const double angle = animation.config.display_rotation * DISPLAY_M_PI / 180.0;
         const double width = animation.config.display_width;
@@ -430,11 +603,27 @@ int64_t stream_draw(const Config *config)
             cairo_paint(cr);
         }
 
+        if (!animation.managed && !lcd_ownership_is_current())
+            goto ownership_lost;
         if (cairo_status(cr) == CAIRO_STATUS_SUCCESS &&
-            lcd_stream_send_frame(animation.lcd, animation.frame))
+            (animation.managed ? send_managed_frame() :
+             lcd_stream_send_frame(animation.lcd, animation.frame)))
             return animation.next_frame;
     }
+frame_failed:
+    if (animation.managed)
+    {
+        stream_stop();
+        background_notice = "Animated background stopped after an LCD update failed. Showing a still image.";
+        log_message(LOG_WARNING, "%s", background_notice);
+        reset_layout_screen_state();
+        return retry_stream_later();
+    }
     log_message(LOG_ERROR, "LCD stream: frame failed, retrying connection");
+    goto reconnect;
+ownership_lost:
+    log_message(LOG_WARNING, "LCD stream: CoolerControl LCD release could not be confirmed");
+reconnect:
     close_animation();
     reset_layout_screen_state();
     return retry_stream_later();

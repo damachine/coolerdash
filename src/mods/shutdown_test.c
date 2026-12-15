@@ -173,7 +173,7 @@ void shutdown_test_process(const Config *config)
     (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
 
     char temporary[64] = {0};
-    const int streaming = stream_selected();
+    const int streaming = stream_uses_usb();
     int success = !streaming &&
                   show_shutdown_image_for_test(config, path, rotation,
                                                temporary, sizeof(temporary));
@@ -202,6 +202,8 @@ void shutdown_test_process(const Config *config)
     (void)pthread_cond_broadcast(&s_shutdown_test.changed);
     (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
     restore_native_gif_after_test();
+    if (success)
+        stream_invalidate_frame();
 }
 
 void shutdown_test_wait_for_render(const struct timespec *deadline)

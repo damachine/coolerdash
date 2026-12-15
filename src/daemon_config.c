@@ -58,10 +58,10 @@ static int prepare_display(const Config *config, PreparedDisplay *display)
     if (!display->devices || !daemon_running())
         return 0;
 
-    display->stream = stream_prepare(config);
+    display->lcd = cc_find_lcd_device(config, display->devices);
+    display->stream = stream_prepare(config, display->lcd);
     if (!daemon_running())
         return 0;
-    display->lcd = cc_find_lcd_device(config, display->devices);
 
     return display->stream.profile || display->lcd;
 }
@@ -80,7 +80,8 @@ static int prepare_activation(const Config *config, const char *config_path,
         return 0;
     /* Direct USB output only reads from CoolerControl. */
     return !pending_token ||
-           ((display->stream.profile || cc_verify_lcd_write_access(config, display->lcd)) &&
+           (((display->stream.profile && !display->stream.managed) ||
+             cc_verify_lcd_write_access(config, display->lcd)) &&
             daemon_running() && commit_plugin_token(config, config_path));
 }
 
@@ -88,14 +89,10 @@ static int activate_display(Config *config, PreparedDisplay *display)
 {
     cc_set_device_cache(display->devices, display->lcd);
     cc_clear_cache_refresh();
-    stream_start(config, &display->stream);
-    if (!stream_selected())
-    {
-        if (!display->lcd)
-            return 0;
+    if (display->lcd)
         update_config_from_device(config);
-    }
-    return 1;
+    stream_start(config, &display->stream);
+    return stream_selected() || display->lcd;
 }
 
 /** @brief Validate a reload before replacing live settings or credentials. */
@@ -137,8 +134,8 @@ void daemon_config_reload(Config *config, const char *config_path,
     *config = next;
     int success = activate_display(config, &display);
     cleanup_prepared_display(&display);
-    if (success && !stream_selected())
-        register_lcd_images(config, 1);
+    if (success && !stream_uses_usb())
+        register_lcd_images(config, !stream_selected());
     device_info_update(config);
     plugin_api_refresh_image_action_key(config_path);
     plugin_api_publish_config(config, 1);

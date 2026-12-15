@@ -5,8 +5,10 @@
 #include <glib.h>
 #include <hidapi.h>
 #include <libusb.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
 
 enum { NZXT_BOOTLOADER_PID = 0x3011, LCD_INTERFACE = 0, LCD_ENDPOINT = 0x02,
        LCD_TIMEOUT_MS = 500, LCD_MAX_PAYLOAD = 1200000 };
@@ -18,7 +20,11 @@ struct StreamLcd
     libusb_device_handle *bulk;
     hid_device *hid;
     uint8_t *payload;
+    uint8_t *last_rgb565;
     size_t capacity;
+    char usb_node[sizeof("/dev/bus/usb/255/255")];
+    struct stat usb_node_info;
+    gint64 next_presence_check;
     int claimed;
     int first_frame_sent;
 };
@@ -36,6 +42,7 @@ void lcd_stream_close(StreamLcd *lcd)
     if (lcd->usb)
         libusb_exit(lcd->usb);
     free(lcd->payload);
+    free(lcd->last_rgb565);
     free(lcd);
 }
 
@@ -64,7 +71,14 @@ static int open_bulk_lcd(StreamLcd *lcd)
         if (descriptor.idProduct == lcd->profile->product_id)
             match = devices[i];
     }
-    int result = match ? libusb_open(match, &lcd->bulk) : LIBUSB_ERROR_NOT_FOUND;
+    int result = LIBUSB_ERROR_NOT_FOUND;
+    if (match)
+    {
+        snprintf(lcd->usb_node, sizeof(lcd->usb_node), "/dev/bus/usb/%03u/%03u",
+                 (unsigned)libusb_get_bus_number(match), (unsigned)libusb_get_device_address(match));
+        if (stat(lcd->usb_node, &lcd->usb_node_info) == 0)
+            result = libusb_open(match, &lcd->bulk);
+    }
     libusb_free_device_list(devices, 1);
     if (result == LIBUSB_SUCCESS)
         result = libusb_claim_interface(lcd->bulk, LCD_INTERFACE);
@@ -93,7 +107,10 @@ StreamLcd *lcd_stream_open(const DisplayProfile *profile)
                         ? (size_t)profile->native_width * profile->native_height * 2
                         : LCD_MAX_PAYLOAD;
     lcd->payload = malloc(lcd->capacity);
-    if (lcd->payload && open_bulk_lcd(lcd))
+    const int raw = profile->preferred_transport == DISPLAY_TRANSPORT_STREAM_RGB565;
+    if (raw)
+        lcd->last_rgb565 = malloc(lcd->capacity);
+    if (lcd->payload && (!raw || lcd->last_rgb565) && open_bulk_lcd(lcd))
     {
         struct hid_device_info *devices =
             hid_enumerate(profile->vendor_id, profile->product_id);
@@ -119,6 +136,23 @@ StreamLcd *lcd_stream_open(const DisplayProfile *profile)
     }
     lcd_stream_close(lcd);
     return NULL;
+}
+
+int lcd_stream_is_present(StreamLcd *lcd)
+{
+    const gint64 now = g_get_monotonic_time();
+    if (now < lcd->next_presence_check)
+        return 1;
+
+    /* A held frame need not touch USB. Still detect removal or a replaced node. */
+    struct stat current;
+    if (stat(lcd->usb_node, &current) != 0 ||
+        current.st_dev != lcd->usb_node_info.st_dev ||
+        current.st_ino != lcd->usb_node_info.st_ino ||
+        current.st_rdev != lcd->usb_node_info.st_rdev)
+        return 0;
+    lcd->next_presence_check = now + G_USEC_PER_SEC;
+    return 1;
 }
 
 static uint16_t rgb565(uint32_t argb)
@@ -281,12 +315,23 @@ int lcd_stream_send_frame(StreamLcd *lcd, cairo_surface_t *frame)
     const int raw = lcd->profile->preferred_transport == DISPLAY_TRANSPORT_STREAM_RGB565;
     const size_t size = raw ? encode_rgb565(frame, lcd->payload)
                             : encode_q565(frame, lcd->payload, lcd->capacity);
-    if (!size || size > LCD_MAX_PAYLOAD || !send_frame(lcd, size))
+    if (!size || size > LCD_MAX_PAYLOAD)
         return 0;
-
+    if (raw && lcd->first_frame_sent && memcmp(lcd->last_rgb565, lcd->payload, size) == 0)
+        return 1;
     /* Kraken 2023 firmware 2.x can need both buffers populated after init. */
-    if (raw && !lcd->first_frame_sent && !send_frame(lcd, size))
+    if (!send_frame(lcd, size) ||
+        (raw && !lcd->first_frame_sent && !send_frame(lcd, size)))
+    {
+        lcd->first_frame_sent = 0;
         return 0;
+    }
+    if (raw)
+    {
+        uint8_t *sent = lcd->payload;
+        lcd->payload = lcd->last_rgb565;
+        lcd->last_rgb565 = sent;
+    }
     lcd->first_frame_sent = 1;
     return 1;
 }

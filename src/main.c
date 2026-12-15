@@ -424,8 +424,8 @@ int main(int argc, char **argv)
 
     if (!daemon_running())
         goto cleanup;
-    if (!stream_selected())
-        register_lcd_images(&config, 1);
+    if (!stream_uses_usb())
+        register_lcd_images(&config, !stream_selected());
 
     if (!daemon_running())
         goto cleanup;

@@ -79,7 +79,11 @@ static long request_device_data(const Config *config, const char *path,
         return 0;
     }
     if (local_only)
+    {
         curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
+        /* A local LCD ownership check must not hold up stream teardown. */
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 1L);
+    }
 
     if (check_write)
     {
@@ -195,4 +199,20 @@ json_t *cc_fetch_devices(const Config *config, int local_only)
         devices = NULL;
     json_decref(root);
     return devices;
+}
+
+int cc_supports_temporary_lcd(const Config *config)
+{
+    http_response response = {0};
+    const long status = request_device_data(config, "/health", &response, 1, 0);
+    json_t *root = status == 200 ? json_loadb(response.data, response.size, 0, NULL) : NULL;
+    cc_cleanup_response_buffer(&response);
+    const char *version = json_string_value(json_object_get(json_object_get(root, "details"),
+                                                           "version"));
+    /* Only these stable series have been verified to preserve saved LCD settings. */
+    const int supported = version &&
+        (strncmp(version, "5.1.", 4) == 0 || strncmp(version, "5.2.", 4) == 0) &&
+        version[4] && version[4 + strspn(version + 4, "0123456789")] == '\0';
+    json_decref(root);
+    return supported;
 }

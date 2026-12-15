@@ -114,6 +114,7 @@ int layout_screen_index(const Config *config, int count);
 
 /** Resume native playback after the shutdown image test. */
 void restore_native_gif_after_test(void);
+int background_can_use_native_gif(const Config *config);
 
 #define DISPLAY_IMAGE_MAX_BYTES (16U * 1024U * 1024U)
 
