@@ -173,13 +173,10 @@ void shutdown_test_process(const Config *config)
     (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
 
     char temporary[64] = {0};
-    const int streaming = stream_uses_usb();
-    int success = !streaming &&
-                  show_shutdown_image_for_test(config, path, rotation,
+    int success = show_shutdown_image_for_test(config, path, rotation,
                                                temporary, sizeof(temporary));
     (void)pthread_mutex_lock(&s_shutdown_test.mutex);
-    s_shutdown_test.result = streaming ? SHUTDOWN_TEST_STREAMING :
-                            success ? SHUTDOWN_TEST_SHOWN : SHUTDOWN_TEST_FAILED;
+    s_shutdown_test.result = success ? SHUTDOWN_TEST_SHOWN : SHUTDOWN_TEST_FAILED;
     (void)pthread_cond_broadcast(&s_shutdown_test.changed);
     (void)pthread_mutex_unlock(&s_shutdown_test.mutex);
 

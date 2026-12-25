@@ -137,17 +137,16 @@ void cc_set_device_cache(const json_t *devices, const json_t *lcd)
                 device_cache.device_name, device_cache.screen_width, device_cache.screen_height,
                 is_circular ? "scaled (circular)" : "unscaled (rectangular)");
     if (profile)
-        log_message(LOG_INFO, "Display profile: %s [%04x:%04x, %s, preferred=%s]",
+        log_message(LOG_INFO, "Display profile: %s [%04x:%04x, %s]",
                     profile->name, profile->vendor_id, profile->product_id,
-                    display_shape_name(profile->shape),
-                    display_transport_name(profile->preferred_transport));
+                    display_shape_name(profile->shape));
     else
         log_message(LOG_INFO, "Display profile: unknown device, using legacy size fallback");
 }
 
 int cc_refresh_device_cache(const Config *config)
 {
-    json_t *devices = cc_fetch_devices(config, 0);
+    json_t *devices = cc_fetch_devices(config);
     if (!devices)
         return 0;
     const json_t *lcd = cc_find_lcd_device(config, devices);
@@ -160,7 +159,7 @@ int cc_refresh_device_cache(const Config *config)
 
 int cc_cached_lcd_is_present(const Config *config)
 {
-    json_t *devices = cc_fetch_devices(config, 0);
+    json_t *devices = cc_fetch_devices(config);
     int found = 0;
     size_t index;
     json_t *device;

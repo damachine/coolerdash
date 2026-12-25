@@ -54,16 +54,19 @@ static int prepare_display(const Config *config, PreparedDisplay *display)
     if (!daemon_running() || !config->access_token[0])
         return 0;
 
-    display->devices = cc_fetch_devices(config, 0);
+    display->devices = cc_fetch_devices(config);
     if (!display->devices || !daemon_running())
         return 0;
 
     display->lcd = cc_find_lcd_device(config, display->devices);
-    display->stream = stream_prepare(config, display->lcd);
-    if (!daemon_running())
+    if (!display->lcd)
+    {
+        log_message(LOG_WARNING, "No LCD available through CoolerControl. Enable a supported LCD channel in CoolerControl.");
         return 0;
+    }
 
-    return display->stream.profile || display->lcd;
+    display->stream = stream_prepare(config, display->lcd);
+    return daemon_running();
 }
 
 static void cleanup_prepared_display(PreparedDisplay *display)
@@ -78,21 +81,17 @@ static int prepare_activation(const Config *config, const char *config_path,
 {
     if (pending_token < 0 || !prepare_display(config, display))
         return 0;
-    /* Direct USB output only reads from CoolerControl. */
     return !pending_token ||
-           (((display->stream.profile && !display->stream.managed) ||
-             cc_verify_lcd_write_access(config, display->lcd)) &&
+           (cc_verify_lcd_write_access(config, display->lcd) &&
             daemon_running() && commit_plugin_token(config, config_path));
 }
 
-static int activate_display(Config *config, PreparedDisplay *display)
+static void activate_display(Config *config, PreparedDisplay *display)
 {
     cc_set_device_cache(display->devices, display->lcd);
     cc_clear_cache_refresh();
-    if (display->lcd)
-        update_config_from_device(config);
+    update_config_from_device(config);
     stream_start(config, &display->stream);
-    return stream_selected() || display->lcd;
 }
 
 /** @brief Validate a reload before replacing live settings or credentials. */
@@ -132,18 +131,14 @@ void daemon_config_reload(Config *config, const char *config_path,
 
     reset_display_state();
     *config = next;
-    int success = activate_display(config, &display);
+    activate_display(config, &display);
     cleanup_prepared_display(&display);
-    if (success && !stream_uses_usb())
-        register_lcd_images(config, !stream_selected());
+    register_lcd_images(config, !stream_selected());
     device_info_update(config);
     plugin_api_refresh_image_action_key(config_path);
     plugin_api_publish_config(config, 1);
 
-    if (success)
-        log_message(LOG_STATUS, "Configuration reloaded successfully");
-    else
-        log_message(LOG_ERROR, "Config reload: released LCD could not be opened");
+    log_message(LOG_STATUS, "Configuration reloaded successfully");
 }
 
 /** @brief Verify the selected credential before activating it. */
@@ -159,8 +154,9 @@ int daemon_config_start(Config *config, const char *config_path, int pending_tok
         ready = prepare_display(config, &display);
     }
 
-    int success = ready && daemon_running() && init_coolercontrol_session(config) &&
-                  activate_display(config, &display);
+    int success = ready && daemon_running() && init_coolercontrol_session(config);
+    if (success)
+        activate_display(config, &display);
     cleanup_prepared_display(&display);
     if (!success && daemon_running())
     {

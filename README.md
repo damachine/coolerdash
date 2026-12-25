@@ -28,7 +28,7 @@ The Kraken 2023 Elite is [partially supported](docs/devices.md) due to [liquidct
 - Build LCD layouts with drag-and-drop widgets, save them in the Layout Bank, and share them as JSON files.
 - Adjust the layout and sensor values in the CoolerDash interface inside CoolerControl.
 - Play GIFs through CoolerControl on compatible LCDs with all sensor slots
-  disabled. Supported Kraken models also provide
+  disabled. The Kraken 2023 with firmware 2.x also supports
   [GIF backgrounds with live sensors](docs/plugin-integration.md#animated-gif-backgrounds)
   in all display modes.
 
@@ -133,10 +133,8 @@ coolerdash --hardware-report /custom/config.json
 ```
 
 The report omits access tokens, serial numbers, raw device UIDs, host/user names,
-IP addresses, and personal paths. It includes sanitized CoolerControl and
-liquidctl metadata plus matching USB device, interface, and endpoint
-descriptors. These descriptors identify available HID/bulk paths but do not
-capture USB traffic or reveal an unknown pixel protocol.
+IP addresses, and personal paths. The report gets device, driver, and LCD
+capability information from the CoolerControl API.
 </details>
 
 ## Advanced Usage
@@ -209,17 +207,7 @@ If you see errors like "conflicting files" or "manual installation detected" dur
 sudo make uninstall
 ```
 
-### Check CoolerControl devices is detected
-
-```bash
-liquidctl --version
-# Expected: liquidctl v1.15.0 (or newer)
-```
-
-```bash
-liquidctl --list
-# Expected: Device #0: NZXT Kraken 2023
-```
+### Check whether CoolerControl detects the device
 
   ```bash
   curl http://localhost:11987/devices | jq

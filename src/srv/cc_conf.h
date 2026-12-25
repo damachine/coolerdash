@@ -65,8 +65,8 @@ json_t *cc_fetch_lcd_setting(const struct Config *config, const char *uid, const
 int lcd_allows_native_gif(const struct Config *config);
 int cc_supports_temporary_lcd(const struct Config *config);
 
-/** @brief Fetch a device list using the candidate config and optionally require a loopback peer. */
-json_t *cc_fetch_devices(const struct Config *config, int local_only);
+/** @brief Fetch a device list using the candidate config. */
+json_t *cc_fetch_devices(const struct Config *config);
 
 /** @brief Select an LCD from a fetched list without changing the live cache. */
 const json_t *cc_find_lcd_device(const struct Config *config, const json_t *devices);
@@ -74,11 +74,6 @@ const json_t *cc_lcd_info(const json_t *device, const char **channel);
 int cc_lcd_dimensions(const json_t *lcd, int *width, int *height);
 
 void cc_set_device_cache(const json_t *devices, const json_t *lcd);
-
-/** @brief Return the released LCD profile and copy its UID on success. */
-const DisplayProfile *cc_released_lcd_profile(const struct Config *config,
-                                             const json_t *devices,
-                                             char uid[CC_UID_SIZE]);
 
 int cc_refresh_device_cache(const struct Config *config);
 int cc_cached_lcd_is_present(const struct Config *config);

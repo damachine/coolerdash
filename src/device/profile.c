@@ -15,28 +15,23 @@
 
 /*
  * Geometry is deliberately conservative: only verified native resolutions and
- * shapes live here. Stream rates limit CoolerDash's USB traffic.
+ * shapes live here.
  */
 static const DisplayProfile display_profiles[] = {
     {"NZXT Kraken Z series", NZXT_VENDOR_ID, 0x3008, 320, 320,
      DISPLAY_SHAPE_CIRCULAR, 1.0, 0.5, 0.5,
-     DISPLAY_TRANSPORT_IMAGE_UPLOAD, 0x00, 0,
      "kraken z", NULL, NULL},
     {"NZXT Kraken 2023 Elite", NZXT_VENDOR_ID, 0x300c, 640, 640,
      DISPLAY_SHAPE_CIRCULAR, 1.0, 0.5, 0.5,
-     DISPLAY_TRANSPORT_IMAGE_UPLOAD, 0x00, 0,
      "kraken", "2023", "elite"},
     {"NZXT Kraken 2023", NZXT_VENDOR_ID, 0x300e, 240, 240,
      DISPLAY_SHAPE_RECTANGULAR, 1.0, 0.5, 0.5,
-     DISPLAY_TRANSPORT_STREAM_RGB565, 2, 5,
      "kraken", "2023", NULL},
     {"NZXT Kraken Elite (2024)", NZXT_VENDOR_ID, 0x3012, 640, 640,
      DISPLAY_SHAPE_CIRCULAR, 1.0, 0.5, 0.5,
-     DISPLAY_TRANSPORT_STREAM_Q565, 0, 12,
      "kraken", "2024", "elite"},
     {"NZXT Kraken Plus (2025)", NZXT_VENDOR_ID, 0x3014, 240, 240,
      DISPLAY_SHAPE_RECTANGULAR, 1.0, 0.5, 0.5,
-     DISPLAY_TRANSPORT_IMAGE_UPLOAD, 0x00, 0,
      "kraken", "plus", NULL},
 };
 
@@ -77,18 +72,13 @@ static const DisplayProfile *match_profile_name(const char *device_name,
     for (size_t i = 0; i < count; i++)
     {
         const DisplayProfile *profile = &display_profiles[i];
-        if (((width == 0 && height == 0) || dimensions_match(profile, width, height)) &&
+        if (dimensions_match(profile, width, height) &&
             contains_token_ci(device_name, profile->match_token_1) &&
             contains_token_ci(device_name, profile->match_token_2) &&
             contains_token_ci(device_name, profile->match_token_3))
             return profile;
     }
     return NULL;
-}
-
-const DisplayProfile *identify_display_profile(const char *device_name)
-{
-    return match_profile_name(device_name, 0, 0);
 }
 
 const DisplayProfile *resolve_display_profile(uint16_t vendor_id,
@@ -154,18 +144,5 @@ const char *display_shape_name(DisplayShape shape)
         return "rounded-square";
     default:
         return "unknown";
-    }
-}
-
-const char *display_transport_name(DisplayTransport transport)
-{
-    switch (transport)
-    {
-    case DISPLAY_TRANSPORT_STREAM_RGB565:
-        return "stream-rgb565";
-    case DISPLAY_TRANSPORT_STREAM_Q565:
-        return "stream-q565";
-    default:
-        return "image-upload";
     }
 }

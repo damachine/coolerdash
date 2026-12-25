@@ -234,11 +234,6 @@ static char *queue_shutdown_test_json(const char *body, size_t length,
     }
     if (!connection->is_running() || result == SHUTDOWN_TEST_UNAVAILABLE)
         return NULL;
-    if (result == SHUTDOWN_TEST_STREAMING)
-    {
-        *http_status = 409;
-        return strdup("{\"error\":\"The shutdown image test is unavailable during direct LCD streaming\"}");
-    }
     int success = result == SHUTDOWN_TEST_SHOWN;
     *http_status = success ? 200 : 502;
     return strdup(success ? "{\"shown\":true}" :

@@ -23,35 +23,14 @@ transfers. Set **GIF Upload Limit** under **Display → Background Image** to
 choose 1–30 FPS (default 1). Limits of 5 FPS and higher are experimental and
 can delay other device updates. CoolerDash submits one LCD update at a time and
 starts the selected interval after each upload completes, so the actual
-frame rate can be lower. If animation is unavailable
-or a frame update fails, CoolerDash shows a still background with live sensor
-overlays.
+frame rate can be lower. The stream accepts a GIF up to 16 MiB with a canvas
+up to 2048×2048 and a 64 MiB decoded frame budget. Sensor polling runs
+independently at most once per second.
 
-The existing direct USB path is available on these displays when the LCD
-channel has already been released in CoolerControl:
-
-| Device | Direct stream | Frame rate limit |
-|---|---|---|
-| Kraken Elite V2 (`1e71:3012`) | Q565 at 640 × 640 | 12 fps |
-| Kraken Base (2023, `1e71:300e`) with firmware 2.x | RGB565 at 240 × 240 | 5 fps |
-
-For direct LCD access, connect to the local CoolerControl daemon. Reset the LCD
-setting and disable that LCD channel. Keep the cooler enabled so CoolerControl
-can read sensors and manage the pump and fans. The unprivileged plugin account
-needs access to the LCD's USB and hidraw nodes. Stop the CoolerDash stream before
-re-enabling the LCD channel or using another LCD controller. The USB claim covers
-the bulk interface, and the HID interface is shared with CoolerControl for
-device monitoring and cooling control.
-
-The stream accepts a GIF up to 16 MiB with a canvas up to 2048×2048 and a
-64 MiB decoded frame budget. CoolerDash polls sensors at most once per second.
-CoolerDash checks the same device's LCD release while streaming and closes
-the USB session if CoolerControl withdraws or cannot confirm the release.
-It also checks for device removal while an RGB565 frame stays on screen.
-Unchanged RGB565 frames are skipped after the first frame has primed both
-buffers. After a failure CoolerDash waits five seconds and checks ownership
-again before reopening the stream. The CoolerControl shutdown image test
-requires an enabled LCD channel.
+If animation is unavailable or a frame update fails, CoolerDash shows a still
+background with live sensor overlays. This includes GIFs with live overlays on
+the Kraken Elite (2024). An enabled CoolerControl LCD channel is required for
+display output and the shutdown image test.
 
 ## Shutdown Image
 

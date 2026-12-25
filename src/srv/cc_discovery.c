@@ -6,13 +6,12 @@
  *    This software is provided "as is", without warranty of any kind...
  */
 
-/* CoolerControl LCD discovery and direct USB ownership checks. */
+/* CoolerControl LCD discovery. */
 
 #define _POSIX_C_SOURCE 200112L
 
 #include <ctype.h>
 #include <inttypes.h>
-#include <stdlib.h>
 #include <string.h>
 #include "cc_device_internal.h"
 #include "cc_main.h"
@@ -362,93 +361,4 @@ const json_t *cc_find_lcd_device(const Config *config, const json_t *devices)
     }
 
     return best_dev;
-}
-
-/* The USB transport verifies the local VID:PID. Only the local CoolerControl
- * daemon can confirm that this LCD is released. */
-/* devices must come from a fetch that verified the loopback peer. */
-const DisplayProfile *cc_released_lcd_profile(const Config *config,
-                                             const json_t *devices,
-                                             char released_uid[CC_UID_SIZE])
-{
-    const json_t *device;
-    size_t index;
-    char uid[CC_UID_SIZE] = {0};
-    const DisplayProfile *match = NULL;
-    json_array_foreach(devices, index, device)
-    {
-        const char *name = json_string_value(json_object_get(device, "name"));
-        const char *type = extract_device_type_from_json(device);
-        const DisplayProfile *profile = identify_display_profile(name);
-        if (!profile || !profile->stream_fps ||
-            !type || strcmp(type, "Liquidctl") != 0)
-            continue;
-
-        const char *id = json_string_value(json_object_get(device, "uid"));
-        /* A released LCD has no channel dimensions in CoolerControl. */
-        if (score_lcd_candidate(config, id, name, type,
-                                profile->native_width, profile->native_height) < 0)
-        {
-            log_message(LOG_INFO, "Skipping filtered USB LCD candidate: %s", name);
-            continue;
-        }
-
-        const json_t *info = json_object_get(device, "info");
-        const json_t *channels = json_object_get(info, "channels");
-        if (match || !json_is_object(channels) || !id || strlen(id) != 64 ||
-            strspn(id, "0123456789abcdefABCDEF") != 64)
-        {
-            match = NULL;
-            break;
-        }
-        if (json_object_get(channels, "lcd") ||
-            json_object_get(channels, "display") ||
-            json_object_get(channels, "screen"))
-        {
-            log_message(LOG_WARNING, "GIF with sensors: %s LCD channel is enabled in CoolerControl",
-                        profile->name);
-            break;
-        }
-        if (profile->stream_firmware_major)
-        {
-            char firmware[CC_FIRMWARE_SIZE] = {0};
-            cc_lcd_firmware(device, firmware, sizeof(firmware));
-            const size_t major_digits = strspn(firmware, "0123456789");
-            if (major_digits == 0 || firmware[major_digits] != '.' ||
-                strtoul(firmware, NULL, 10) != profile->stream_firmware_major ||
-                !isdigit((unsigned char)firmware[major_digits + 1]))
-            {
-                log_message(LOG_WARNING, "GIF with sensors: %s requires confirmed firmware %u.x",
-                            profile->name, profile->stream_firmware_major);
-                break;
-            }
-        }
-        cc_safe_strcpy(uid, sizeof(uid), id);
-        match = profile;
-    }
-    if (!match)
-        return NULL;
-
-    json_t *settings = cc_fetch_device_settings(config, uid, 1);
-    int released = json_is_array(settings);
-    json_array_foreach(settings, index, device)
-    {
-        json_t *lcd = json_object_get(device, "lcd");
-        if (!json_is_object(device))
-        {
-            released = 0;
-            break;
-        }
-        if (lcd && !json_is_null(lcd))
-        {
-            log_message(LOG_WARNING, "GIF with sensors: %s has a saved LCD setting in CoolerControl",
-                        match->name);
-            released = 0;
-            break;
-        }
-    }
-    json_decref(settings);
-    if (released)
-        cc_safe_strcpy(released_uid, CC_UID_SIZE, uid);
-    return released ? match : NULL;
 }

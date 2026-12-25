@@ -165,20 +165,15 @@ static int run_daemon(Config *config, const char *config_path,
             break;
         if (stream_selected())
         {
-            const int was_active = stream_active_profile() != NULL;
-            const int64_t deadline_us = stream_draw(config);
-            if (was_active != (stream_active_profile() != NULL))
+            const int64_t deadline_us = stream_draw();
+            if (!stream_selected())
                 device_info_update(config);
-            if (deadline_us)
-            {
-                next_time.tv_sec = deadline_us / 1000000;
-                next_time.tv_nsec = (deadline_us % 1000000) * 1000;
-                shutdown_test_wait_for_render(&next_time);
-                continue;
-            }
+            next_time.tv_sec = deadline_us / 1000000;
+            next_time.tv_nsec = (deadline_us % 1000000) * 1000;
+            shutdown_test_wait_for_render(&next_time);
+            continue;
         }
-        else
-            draw_display_image(config);
+        draw_display_image(config);
 
         next_time.tv_sec += interval.tv_sec;
         next_time.tv_nsec += interval.tv_nsec;
@@ -424,8 +419,7 @@ int main(int argc, char **argv)
 
     if (!daemon_running())
         goto cleanup;
-    if (!stream_uses_usb())
-        register_lcd_images(&config, !stream_selected());
+    register_lcd_images(&config, !stream_selected());
 
     if (!daemon_running())
         goto cleanup;
@@ -433,7 +427,7 @@ int main(int argc, char **argv)
     // before CoolerControl tries to restore a saved image path.
     if (stream_selected())
     {
-        stream_draw(&config);
+        stream_draw();
         device_info_update(&config);
     }
     else

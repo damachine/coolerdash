@@ -31,20 +31,7 @@ void device_info_update(const Config *config)
 {
     DeviceInfoSnapshot next = {0};
     cc_safe_strcpy(next.background_notice, sizeof(next.background_notice), stream_background_notice());
-    const DisplayProfile *stream_profile = stream_active_profile();
-    if (stream_profile && stream_uses_usb())
-    {
-        next.screen_width = stream_profile->native_width;
-        next.screen_height = stream_profile->native_height;
-        cc_safe_strcpy(next.device_name, sizeof(next.device_name),
-                       stream_profile->name);
-        cc_safe_strcpy(next.display_profile, sizeof(next.display_profile),
-                       stream_profile->name);
-        cc_safe_strcpy(next.display_shape, sizeof(next.display_shape),
-                       display_shape_name(stream_profile->shape));
-    }
-    else if (!stream_uses_usb() &&
-             get_cached_lcd_device_data(config, next.device_uid,
+    if (get_cached_lcd_device_data(config, next.device_uid,
                                    sizeof(next.device_uid), next.device_name,
                                    sizeof(next.device_name),
                                    &next.screen_width, &next.screen_height))

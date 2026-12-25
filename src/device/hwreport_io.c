@@ -10,25 +10,17 @@
 
 #include <ctype.h>
 #include <curl/curl.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <signal.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/wait.h>
-#include <time.h>
-#include <unistd.h>
 
 #include "../srv/cc_http.h"
 #include "hwreport_internal.h"
 
-#define REPORT_COMMAND_LIMIT (1024U * 1024U)
+#define REPORT_BUFFER_LIMIT (1024U * 1024U)
 
 #define REPORT_HTTP_TIMEOUT 10L
-#define REPORT_COMMAND_TIMEOUT_MS 5000
 
 int report_buffer_init(ReportBuffer *buffer, size_t capacity)
 {
@@ -57,7 +49,7 @@ void report_buffer_free(ReportBuffer *buffer)
 
 static int buffer_reserve(ReportBuffer *buffer, size_t required)
 {
-    if (!buffer || required > REPORT_COMMAND_LIMIT + 1)
+    if (!buffer || required > REPORT_BUFFER_LIMIT + 1)
         return 0;
     if (required <= buffer->capacity)
         return 1;
@@ -65,9 +57,9 @@ static int buffer_reserve(ReportBuffer *buffer, size_t required)
     size_t capacity = buffer->capacity;
     while (capacity < required)
     {
-        if (capacity >= REPORT_COMMAND_LIMIT / 2)
+        if (capacity >= REPORT_BUFFER_LIMIT / 2)
         {
-            capacity = REPORT_COMMAND_LIMIT + 1;
+            capacity = REPORT_BUFFER_LIMIT + 1;
             break;
         }
         capacity *= 2;
@@ -85,7 +77,7 @@ int report_buffer_append(ReportBuffer *buffer, const char *text, size_t length)
 {
     if (!buffer || !text || length == 0)
         return 1;
-    if (length > REPORT_COMMAND_LIMIT - buffer->size ||
+    if (length > REPORT_BUFFER_LIMIT - buffer->size ||
         !buffer_reserve(buffer, buffer->size + length + 1))
         return 0;
 
@@ -196,92 +188,6 @@ json_t *report_get_json_endpoint(ReportContext *context, const char *path,
         return NULL;
     }
     return root;
-}
-
-int report_run_command(char *const argv[], ReportBuffer *output,
-                       int *exit_status)
-{
-    int pipefd[2];
-    if (pipe(pipefd) != 0)
-        return 0;
-
-    pid_t pid = fork();
-    if (pid < 0)
-    {
-        close(pipefd[0]);
-        close(pipefd[1]);
-        return 0;
-    }
-
-    if (pid == 0)
-    {
-        close(pipefd[0]);
-        dup2(pipefd[1], STDOUT_FILENO);
-        dup2(pipefd[1], STDERR_FILENO);
-        close(pipefd[1]);
-        setenv("LANG", "C", 1);
-        execvp(argv[0], argv);
-        _exit(127);
-    }
-
-    close(pipefd[1]);
-    struct pollfd descriptor = {.fd = pipefd[0], .events = POLLIN};
-    struct timespec start, now;
-    int child_done = 0;
-    int status = 0;
-    if (fcntl(pipefd[0], F_SETFL, O_NONBLOCK) == 0 &&
-        clock_gettime(CLOCK_MONOTONIC, &start) == 0)
-    {
-        while ((!child_done || descriptor.fd >= 0) &&
-               clock_gettime(CLOCK_MONOTONIC, &now) == 0)
-        {
-            long remaining = REPORT_COMMAND_TIMEOUT_MS -
-                ((now.tv_sec - start.tv_sec) * 1000 +
-                 (now.tv_nsec - start.tv_nsec) / 1000000);
-            if (remaining <= 0)
-                break;
-
-            int ready = poll(&descriptor, 1, remaining < 100 ? (int)remaining : 100);
-            if (ready > 0)
-            {
-                char chunk[4096];
-                ssize_t count = read(pipefd[0], chunk, sizeof(chunk));
-                if (count > 0 && !report_buffer_append(output, chunk, (size_t)count))
-                    break;
-                if (count == 0)
-                    descriptor.fd = -1;
-                if (count < 0 && errno != EINTR && errno != EAGAIN)
-                    break;
-            }
-            else if ((ready < 0 && errno != EINTR) || child_done)
-                break;
-
-            if (!child_done)
-            {
-                pid_t waited = waitpid(pid, &status, WNOHANG);
-                if (waited < 0 && errno != EINTR)
-                {
-                    close(pipefd[0]);
-                    return 0;
-                }
-                child_done = waited == pid;
-            }
-        }
-    }
-
-    close(pipefd[0]);
-    if (!child_done)
-    {
-        kill(pid, SIGKILL);
-        while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
-        {
-        }
-    }
-
-    if (exit_status)
-        *exit_status = child_done && descriptor.fd < 0 && WIFEXITED(status)
-            ? WEXITSTATUS(status) : 124;
-    return 1;
 }
 
 void report_trim_line(char *value)

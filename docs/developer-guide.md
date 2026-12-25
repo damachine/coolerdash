@@ -8,18 +8,18 @@ Repository: https://github.com/damachine/coolerdash
 
 ## Architecture
 
-CoolerControl starts the daemon. The daemon loads the configuration, prepares the selected display, and starts the local HTTP endpoint for the plugin UI. The render loop polls sensors and sends PNG frames through CoolerControl or streams directly to a released USB LCD.
+CoolerControl starts the daemon. The daemon loads the configuration, prepares the selected display, and starts the local HTTP endpoint for the plugin UI. CoolerDash reads sensors and sends LCD images through the CoolerControl API.
 
-The daemon thread owns live configuration and the LCD session. The USB sensor worker receives a configuration snapshot. The HTTP thread reads published state and queues LCD test requests for the daemon thread.
+The daemon thread owns live configuration and LCD updates. The GIF sensor worker receives a configuration snapshot. The HTTP thread reads published state and queues LCD test requests for the daemon thread.
 
 | Area | Source and responsibility |
 |------|---------------------------|
 | Daemon | `main.c` schedules rendering. `daemon_config.c` prepares and applies configuration changes. `daemon_process.c` owns signals and the instance lock. |
 | Configuration | `device/config.c` loads display settings. `config_style.c` handles layout, color, and font options. `config_sensors.c` handles sensor settings and legacy keys. `config_storage.c` handles files and credentials. |
-| CoolerControl client | `srv/cc_device_api.c` fetches devices and LCD settings. `cc_discovery.c` selects an LCD and checks USB ownership. `cc_conf.c` owns the device cache. |
+| CoolerControl client | `srv/cc_device_api.c` fetches devices and LCD settings. `cc_discovery.c` selects an LCD. `cc_conf.c` owns the device cache. |
 | Requests | `srv/cc_http.c` handles response buffers and request cancellation. `cc_main.c` owns the active LCD session. `cc_sensor.c` polls readings, and `cc_sensor_slots.c` resolves sensor selections. |
 | HTTP plugin endpoint | `srv/plugin_http.c` handles connections. `plugin_api.c` routes requests. `device_info.c` publishes display details. |
-| Rendering and output | `mods/display.c` dispatches display modes. The renderer shares widgets and drawing helpers. `mods/stream.c` and `device/lcd.c` handle direct USB output. |
+| Rendering and output | `mods/display.c` dispatches display modes. The renderer shares widgets and drawing helpers. `mods/stream.c` composes and uploads animated frames through CoolerControl. |
 | Hardware report | `device/hwreport.c` assembles the report. The other `hwreport_*.c` files collect data, redact it, write the report, and run the optional LCD test. |
 
 ## Plugin UI
@@ -44,12 +44,12 @@ Compiler flags:
 ```makefile
 CFLAGS ?= -Wall -Wextra -O2
 CFLAGS += -std=c99 -pthread
-PKG_DEPS = cairo fontconfig gdk-pixbuf-2.0 jansson libcurl libusb-1.0 hidapi-hidraw
+PKG_DEPS = cairo fontconfig gdk-pixbuf-2.0 jansson libcurl
 CPPFLAGS += $(shell pkg-config --cflags $(PKG_DEPS))
 LDLIBS = $(shell pkg-config --libs $(PKG_DEPS)) -lm -pthread
 ```
 
-Dependencies: `cairo`, `coolercontrold`, `fontconfig`, `gdk-pixbuf`, `jansson`, `libcurl`, `libusb`, `hidapi`, `glibc`, `ttf-roboto`
+Dependencies: `cairo`, `coolercontrold`, `fontconfig`, `gdk-pixbuf`, `jansson`, `libcurl`, `glibc`, `ttf-roboto`
 
 ---
 

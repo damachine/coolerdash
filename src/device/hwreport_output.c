@@ -70,8 +70,6 @@ char *report_render_markdown(const json_t *root)
     const json_t *health = json_object_get(coolercontrol, "health");
     const json_t *details = json_object_get(health, "details");
     const json_t *devices = json_object_get(coolercontrol, "devices");
-    const json_t *liquidctl = json_object_get(root, "liquidctl");
-    const json_t *usb = json_object_get(root, "usb_devices");
     const json_t *test = json_object_get(root, "lcd_test");
     const json_t *collection = json_object_get(root, "collection");
     const json_t *warnings = json_object_get(collection, "warnings");
@@ -82,15 +80,13 @@ char *report_render_markdown(const json_t *root)
                   "- CoolerDash: %s\n"
                   "- Distribution: %s\n"
                   "- Kernel: %s (%s)\n"
-                  "- CoolerControl: %s\n"
-                  "- liquidctl: %s\n\n",
+                  "- CoolerControl: %s\n\n",
                   json_object_string(root, "generated_at", "unknown"),
                   json_object_string(root, "coolerdash_version", "unknown"),
                   json_object_string(system, "distribution", "unknown"),
                   json_object_string(system, "kernel", "unknown"),
                   json_object_string(system, "architecture", "unknown"),
-                  json_object_string(details, "version", "unavailable"),
-                  json_object_string(liquidctl, "version", "unavailable"));
+                  json_object_string(details, "version", "unavailable"));
 
     append_format(&markdown, "## Detected LCD devices\n\n");
     if (!json_is_array(devices) || json_array_size(devices) == 0)
@@ -139,37 +135,6 @@ char *report_render_markdown(const json_t *root)
                 json_object_string(driver, "name", "unknown"),
                 json_object_string(driver, "version", ""),
                 dimensions);
-        }
-        append_format(&markdown, "\n");
-    }
-
-    append_format(&markdown, "## USB matches\n\n");
-    if (!json_is_array(usb) || json_array_size(usb) == 0)
-    {
-        append_format(&markdown, "No matching USB descriptor was collected.\n\n");
-    }
-    else
-    {
-        append_format(&markdown,
-                      "| VID:PID | Match | Manufacturer | Product | Release | USB | Interfaces |\n"
-                      "|---|---|---|---|---|---|---|\n");
-        size_t index;
-        json_t *device;
-        json_array_foreach(usb, index, device)
-        {
-            const json_t *interfaces = json_object_get(device, "interfaces");
-            size_t interface_count = json_is_array(interfaces)
-                                         ? json_array_size(interfaces)
-                                         : 0;
-            append_format(
-                &markdown, "| %s | %s | %s | %s | %s | %s Mbps | %zu |\n",
-                json_object_string(device, "vid_pid", "unknown"),
-                json_object_string(device, "matched_by", "unknown"),
-                json_object_string(device, "manufacturer", "unknown"),
-                json_object_string(device, "product", "unknown"),
-                json_object_string(device, "release", "unknown"),
-                json_object_string(device, "speed_mbps", "unknown"),
-                interface_count);
         }
         append_format(&markdown, "\n");
     }

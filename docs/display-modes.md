@@ -211,7 +211,7 @@ src/mods/
 ├── ring.c/h          # Widget rings and sensor rings at the display edge
 ├── rings.c/h         # Circle (Rings) mode
 ├── split.c/h         # Split mode
-├── stream.c/h        # USB streaming and GIF frames
+├── stream.c/h        # GIF frame streaming through CoolerControl
 ├── text.c/h          # Label and sensor value typography
 └── tty.c/h           # TTY mode dashboard
 ```

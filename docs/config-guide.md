@@ -55,6 +55,10 @@ With a nonzero orientation, CoolerDash uploads a rotated PNG copy of the shutdow
 For a background-only display using native GIF playback, CoolerDash checks whether
 the LCD is still available and resends the GIF after a detected disconnect.
 
+If you previously disabled the LCD channel in CoolerControl for direct USB
+streaming, re-enable it in CoolerControl. Older CoolerDash configurations
+still load, and LCD output always uses the CoolerControl API.
+
 ---
 
 ## Display

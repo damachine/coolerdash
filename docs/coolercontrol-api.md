@@ -6,7 +6,7 @@
 |--------|------|---------|
 | cc_main | `src/srv/cc_main.c/h` | Session management, auth, LCD upload |
 | cc_conf | `src/srv/cc_conf.c/h` | Device cache and geometry |
-| cc_device_api and cc_discovery | `src/srv/cc_device_api.c` and `src/srv/cc_discovery.c` | Device requests, selection, and USB ownership |
+| cc_device_api and cc_discovery | `src/srv/cc_device_api.c` and `src/srv/cc_discovery.c` | Device requests and LCD selection |
 | cc_http | `src/srv/cc_http.c/h` | Response buffers and request cancellation |
 | cc_sensor | `src/srv/cc_sensor.c/h` | Temperature retrieval |
 
@@ -86,11 +86,11 @@ CoolerDash rotates the generated image before this request. It always sends
 
 With all sensor slots disabled, CoolerDash can upload a complete GIF as
 multipart form data with `mode=image` and `images[]`. Native playback uses
-CoolerControl's cover fit and 90° rotation steps. When a supported device's
-LCD is released in CoolerControl, CoolerDash reads live sensor values from
-`/status` and streams the composed frames in the format selected by the
-device profile. The standard CoolerControl upload uses the GIF's first frame
-when showing live sensor values.
+CoolerControl's cover fit and 90° rotation steps. On supported setups,
+CoolerDash composes GIF frames with live data from `/status` and sends
+individual PNGs using the LCD settings endpoint with `log=false`. When frame
+streaming is unavailable, the standard upload uses a still background with
+live sensor values. See [Animated GIF Backgrounds](plugin-integration.md#animated-gif-backgrounds).
 
 ### Shutdown Image (CC4)
 

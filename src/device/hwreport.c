@@ -194,10 +194,6 @@ int run_hardware_report(const Config *config,
         json_object_set_new(coolercontrol, "devices", json_array());
     }
 
-    json_object_set_new(root, "liquidctl",
-                        report_collect_liquidctl(&context));
-    json_object_set_new(root, "usb_devices",
-                        report_collect_usb_devices(&context));
     json_object_set_new(coolercontrol, "filtered_logs",
                         report_collect_filtered_logs(&context));
     json_object_set_new(root, "coolercontrol", coolercontrol);

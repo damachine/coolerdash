@@ -81,7 +81,6 @@ static long request_device_data(const Config *config, const char *path,
     if (local_only)
     {
         curl_easy_setopt(curl, CURLOPT_NOPROXY, "*");
-        /* A local LCD ownership check must not hold up stream teardown. */
         curl_easy_setopt(curl, CURLOPT_TIMEOUT, 1L);
     }
 
@@ -114,7 +113,7 @@ static long request_device_data(const Config *config, const char *path,
     return result == CURLE_OK && peer_allowed ? status : 0;
 }
 
-json_t *cc_fetch_device_settings(const Config *config, const char *uid, int local_only)
+static json_t *fetch_device_settings(const Config *config, const char *uid)
 {
     char path[CC_URL_SIZE];
     int length = snprintf(path, sizeof(path), "/devices/%s/settings", uid);
@@ -122,7 +121,7 @@ json_t *cc_fetch_device_settings(const Config *config, const char *uid, int loca
         return NULL;
 
     http_response response = {0};
-    const long status = request_device_data(config, path, &response, local_only, 0);
+    const long status = request_device_data(config, path, &response, 0, 0);
     json_t *root = status == 200 ? json_loadb(response.data, response.size, 0, NULL) : NULL;
     cc_cleanup_response_buffer(&response);
     json_t *settings = json_object_get(root, "settings");
@@ -133,7 +132,7 @@ json_t *cc_fetch_device_settings(const Config *config, const char *uid, int loca
 
 json_t *cc_fetch_lcd_setting(const Config *config, const char *uid, const char *channel)
 {
-    json_t *settings = cc_fetch_device_settings(config, uid, 0);
+    json_t *settings = fetch_device_settings(config, uid);
     if (!json_is_array(settings))
     {
         if (!cc_is_stopping())
@@ -181,10 +180,10 @@ int cc_verify_lcd_write_access(const Config *config, const json_t *lcd)
     return 0;
 }
 
-json_t *cc_fetch_devices(const Config *config, int local_only)
+json_t *cc_fetch_devices(const Config *config)
 {
     http_response chunk = {0};
-    if (request_device_data(config, "/devices", &chunk, local_only, 0) != 200)
+    if (request_device_data(config, "/devices", &chunk, 0, 0) != 200)
     {
         cc_cleanup_response_buffer(&chunk);
         return NULL;

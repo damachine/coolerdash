@@ -9,13 +9,13 @@ The review uses `64b5204` as its baseline. The branch combines a C daemon, a Coo
 | Daemon and CLI | Startup, reload, shutdown, job scheduling, instance lock, and CLI parsing | Keep the existing entry points. The daemon now owns the update worker and its lifetime. |
 | Configuration | `device/config.c`, 1,647 lines | Separate display loading, style, sensor settings, and file storage. Preview requests use the same display parser with a JSON buffer. |
 | CoolerControl client | `cc_conf.c`, 1,071 lines. `cc_main.c`, 667. `cc_sensor.c`, 674. | Separate device requests, selection, cache, shared HTTP I/O, and sensor slot resolution. Keep the existing timeouts, endpoint paths, and recovery rules. |
-| Renderers and USB | 21 C files under `src/mods`, with shared drawing primitives and built-in presets | Keep the mode renderers. Remove the inactive single-sensor ring and its callbacks. Reuse the checked image loader and keep the supported local path behavior. |
+| Renderers | 21 C files under `src/mods`, with shared drawing primitives and built-in presets | Keep the mode renderers. Remove the inactive single-sensor ring and its callbacks. Reuse the checked image loader and keep the supported local path behavior. |
 | Hardware report | `hwreport.c`, 2,558 lines | The entry point combines data from the CoolerControl, system, redaction, output, and LCD test modules. The LCD test stays together because it owns the snapshot, temporary image, and restore. |
 | Plugin UI | One 5,722-line HTML file | Source files group panels, styles, settings, discovery, images, and layout editing. The installed artifact is still `ui/index.html`. |
 | Build and packaging | Make, two Arch recipes, DEB, RPM, and three GitHub Actions workflows | Package recipes use the Make install layout. Compiler-generated dependencies handle changed headers. Release and installation workflows keep their existing entry points. |
 | Contracts and data | Manifest, factory configuration, presets, API snapshot, guides, and image assets | Keep the manifest ID, defaults, presets, plugin paths, saved keys, media assets, and CLI modes. The UI build reads factory values from the shipped configuration. |
 
-Cairo draws frames. Fontconfig resolves system fonts. GdkPixbuf loads image formats. Jansson parses and writes JSON. libcurl calls CoolerControl and the release API. libusb and HIDAPI support different LCD transports. Each is used by a production path.
+Cairo draws frames. Fontconfig resolves system fonts. GdkPixbuf loads image formats. Jansson parses and writes JSON. libcurl calls CoolerControl and the release API.
 
 ## Findings and implementation order
 

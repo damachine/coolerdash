@@ -13,9 +13,8 @@
 
 #include "hwreport.h"
 
-#define REPORT_SCHEMA_VERSION 2
+#define REPORT_SCHEMA_VERSION 3
 #define REPORT_MAX_DEVICES 32
-#define REPORT_MAX_USB_IDS 64
 #define REPORT_MAX_SECRETS 96
 
 typedef struct ReportBuffer
@@ -35,12 +34,6 @@ typedef struct ReportDevice
     int height;
 } ReportDevice;
 
-typedef struct UsbId
-{
-    unsigned vendor_id;
-    unsigned product_id;
-} UsbId;
-
 typedef struct ReportContext
 {
     const Config *config;
@@ -48,8 +41,6 @@ typedef struct ReportContext
     json_t *warnings;
     ReportDevice devices[REPORT_MAX_DEVICES];
     size_t device_count;
-    UsbId usb_ids[REPORT_MAX_USB_IDS];
-    size_t usb_id_count;
     char *secrets[REPORT_MAX_SECRETS];
     size_t secret_count;
     char home_dir[HARDWARE_REPORT_PATH_SIZE];
@@ -67,8 +58,6 @@ int report_http_request(const Config *config, const char *method,
                         long *http_code);
 json_t *report_get_json_endpoint(ReportContext *context, const char *path,
                                  const char *warning);
-int report_run_command(char *const argv[], ReportBuffer *output,
-                       int *exit_status);
 void report_trim_line(char *value);
 int report_read_small_file(const char *path, char *buffer, size_t buffer_size);
 
@@ -87,8 +76,6 @@ json_t *report_sanitize_health(const json_t *health);
 json_t *report_collect_devices(ReportContext *context, const json_t *root);
 
 json_t *report_collect_system_info(ReportContext *context);
-json_t *report_collect_liquidctl(ReportContext *context);
-json_t *report_collect_usb_devices(ReportContext *context);
 
 json_t *report_run_optional_lcd_test(
     ReportContext *context, const HardwareReportOptions *options);

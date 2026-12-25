@@ -2,7 +2,7 @@
 
 CoolerDash resolves known LCD geometry from immutable device profiles in
 `src/device/profile.c`. The profile controls shape, native resolution,
-visible diameter, center point, and preferred integration transport metadata.
+visible diameter and center point.
 
 ## Match Priority
 
@@ -16,22 +16,16 @@ the first path available without redesigning the renderer later.
 
 ## Included NZXT Profiles
 
-| USB ID | Model | Resolution | Shape | Preferred integration transport |
-|--------|-------|------------|-------|----------------------------|
-| `1e71:3008` | Kraken Z series | 320×320 | circular | image upload |
-| `1e71:300c` | Kraken 2023 Elite | 640×640 | circular | image upload |
-| `1e71:300e` | Kraken 2023 | 240×240 | rectangular | RGB565 stream with firmware 2.x |
-| `1e71:3012` | Kraken Elite (2024), RGB and non-RGB | 640×640 | circular | Q565 stream |
-| `1e71:3014` | Kraken Plus (2025), RGB and non-RGB | 240×240 | rectangular | image upload |
-
-The direct stream applies to animated backgrounds with live sensors and
-requires exclusive LCD access. CoolerDash sends PNG files through
-CoolerControl for the standard display path.
+| USB ID | Model | Resolution | Shape |
+|--------|-------|------------|-------|
+| `1e71:3008` | Kraken Z series | 320×320 | circular |
+| `1e71:300c` | Kraken 2023 Elite | 640×640 | circular |
+| `1e71:300e` | Kraken 2023 | 240×240 | rectangular |
+| `1e71:3012` | Kraken Elite (2024), RGB and non-RGB | 640×640 | circular |
+| `1e71:3014` | Kraken Plus (2025), RGB and non-RGB | 240×240 | rectangular |
 
 The USB IDs and native resolutions follow liquidctl's device table. Product
-generation names and panel specifications follow NZXT's published specs. Panel
-refresh rate describes the panel. The `stream_fps` setting limits how often
-CoolerDash sends a frame over USB.
+generation names and panel specifications follow NZXT's published specs.
 
 ## Circular Safe Area
 
@@ -55,20 +49,14 @@ Add one `DisplayProfile` entry in `src/device/profile.c` with:
 - exact native width and height
 - shape
 - visible diameter and center ratios
-- stream format, firmware requirement, and limit for devices with a verified LCD protocol
 - conservative model-name match tokens
 
-Use `stream_fps = 0` for devices that use CoolerControl image uploads.
 Unknown displays retain the old `>240px = circular` fallback to avoid breaking
 existing installations.
 
 Ask the contributor to run `coolerdash --hardware-report --test-lcd`. Report
-schema 2 includes the CoolerControl model, driver and LCD capabilities,
-liquidctl VID:PID/release/driver data, USB device/interface/endpoint
-descriptors, firmware, and the contributor's observations of display shape,
+schema 3 includes the model, driver, firmware and LCD capabilities reported by
+CoolerControl, plus the contributor's observations of display shape,
 visible calibration circle, centering, rotation, and distortion. The test
 uses the device's raw 0° orientation, independently of CoolerDash's software
-rotation. USB
-descriptors can confirm the available HID/bulk paths, but they cannot reveal
-the pixel encoding or upload commands; those still require an upstream driver
-implementation or a separately captured and reviewed protocol trace.
+rotation. Display output requires a CoolerControl driver that exposes an LCD channel.
