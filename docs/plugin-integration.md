@@ -118,9 +118,12 @@ to the full layout. Clearing the path restores the solid background color.
 The plugin executable must be running for thumbnail and layout preview requests.
 
 Image imports and the live LCD test use your signed-in CoolerControl session.
-CoolerDash publishes a key for these actions through the authenticated plugin
-configuration API. The daemon uses the access token you saved in Setup for
-its own CoolerControl API requests.
+CoolerDash publishes a key through the authenticated plugin configuration API.
+The UI sends it as `image_action_key` in the JSON body of each image import
+operation and each `POST /shutdown-test` request. Requests with missing,
+malformed, duplicate, or invalid keys return HTTP 403 before any image
+action. The daemon uses the access token you saved in Setup as a Bearer token
+for its own CoolerControl API requests.
 
 ## Display Preview
 

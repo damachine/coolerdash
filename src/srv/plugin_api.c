@@ -10,7 +10,6 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>
 #include <unistd.h>
 
 #include "../device/config.h"
@@ -160,36 +159,13 @@ static char *render_plugin_preview(const char *json, size_t json_length)
     return render_preview_json(&preview, width, height, device_name);
 }
 
-static int request_has_image_action_key(const char *request)
+static int image_action_key_valid(const json_t *root)
 {
-    const char *end = strstr(request, "\r\n\r\n");
-    const char *line = strstr(request, "\r\n");
-    const char *token = NULL;
-    size_t length = 0;
-    while (line && end && line < end)
-    {
-        line += 2;
-        const char *next = strstr(line, "\r\n");
-        if (!next || next > end)
-            break;
-        if (next - line >= 14 && strncasecmp(line, "Authorization:", 14) == 0)
-        {
-            if (token)
-                return 0;
-            const char *value = line + 14;
-            value += strspn(value, " \t");
-            if (next - value <= 7 || strncasecmp(value, "Bearer ", 7) != 0)
-                return 0;
-            token = value + 7;
-            const char *last = next;
-            while (last > token && (last[-1] == ' ' || last[-1] == '\t'))
-                last--;
-            length = (size_t)(last - token);
-        }
-        line = next;
-    }
-    if (!length)
+    const json_t *value = json_object_get(root, "image_action_key");
+    const size_t length = json_string_length(value);
+    if (length != IMAGE_NONCE_SIZE - 1)
         return 0;
+    const char *key = json_string_value(value);
 
     unsigned int diff = 0;
     (void)pthread_mutex_lock(&s_plugin_config_mutex);
@@ -197,22 +173,14 @@ static int request_has_image_action_key(const char *request)
                             length == strlen(s_plugin_config.image_action_key);
     if (same_length)
         for (size_t i = 0; i < length; i++)
-            diff |= (unsigned char)token[i] ^ (unsigned char)s_plugin_config.image_action_key[i];
+            diff |= (unsigned char)key[i] ^ (unsigned char)s_plugin_config.image_action_key[i];
     (void)pthread_mutex_unlock(&s_plugin_config_mutex);
     return same_length && diff == 0;
 }
 
-static char *queue_shutdown_test_json(const char *body, size_t length,
-                                      int *http_status,
+static char *queue_shutdown_test_json(const json_t *root, int *http_status,
                                       const PluginHttpConnection *connection)
 {
-    json_error_t error;
-    json_t *root = json_loadb(body, length, JSON_REJECT_DUPLICATES, &error);
-    if (!root)
-    {
-        *http_status = 422;
-        return strdup("{\"error\":\"Invalid test request\"}");
-    }
     const char *path = json_string_value(json_object_get(root, "path"));
     json_t *rotation_value = json_object_get(root, "rotation");
     if (!plugin_image_allowed(path, 0) ||
@@ -221,12 +189,10 @@ static char *queue_shutdown_test_json(const char *body, size_t length,
         json_integer_value(rotation_value) > 359)
     {
         *http_status = 422;
-        json_decref(root);
         return strdup("{\"error\":\"Image is missing, unreadable, or unsupported\"}");
     }
     const ShutdownTestResult result =
         shutdown_test_submit(path, (int)json_integer_value(rotation_value), &connection->deadline);
-    json_decref(root);
     if (result == SHUTDOWN_TEST_BUSY)
     {
         *http_status = 409;
@@ -259,7 +225,8 @@ void plugin_api_handle_request(const PluginHttpConnection *connection)
              strncmp(request, "POST /widget-image-import HTTP/", 31) == 0 ||
              strncmp(request, "POST /shutdown-test HTTP/", 25) == 0)
     {
-        if (!request_has_image_action_key(request))
+        json_t *root = json_loadb(request_body, content_length, JSON_REJECT_DUPLICATES, NULL);
+        if (!image_action_key_valid(root))
         {
             status = "403 Forbidden";
             response_body = "{\"error\":\"Image authorization expired. Try again.\"}";
@@ -268,26 +235,18 @@ void plugin_api_handle_request(const PluginHttpConnection *connection)
         else
         {
             int code = 422;
-            if (content_length > 0)
-            {
-                if (strncmp(request, "POST /shutdown-import HTTP/", 27) == 0)
-                    dynamic_body = shutdown_image_import_json(request_body,
-                                                              content_length, &code);
-                else if (strncmp(request, "POST /background-import HTTP/", 29) == 0)
-                    dynamic_body = background_image_import_json(request_body,
-                                                                content_length, &code);
-                else if (strncmp(request, "POST /widget-image-import HTTP/", 31) == 0)
-                    dynamic_body = widget_image_import_json(request_body, content_length, &code);
-                else if (content_length <= PREVIEW_REQUEST_LIMIT)
-                    dynamic_body = queue_shutdown_test_json(request_body,
-                                                            content_length, &code, connection);
-            }
+            if (strncmp(request, "POST /shutdown-import HTTP/", 27) == 0)
+                dynamic_body = shutdown_image_import_json(root, &code);
+            else if (strncmp(request, "POST /background-import HTTP/", 29) == 0)
+                dynamic_body = background_image_import_json(root, &code);
+            else if (strncmp(request, "POST /widget-image-import HTTP/", 31) == 0)
+                dynamic_body = widget_image_import_json(root, &code);
+            else if (content_length <= PREVIEW_REQUEST_LIMIT)
+                dynamic_body = queue_shutdown_test_json(root, &code, connection);
             if (code == 200)
                 status = "200 OK";
             else if (code == 409)
                 status = "409 Conflict";
-            else if (code == 413)
-                status = "413 Content Too Large";
             else if (code == 500)
                 status = "500 Internal Server Error";
             else if (code == 502)
@@ -297,6 +256,7 @@ void plugin_api_handle_request(const PluginHttpConnection *connection)
             if (dynamic_body)
                 body_length = strlen(dynamic_body);
         }
+        json_decref(root);
     }
     else if (strncmp(request, "GET /status HTTP/", 17) == 0)
     {

@@ -72,8 +72,8 @@
         async function imagePost(path, key, data) {
             var result = await pluginFetch(path, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
-                body: JSON.stringify(data)
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...data, image_action_key: key })
             });
             if (!result || result.error) throw new Error(result && result.error || 'Image action failed. Check that CoolerDash is running.');
             return result;

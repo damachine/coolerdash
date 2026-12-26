@@ -6,7 +6,6 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <glib.h>
-#include <jansson.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -119,17 +118,11 @@ static int write_chunk(int fd, const unsigned char *data, size_t length)
     return 1;
 }
 
-static char *image_import_json(const char *body, size_t length, int *status,
+static char *image_import_json(const json_t *root, int *status,
                                ImageImportKind kind)
 {
     const char *temp_path = import_paths[kind];
     *status = 422;
-    if (!body || length == 0 || length > 512U * 1024U)
-        return response_error(status, 413, "Invalid upload request size");
-    json_error_t error;
-    json_t *root = json_loadb(body, length, JSON_REJECT_DUPLICATES, &error);
-    if (!root)
-        return response_error(status, 422, "Invalid upload request");
     const char *op = json_string_value(json_object_get(root, "op"));
     char *result = NULL;
     if (op && strcmp(op, "begin") == 0)
@@ -137,24 +130,17 @@ static char *image_import_json(const char *body, size_t length, int *status,
         json_t *size = json_object_get(root, "size");
         if (!json_is_integer(size) || json_integer_value(size) <= 0 ||
             json_integer_value(size) > DISPLAY_IMAGE_MAX_BYTES)
-        {
-            result = response_error(status, 422, "Image must be at most 16 MiB");
-            goto done;
-        }
+            return response_error(status, 422, "Image must be at most 16 MiB");
         image_import_cleanup();
         s_import.kind = kind;
         if (!generate_image_nonce(s_import.id))
-        {
-            result = response_error(status, 500, "Cannot start image import");
-            goto done;
-        }
+            return response_error(status, 500, "Cannot start image import");
         s_import.fd = open(temp_path,
                            O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
         if (s_import.fd < 0)
         {
             s_import.id[0] = '\0';
-            result = response_error(status, 500, "Cannot write to the plugin directory");
-            goto done;
+            return response_error(status, 500, "Cannot write to the plugin directory");
         }
         s_import.expected = (size_t)json_integer_value(size);
         *status = 200;
@@ -167,19 +153,13 @@ static char *image_import_json(const char *body, size_t length, int *status,
         const char *id = json_string_value(json_object_get(root, "id"));
         if (!id || !s_import.id[0] || strcmp(id, s_import.id) != 0 ||
             s_import.fd < 0 || s_import.kind != kind)
-        {
-            result = response_error(status, 409, "No matching image import");
-            goto done;
-        }
+            return response_error(status, 409, "No matching image import");
         if (op && strcmp(op, "chunk") == 0)
         {
             const char *encoded = json_string_value(json_object_get(root, "data"));
             if (!encoded || strlen(encoded) > ((IMPORT_CHUNK_BYTES + 2) / 3) * 4 ||
                 strlen(encoded) % 4 != 0)
-            {
-                result = response_error(status, 422, "Invalid image chunk");
-                goto done;
-            }
+                return response_error(status, 422, "Invalid image chunk");
             gsize decoded_size = 0;
             guchar *decoded = g_base64_decode(encoded, &decoded_size);
             if (!decoded || decoded_size == 0 || decoded_size > IMPORT_CHUNK_BYTES ||
@@ -188,8 +168,7 @@ static char *image_import_json(const char *body, size_t length, int *status,
             {
                 g_free(decoded);
                 image_import_cleanup();
-                result = response_error(status, 422, "Image transfer failed");
-                goto done;
+                return response_error(status, 422, "Image transfer failed");
             }
             g_free(decoded);
             s_import.received += decoded_size;
@@ -209,8 +188,7 @@ static char *image_import_json(const char *body, size_t length, int *status,
             if (!complete)
             {
                 image_import_cleanup();
-                result = response_error(status, 422, "Incomplete image upload");
-                goto done;
+                return response_error(status, 422, "Incomplete image upload");
             }
             char widget_path[CONFIG_MAX_PATH_LEN];
             const char *target = kind == IMPORT_BACKGROUND ? USER_BACKGROUND_IMAGE_PATH :
@@ -226,8 +204,7 @@ static char *image_import_json(const char *body, size_t length, int *status,
                 (kind == IMPORT_WIDGET ? link(temp_path, target) : rename(temp_path, target)) != 0)
             {
                 image_import_cleanup();
-                result = response_error(status, 422, "Unsupported image or cannot save it");
-                goto done;
+                return response_error(status, 422, "Unsupported image or cannot save it");
             }
             json_t *reply = kind == IMPORT_WIDGET ? json_pack("{s:s}", "id", s_import.id) :
                                                   json_pack("{s:s}", "path", target);
@@ -251,22 +228,20 @@ static char *image_import_json(const char *body, size_t length, int *status,
         else
             result = response_error(status, 422, "Unknown import action");
     }
-done:
-    json_decref(root);
     return result;
 }
 
-char *shutdown_image_import_json(const char *body, size_t length, int *status)
+char *shutdown_image_import_json(const json_t *root, int *status)
 {
-    return image_import_json(body, length, status, IMPORT_SHUTDOWN);
+    return image_import_json(root, status, IMPORT_SHUTDOWN);
 }
 
-char *background_image_import_json(const char *body, size_t length, int *status)
+char *background_image_import_json(const json_t *root, int *status)
 {
-    return image_import_json(body, length, status, IMPORT_BACKGROUND);
+    return image_import_json(root, status, IMPORT_BACKGROUND);
 }
 
-char *widget_image_import_json(const char *body, size_t length, int *status)
+char *widget_image_import_json(const json_t *root, int *status)
 {
-    return image_import_json(body, length, status, IMPORT_WIDGET);
+    return image_import_json(root, status, IMPORT_WIDGET);
 }
