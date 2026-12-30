@@ -189,7 +189,7 @@ static cairo_surface_t *load_widget_image(const char *id, int preview)
 void paint_widget_image(cairo_t *cr, const Config *config, const CustomElement *element,
                         double width, double height)
 {
-    if (!element->image[0] || element->image_opacity == 0.0)
+    if (!element->image[0] || element->opacity == 0.0)
         return;
     cairo_surface_t *surface = load_widget_image(element->image, config->preview_render);
     if (!surface)
@@ -200,6 +200,6 @@ void paint_widget_image(cairo_t *cr, const Config *config, const CustomElement *
     cairo_translate(cr, (width - image_width * scale) / 2, (height - image_height * scale) / 2);
     cairo_scale(cr, scale, scale);
     cairo_set_source_surface(cr, surface, 0, 0);
-    cairo_paint_with_alpha(cr, element->image_opacity);
+    cairo_paint_with_alpha(cr, element->opacity);
     cairo_surface_destroy(surface);
 }

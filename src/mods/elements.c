@@ -208,12 +208,15 @@ static int load_custom_element(json_t *object, CustomElement *element)
         }
     }
 
-    if (element->type == CUSTOM_IMAGE)
+    if (element->type == CUSTOM_IMAGE || element->type == CUSTOM_RING)
     {
         const json_t *opacity = json_object_get(object, "opacity");
-        element->image_opacity = opacity ? json_number_value(opacity) : 1.0;
-        if (opacity && (!json_is_number(opacity) || element->image_opacity < 0.0 || element->image_opacity > 1.0))
+        element->opacity = opacity ? json_number_value(opacity) : 1.0;
+        if (opacity && (!json_is_number(opacity) || element->opacity < 0.0 || element->opacity > 1.0))
             return 0;
+    }
+    if (element->type == CUSTOM_IMAGE)
+    {
         if (!json_object_get(object, "image"))
             return 1;
         const char *image = config_json_string(object, "image", sizeof(element->image));

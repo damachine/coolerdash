@@ -272,9 +272,12 @@
                 const row = document.createElement('div');
                 row.className = 'custom-actions';
                 row.append(choose, clear, picker);
+                properties.append(row);
+            }
 
+            function renderOpacitySlider(parent, element) {
                 const opacity = document.createElement('input');
-                Object.assign(opacity, { id: 'custom_image_opacity', type: 'range', className: 'range-input',
+                Object.assign(opacity, { id: 'custom_widget_opacity', type: 'range', className: 'range-input',
                     min: 0, max: 100, value: Math.round((element.opacity ?? 1) * 100) });
                 const value = document.createElement('span');
                 value.id = opacity.id + '_value';
@@ -288,11 +291,12 @@
                 const group = document.createElement('div');
                 group.className = 'form-group';
                 group.append(label, slider);
-                properties.append(row, group);
+                parent.append(group);
                 updateRangeValue(opacity.id, opacity.value);
                 opacity.addEventListener('input', () => {
                     element.opacity = opacity.valueAsNumber / 100;
                     updateRangeValue(opacity.id, opacity.value);
+                    schedulePreview();
                 });
             }
 
@@ -397,7 +401,10 @@
                     setWidgetSensorOptions(select, element.source, element.channel);
                     field(properties, 'Sensor', 'source', select);
                 }
-                if (element.type === 'image') renderImagePicker(properties, element);
+                if (element.type === 'image') {
+                    renderImagePicker(properties, element);
+                    renderOpacitySlider(properties, element);
+                }
                 if (element.type === 'icon') {
                     const select = document.createElement('select');
                     for (const [id, title] of Object.entries(icons)) select.add(new Option(title, id));
@@ -436,9 +443,11 @@
                     input(advancedFields, 'Segments', 'segments', 'number', { min: 1, max: 24 });
                 if (element.type === 'chart')
                     input(advancedFields, 'Line Thickness (px)', 'line_width', 'number', chartLineWidth);
-                if (element.type === 'ring')
+                if (element.type === 'ring') {
                     for (const { key, title, min, max } of ringFields)
-                        input(advancedFields, title, key, 'number', { min, max });
+                        input(key === 'ring_thickness' ? properties : advancedFields, title, key, 'number', { min, max });
+                    renderOpacitySlider(properties, element);
+                }
                 if (element.type === 'frame' && (!automatic() || element.column !== -1))
                     input(advancedFields, 'Fill Opacity', 'fill_opacity', 'number', { min: 0, max: 1, step: 'any' });
                 if (element.type !== 'image') {

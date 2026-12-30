@@ -99,7 +99,7 @@ typedef struct
     double minimum, maximum;
     double line_width;
     double fill_opacity;
-    double image_opacity;
+    double opacity;
     Color color;
     int threshold_count;
     ColorThreshold thresholds[CUSTOM_MAX_THRESHOLDS];

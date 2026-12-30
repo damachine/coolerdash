@@ -212,6 +212,7 @@ Ring widgets accept these optional fields:
 | Key | Default | Range and meaning |
 |-----|---------|-------------------|
 | `ring_thickness` | `0` | Thickness at 240 px, from 0 to 120. Use 0 for automatic sizing. |
+| `opacity` | `1` | Opacity of the ring and its track, from 0 (hidden) to 1. |
 | `ring_start` | `0` | Start angle clockwise from the top, from 0° to 359°. |
 | `ring_sweep` | `360` | Total arc length, from 1° to 360°. |
 | `segments` | `1` | Segment count, from 1 to 24. Use 1 for a continuous ring. |

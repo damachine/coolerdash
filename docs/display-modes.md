@@ -150,9 +150,10 @@ current screen.
 Use **Sensor** in the inspector to choose the reading for each value, bar,
 or ring. An existing device-relative reading stays selected until you choose
 a sensor. A missing reading displays a dash or an empty gauge. A ring turns
-the sensor's range into a full circle or an arc. Set the thickness, start angle,
-arc length, number of segments, and color in the inspector. The Cairo previews use sample
-readings. The editor fits the upright preview to the available space. The
+the sensor's range into a full circle or an arc. Set its **Thickness** and
+**Opacity** in the widget properties. Use **Advanced settings** for the start
+angle, arc length, and segments. The Cairo previews use sample readings.
+The editor fits the upright preview to the available space. The
 **Display** tab previews the configured LCD rotation.
 
 Use **Text Alignment** to place a text, value, or clock widget's content at

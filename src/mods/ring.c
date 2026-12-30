@@ -21,6 +21,9 @@ void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *c
                        double width, double height, double scale,
                        const WidgetTuning *tuning, const Color *border_color, double track_opacity)
 {
+    if (element->opacity == 0.0)
+        return;
+
     const double diameter = fmin(width, height);
     const int thickness = tuning && tuning->thickness ? tuning->thickness : element->ring_thickness;
     const double stroke = thickness > 0
@@ -35,6 +38,10 @@ void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *c
     const double sweep = degrees * DISPLAY_M_PI / 180.0;
     const double x = width / 2.0;
     const double y = height / 2.0;
+    const int translucent = element->opacity < 1.0;
+    // Composite the track and progress together so overlap retains the requested opacity.
+    if (translucent)
+        cairo_push_group(cr);
     cairo_set_line_width(cr, stroke);
     if (count == 1 && degrees < 360)
         cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
@@ -60,6 +67,11 @@ void paint_widget_ring(cairo_t *cr, const CustomElement *element, const Color *c
         add_ring_arcs(cr, x, y, radius - edge, track_start, sweep, count, gap, 1);
         add_ring_arcs(cr, x, y, radius + edge, track_start, sweep, count, gap, 1);
         cairo_stroke(cr);
+    }
+    if (translucent)
+    {
+        cairo_pop_group_to_source(cr);
+        cairo_paint_with_alpha(cr, element->opacity);
     }
 }
 
