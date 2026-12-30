@@ -457,9 +457,12 @@
                             </details>
 
                             <details class="collapsible-details" id="layout_sensor_ring_settings" style="margin-top: 12px;">
-                                <summary data-help="Set the thickness and opacity of the Split sensor ring.">Sensor Ring</summary>
+                                <summary data-help="Show or hide the Split sensor ring and set its thickness and opacity.">Sensor Ring</summary>
                                 <div class="collapsible-details-content">
                                     <div class="grid grid-2">
+                                        <label class="display-option" style="grid-column: 1 / -1;">
+                                            <input type="checkbox" id="split_show_ring" checked> Show Sensor Ring
+                                        </label>
                                         <div class="form-group">
                                             <label for="layout_ring_width" class="form-label">Ring Thickness</label>
                                             <span class="form-hint">Logical base units scaled to the LCD. 0 = automatic.</span>

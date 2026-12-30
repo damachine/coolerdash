@@ -111,6 +111,7 @@ typedef struct Config
     TtyIcon tty_icon;
     int dual_show_bars;
     int dual_bar_rounded;
+    int split_show_ring;
     char display_mode[16];
     CustomLayout custom_layout;
     char display_background_image_fit[16];

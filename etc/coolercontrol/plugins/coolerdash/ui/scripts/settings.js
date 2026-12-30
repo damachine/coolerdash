@@ -64,6 +64,7 @@
             const dualBarStyle = document.getElementById('dual_bar_style').value;
             config.display.dual_show_bars = dualBarStyle !== 'off';
             config.display.dual_bar_style = dualBarStyle === 'round' ? 'round' : 'flat';
+            config.display.split_show_ring = document.getElementById('split_show_ring').checked;
 
             // Global colors
             config.colors.display_background = getColorFromPicker('color_display_background');
@@ -158,6 +159,7 @@
             const dualBarStyle = config.display?.dual_bar_style === 'round' ? 'round' : 'flat';
             document.getElementById('dual_bar_style').value =
                 showDualBars === false || showDualBars === 0 ? 'off' : dualBarStyle;
+            document.getElementById('split_show_ring').checked = config.display.split_show_ring !== false;
             const barBorder = config.layout?.bar_border_enabled;
             document.getElementById('layout_bar_border_enabled').value =
                 typeof barBorder === 'boolean' || Number.isInteger(barBorder) ? (barBorder ? '1' : '0') : '';

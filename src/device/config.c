@@ -253,6 +253,7 @@ static void load_display_from_json(json_t *root, Config *config)
         config->dual_show_bars = json_is_true(dual_bars) || json_integer_value(dual_bars) != 0;
     const char *dual_bar_style = json_string_value(json_object_get(display, "dual_bar_style"));
     config->dual_bar_rounded = dual_bar_style && strcmp(dual_bar_style, "round") == 0;
+    config->split_show_ring = !json_is_false(json_object_get(display, "split_show_ring"));
 
     json_t *circle_layout = json_object_get(display, "circle_layout");
     if (json_is_string(circle_layout))
@@ -376,6 +377,7 @@ static void init_config(Config *config)
     /* Brightness accepts zero, so initialize its default before JSON loading. */
     config->lcd_brightness = 80;
     config->dual_show_bars = 1;
+    config->split_show_ring = 1;
     config_init_style(config);
 }
 

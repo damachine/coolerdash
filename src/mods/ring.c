@@ -77,7 +77,7 @@ void draw_split_sensor_ring(cairo_t *cr, const struct Config *config,
                             const ScalingParams *params,
                             const char *left_slot, const char *right_slot)
 {
-    if (!cr || !config || !data || !params)
+    if (!cr || !config || !config->split_show_ring || !data || !params)
         return;
 
     const sensor_entry_t *left = find_sensor_for_slot(data, left_slot);

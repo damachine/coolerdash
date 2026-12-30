@@ -365,7 +365,7 @@ void stream_start(const Config *config, StreamSource *source)
         CAIRO_FORMAT_ARGB32, profile->native_width, profile->native_height);
     calculate_scaling_params(&animation.config, &animation.scaling,
                               profile->name);
-    if (config->display_rotation != 0 && !animation.scaling.is_circular &&
+    if (config->split_show_ring && config->display_rotation != 0 && !animation.scaling.is_circular &&
         strcmp(config->display_mode, "split") == 0)
         animation.ring = cairo_image_surface_create(
             CAIRO_FORMAT_ARGB32, profile->native_width, profile->native_height);

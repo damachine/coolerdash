@@ -182,10 +182,11 @@ background setting. Resetting plugin settings keeps saved layouts and selects Du
 ## Display Elements
 
 - **Dual** shows bars for the two readings when **Slot 2 · Center Bar** is on.
-- **Split** shows load, power, and a split sensor ring. Each half uses
-  one of the visible sensors. Temperatures stay white so the ring carries the
-  threshold colors. The ring follows the display outline. Set its thickness
-  and opacity in the **Layout** tab.
+- **Split** shows load, power, and a sensor ring enabled by default. Each half
+  of the ring uses one of the visible sensors. Temperatures stay white, and
+  the ring carries the threshold colors along the display outline. Under
+  **Display → Layout tuning → Sensor Ring**, show or hide it and set its
+  thickness and opacity.
 - **Circle (Bars)** shows the temperature bar and the available load, power,
   frequency, and fan or pump speed for the current sensor.
 
