@@ -92,6 +92,7 @@ still load, and LCD output always uses the CoolerControl API.
 | `dual_show_bars` | `true` | Shows the bars between the two readings in Dual. |
 | `dual_bar_style` | `"flat"` | Shape of the Dual bars. Use `"flat"` for square corners or `"round"` for rounded corners. |
 | `split_show_ring` | `true` | Shows the sensor ring around the display in Split. |
+| `split_color_temperature` | `false` | Applies each sensor's threshold colors to the temperature text in Split. |
 | `circle_switch_interval` | `8` | Screen rotation interval in Circle (Bars) and Circle (Rings) (1–60s) |
 | `content_scale_factor` | `0.98` | Safe area percentage (0.5–1.0) |
 | `sensor_slot_1/2/3` | `cpu`/`none`/`gpu` in Dual | Sensor assignment per slot. Set all visible slots to `none` for a background-only display. |

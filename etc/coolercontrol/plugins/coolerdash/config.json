@@ -33,6 +33,7 @@
     "split_show_watts": true,
     "split_show_rpm": false,
     "split_show_ring": true,
+    "split_color_temperature": false,
     "split_ring_by_sensor": false,
     "sensor_ring_enabled": false,
     "sensor_ring_sensor": "liquid",

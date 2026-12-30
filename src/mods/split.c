@@ -9,8 +9,8 @@
 /**
  * @brief Split mode rendering (two bar-free sensor columns).
  * @details Renders the first two active slots from left to right, separated by
- * a centered vertical line. Temperature text uses the configured sensor
- * threshold color; labels and secondary values use the configured label color.
+ * a centered vertical line. Temperature text can use each sensor's threshold
+ * color. Labels and secondary values use the configured label color.
  */
 
 // cppcheck-suppress-begin missingIncludeSystem
@@ -163,7 +163,8 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
     const double temp_size = configured_temp_size > 0.0f
                                  ? scale_value_avg(params, configured_temp_size)
                                  : min_dimension * 4.0;
-    const float temperature = get_slot_temperature(data, slot_value);
+    const sensor_entry_t *reading = find_sensor_for_slot(data, slot_value);
+    const float temperature = reading ? reading->value : 0.0f;
     char temperature_text[16] = {0};
     format_slot_value_text(temperature_text, sizeof(temperature_text), data,
                            slot_value, temperature);
@@ -174,7 +175,9 @@ static void draw_split_pane(cairo_t *cr, const struct Config *config,
     };
     LayoutBox boxes[SPLIT_WIDGETS_PER_COLUMN];
     layout_stack(pane, column->widgets, column->count, boxes);
-    const Color temperature_color = {255, 255, 255, 1};
+    const Color temperature_color = config->split_color_temperature && reading
+                                        ? get_slot_bar_color(config, slot_value, temperature)
+                                        : (Color){255, 255, 255, 1};
     const double offset_x = scale_value_x(
         params, (double)get_slot_offset_x(config, slot_value));
     const double offset_y = scale_value_y(

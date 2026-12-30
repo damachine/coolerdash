@@ -254,6 +254,7 @@ static void load_display_from_json(json_t *root, Config *config)
     const char *dual_bar_style = json_string_value(json_object_get(display, "dual_bar_style"));
     config->dual_bar_rounded = dual_bar_style && strcmp(dual_bar_style, "round") == 0;
     config->split_show_ring = !json_is_false(json_object_get(display, "split_show_ring"));
+    config->split_color_temperature = json_is_true(json_object_get(display, "split_color_temperature"));
 
     json_t *circle_layout = json_object_get(display, "circle_layout");
     if (json_is_string(circle_layout))

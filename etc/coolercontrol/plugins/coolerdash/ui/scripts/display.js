@@ -362,7 +362,7 @@
                     : isCircleRings
                     ? 'Use Elements to tune each sensor screen. The rings scale with the detected LCD.'
                     : isSplit
-                    ? '<strong>Resolution-aware split layout</strong> The divider and both text columns adapt automatically to the detected LCD shape and size. Temperature values use each sensor\'s threshold colors.'
+                    ? '<strong>Resolution-aware split layout</strong> The divider and both text columns adapt automatically to the detected LCD shape and size.'
                     : '<strong>Resolution-aware layout</strong> Bar height, gap, border thickness, degree spacing, and global offsets use logical base units and are scaled uniformly to the LCD resolution. Width and label margins are percentage-based relative to the safe drawable area.';
             }
             layoutTuning.sync();
