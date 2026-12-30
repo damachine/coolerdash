@@ -161,7 +161,7 @@
                     const step = 20;
                     const dx = element.x + element.w + step <= grid ? step : -step;
                     const dy = element.y + element.h + step <= grid ? step : -step;
-                    moveElement(element, element, dx, dy, false);
+                    moveElement(element, element, dx, dy);
                 }
                 if (insertWidget(element, index)) {
                     focusPreviewWidget();
@@ -221,7 +221,9 @@
                     event.preventDefault();
                     selected = index;
                     const step = event.shiftKey ? 40 : 10;
-                    moveElement(element, element, direction[0] * step, direction[1] * step, event.altKey);
+                    const dx = direction[0] * step, dy = direction[1] * step;
+                    if (event.altKey) resizeWidget(element, { ...element }, dx, dy, 'se');
+                    else moveElement(element, element, dx, dy);
                     update();
                 }
                 focusPreviewWidget();

@@ -125,12 +125,29 @@
             border-color: rgb(var(--accent)); box-shadow: 0 0 0 1px rgb(var(--text-color));
         }
         .custom-target.selected { z-index: 1; }
-        .custom-target [data-resize] {
-            position: absolute; bottom: -1px; right: -1px; width: 12px; height: 12px;
-            background: rgb(var(--accent)); cursor: nwse-resize;
+        .custom-target [data-resize] { position: absolute; }
+        .custom-target [data-resize]::after {
+            content: ""; position: absolute; top: 50%; left: 50%; translate: -50% -50%;
+            width: 8px; height: 8px; background: rgb(var(--accent)); pointer-events: none;
+        }
+        .custom-target [data-resize^="n"] { bottom: 100%; }
+        .custom-target [data-resize^="s"] { top: 100%; }
+        .custom-target [data-resize$="w"] { right: 100%; }
+        .custom-target [data-resize$="e"] { left: 100%; }
+        .custom-target :is([data-resize="n"], [data-resize="s"]) {
+            left: 0; right: 0; height: 12px; cursor: ns-resize;
+        }
+        .custom-target :is([data-resize="e"], [data-resize="w"]) {
+            top: 0; bottom: 0; width: 12px; cursor: ew-resize;
+        }
+        .custom-target :is([data-resize="nw"], [data-resize="se"]) {
+            width: 12px; height: 12px; cursor: nwse-resize;
+        }
+        .custom-target :is([data-resize="ne"], [data-resize="sw"]) {
+            width: 12px; height: 12px; cursor: nesw-resize;
         }
         .custom-target [data-rotate] {
-            position: absolute; top: -8px; left: 50%; width: 14px; height: 14px;
+            position: absolute; top: 2px; left: 50%; width: 14px; height: 14px;
             translate: -50% 0; border-radius: 50%; border: 1px solid rgb(var(--text-color));
             background: rgb(var(--accent)); cursor: grab;
         }

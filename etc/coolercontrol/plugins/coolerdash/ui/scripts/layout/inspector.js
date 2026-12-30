@@ -58,12 +58,16 @@
                 target.classList.toggle('selected', active);
                 target.replaceChildren();
                 if (!active || automatic()) return;
-                for (const action of ['resize', 'rotate']) {
+                for (const direction of Object.keys(resizeHandles)) {
                     const handle = document.createElement('span');
-                    handle.dataset[action] = 'true';
+                    handle.dataset.resize = direction;
                     handle.setAttribute('aria-hidden', 'true');
                     target.append(handle);
                 }
+                const rotate = document.createElement('span');
+                rotate.dataset.rotate = 'true';
+                rotate.setAttribute('aria-hidden', 'true');
+                target.append(rotate);
             }
 
             function renderTargets() {

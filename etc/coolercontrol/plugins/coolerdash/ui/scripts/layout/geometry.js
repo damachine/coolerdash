@@ -6,16 +6,9 @@
                 };
             }
 
-            function moveElement(element, origin, dx, dy, resize) {
-                const previous = resize && element === origin ? { ...origin } : origin;
-                if (resize) {
-                    element.w = clamp(origin.w + dx, 20, grid - origin.x);
-                    element.h = clamp(origin.h + dy, 20, grid - origin.y);
-                    scaleWidgetFont(element, previous);
-                } else {
-                    element.x = clamp(origin.x + dx, 0, grid - origin.w);
-                    element.y = clamp(origin.y + dy, 0, grid - origin.h);
-                }
+            function moveElement(element, origin, dx, dy) {
+                element.x = clamp(origin.x + dx, 0, grid - origin.w);
+                element.y = clamp(origin.y + dy, 0, grid - origin.h);
             }
 
             function scaleWidgetFont(element, origin) {
@@ -34,20 +27,29 @@
             const pointerAngle = (event, center) =>
                 Math.atan2(event.clientY - center.y, event.clientX - center.x);
 
-            function resizeRotatedWidget(element, origin, dx, dy, area) {
-                const angle = origin.rotation * Math.PI / 180;
+            const resizeHandles = {
+                n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1],
+                s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1]
+            };
+
+            function resizeWidget(element, origin, dx, dy, handle, area) {
+                const [horizontal, vertical] = resizeHandles[handle];
+                const angle = area ? (origin.rotation || 0) * Math.PI / 180 : 0;
                 const cos = Math.cos(angle), sin = Math.sin(angle);
-                const sx = area.width / grid, sy = area.height / grid;
-                const width = Math.round(origin.w + dx * cos + dy * sy / sx * sin);
-                const height = Math.round(origin.h + dy * cos - dx * sx / sy * sin);
-                element.w = clamp(width, 20, grid);
-                element.h = clamp(height, 20, grid);
-                // Keep the rotated top-left corner fixed until a layout boundary is reached.
-                const dw = element.w - origin.w, dh = element.h - origin.h;
-                element.x = clamp(Math.round(origin.x + ((cos - 1) * dw - sin * dh * sy / sx) / 2),
-                    0, grid - element.w);
-                element.y = clamp(Math.round(origin.y + ((cos - 1) * dh + sin * dw * sx / sy) / 2),
-                    0, grid - element.h);
+                const aspect = area ? area.height / area.width : 1;
+                const localX = dx * cos + dy * aspect * sin;
+                const localY = dy * cos - dx / aspect * sin;
+                const maxWidth = angle ? grid : (horizontal < 0 ? origin.x + origin.w : grid - origin.x);
+                const maxHeight = angle ? grid : (vertical < 0 ? origin.y + origin.h : grid - origin.y);
+                const w = clamp(Math.round(origin.w + horizontal * localX), 20, maxWidth);
+                const h = clamp(Math.round(origin.h + vertical * localY), 20, maxHeight);
+                // Move the center with the dragged edges to keep the opposite side anchored.
+                const dw = w - origin.w, dh = h - origin.h;
+                const centerX = (horizontal * cos * dw - vertical * sin * dh * aspect) / 2;
+                const centerY = (vertical * cos * dh + horizontal * sin * dw / aspect) / 2;
+                const x = clamp(Math.round(origin.x + centerX - dw / 2), 0, grid - w);
+                const y = clamp(Math.round(origin.y + centerY - dh / 2), 0, grid - h);
+                Object.assign(element, { x, y, w, h });
                 scaleWidgetFont(element, origin);
             }
 
@@ -104,7 +106,7 @@
                 };
                 drag = { pointer: event.pointerId, point: pointAt(event), origin, area, center,
                     angle: pointerAngle(event, center), rotate: event.target.hasAttribute('data-rotate'),
-                    resize: event.target.hasAttribute('data-resize') };
+                    resize: event.target.dataset.resize };
                 drag.guides = { x: [0, grid / 2, grid], y: [0, grid / 2, grid] };
                 if (!drag.rotate && !drag.resize) {
                     screenElements().forEach((element, index) => {
@@ -131,12 +133,11 @@
                 if (drag.rotate) {
                     const delta = (pointerAngle(event, drag.center) - drag.angle) * 180 / Math.PI;
                     widget().rotation = (Math.round(drag.origin.rotation + delta) + 720) % 360;
-                } else if (drag.resize && drag.origin.rotation) {
-                    resizeRotatedWidget(widget(), drag.origin, dx, dy, drag.area);
+                } else if (drag.resize) {
+                    resizeWidget(widget(), drag.origin, dx, dy, drag.resize, drag.area);
                 } else {
-                    moveElement(widget(), drag.origin, dx, dy, drag.resize);
-                    if (!drag.resize && snapControl.checked)
-                        snapWidget(widget(), drag);
+                    moveElement(widget(), drag.origin, dx, dy);
+                    if (snapControl.checked) snapWidget(widget(), drag);
                 }
                 positionTarget(screen.querySelector('.selected'), widget());
                 showCoordinates(widget());

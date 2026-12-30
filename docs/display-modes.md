@@ -130,7 +130,8 @@ them inside a square centered on the LCD. Circle (Rings) copies use **Centered
 Square** by default.
 
 Click a widget to add it in the center, or drag it from the palette onto the
-display. Drag a widget to move it and use its corner handle to resize it.
+display. Drag a widget to move it. In Free and Centered Square layouts,
+drag any edge or corner handle to resize it.
 The preview shows the selected widget's X, Y, width and height in layout
 units and updates them while you drag. **Snap to edges and centers** aligns
 the widget with the layout area or nearby widgets. A guide shows the snap
