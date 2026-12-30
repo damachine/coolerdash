@@ -97,6 +97,7 @@ typedef struct
     sensor_category_t channel;
     int ring_thickness, ring_start, ring_sweep;
     double minimum, maximum;
+    double line_width;
     double fill_opacity;
     Color color;
     int threshold_count;

@@ -168,6 +168,8 @@ available to those layouts.
 
 A `chart` widget uses the same `source`, optional `channel`, `min`, and
 `max` fields as a bar or ring. Its line color follows its latest reading.
+The optional `line_width` sets the stroke width from 0.5 to 12 pixels and
+defaults to 2.
 
 Set a screen's `arrangement` to `columns` to place its widgets automatically.
 Set each widget's `column` to `0` for left or `1` for right. A frame with

@@ -72,7 +72,7 @@ void paint_widget_chart(cairo_t *cr, const Config *config, int screen, int widge
     const CustomElement *element = &config->custom_layout.screens[screen].elements[widget];
     const unsigned count = config->preview_render ? CHART_SAMPLES : charts.count;
     const unsigned start = config->preview_render ? 0 : (charts.next + CHART_SAMPLES - count) % CHART_SAMPLES;
-    const double line = fmin(2.0, fmin(width, height) / 4.0);
+    const double line = fmin(element->line_width, fmin(width, height) / 4.0);
     int connected = 0;
     cairo_set_line_width(cr, line);
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);

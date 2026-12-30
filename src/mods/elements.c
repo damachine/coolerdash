@@ -281,6 +281,12 @@ static int load_custom_element(json_t *object, CustomElement *element)
                custom_optional_integer(object, "ring_thickness", 0, 120, &element->ring_thickness) &&
                custom_optional_integer(object, "ring_start", 0, 359, &element->ring_start) &&
                custom_optional_integer(object, "ring_sweep", 1, 360, &element->ring_sweep);
+    if (element->type == CUSTOM_CHART)
+    {
+        const json_t *width = json_object_get(object, "line_width");
+        element->line_width = width ? json_number_value(width) : 2.0;
+        return !width || (json_is_number(width) && element->line_width >= 0.5 && element->line_width <= 12.0);
+    }
     if (element->type == CUSTOM_FRAME)
     {
         const json_t *opacity = json_object_get(object, "fill_opacity");

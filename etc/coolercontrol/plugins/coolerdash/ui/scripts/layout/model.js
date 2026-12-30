@@ -39,6 +39,7 @@
                 { key: 'ring_sweep', title: 'Arc length (°)', min: 1, max: 360, initial: 360 },
                 { key: 'segments', title: 'Segments', min: 1, max: 24, initial: 1 }
             ];
+            const chartLineWidth = { min: 0.5, max: 12, step: 'any', defaultValue: 2 };
             const encoder = new TextEncoder();
             const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
             const integer = (value, low, high) => Number.isInteger(value) && value >= low && value <= high;
@@ -138,6 +139,12 @@
                         input.min < -1000000 || input.max > 1000000 || input.min >= input.max)
                         throw new Error('Set a maximum greater than the minimum.');
                     Object.assign(result, { min: input.min, max: input.max });
+                }
+                if (type === 'chart' && input.line_width !== undefined) {
+                    const { min, max } = chartLineWidth;
+                    if (!Number.isFinite(input.line_width) || input.line_width < min || input.line_width > max)
+                        throw new Error(`Line thickness must be between ${min} and ${max} px.`);
+                    result.line_width = input.line_width;
                 }
                 if (bound(type) && input.thresholds !== undefined) {
                     const thresholds = cleanThresholds(input.thresholds);

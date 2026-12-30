@@ -10,6 +10,7 @@
                 size: 'Use 0 to fit text to the widget, or enter 8–120 pixels at 240 × 240.',
                 min: 'Set the bottom of the sensor range.',
                 max: 'Set the top of the sensor range.',
+                line_width: 'Set the chart line thickness in pixels.',
                 segments: 'Divide the gauge into sections. Use 1 for a solid gauge.',
                 ring_thickness: 'Set the stroke width in pixels on a 240-pixel display. Use 0 for automatic sizing.',
                 ring_start: 'Set where the ring begins. Use 0° for the top and 90° for the right.',
@@ -293,6 +294,7 @@
                         if (key === 'grow') return String(Boolean(element.grow));
                         if (key === 'align') return element.align ?? 'auto';
                         if (key === 'weight') return element.weight ?? 'normal';
+                        if (key === 'line_width') return element.line_width ?? chartLineWidth.defaultValue;
                         return element[key] ?? (['column', 'fill_opacity', 'rotation'].includes(key) ? 0 : '');
                     };
                     control.value = fieldValue();
@@ -407,6 +409,8 @@
                 }
                 if (element.type === 'bar')
                     input(advancedFields, 'Segments', 'segments', 'number', { min: 1, max: 24 });
+                if (element.type === 'chart')
+                    input(advancedFields, 'Line Thickness (px)', 'line_width', 'number', chartLineWidth);
                 if (element.type === 'ring')
                     for (const { key, title, min, max } of ringFields)
                         input(advancedFields, title, key, 'number', { min, max });

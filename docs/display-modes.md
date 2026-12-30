@@ -114,9 +114,10 @@ import a local file up to 16 MiB. The image fits inside the widget and keeps
 its aspect ratio. An animated file uses its first frame as a widget.
 
 **Sensor Chart** plots up to 60 recent samples for its assigned reading.
-Set its range under **Advanced settings**. The daemon samples
-at most once a second using its existing display updates, including for
-screens outside the current rotation slot. Missing samples leave gaps.
+Set its range and **Line Thickness (px)** under **Advanced settings**.
+The daemon samples at most once a second using its existing display updates,
+including for screens outside the current rotation slot. Missing samples
+leave gaps.
 The history starts fresh when CoolerDash starts or reloads its display.
 
 Under **Arrangement**, choose **Automatic Columns** to let the LCD place
