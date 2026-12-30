@@ -255,7 +255,7 @@ int paint_widget_layout(cairo_t *cr, const Config *config,
             paint_widget_icon(cr, element->icon, width, height);
         }
         else if (element->type == CUSTOM_IMAGE)
-            paint_widget_image(cr, config, element->image, width, height);
+            paint_widget_image(cr, config, element, width, height);
         else if (element->type == CUSTOM_CHART)
         {
             set_cairo_color(cr, &color);

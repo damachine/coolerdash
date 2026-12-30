@@ -186,12 +186,12 @@ static cairo_surface_t *load_widget_image(const char *id, int preview)
     return surface;
 }
 
-void paint_widget_image(cairo_t *cr, const Config *config, const char *id,
+void paint_widget_image(cairo_t *cr, const Config *config, const CustomElement *element,
                         double width, double height)
 {
-    if (!id[0])
+    if (!element->image[0] || element->image_opacity == 0.0)
         return;
-    cairo_surface_t *surface = load_widget_image(id, config->preview_render);
+    cairo_surface_t *surface = load_widget_image(element->image, config->preview_render);
     if (!surface)
         return;
     const int image_width = cairo_image_surface_get_width(surface);
@@ -200,6 +200,6 @@ void paint_widget_image(cairo_t *cr, const Config *config, const char *id,
     cairo_translate(cr, (width - image_width * scale) / 2, (height - image_height * scale) / 2);
     cairo_scale(cr, scale, scale);
     cairo_set_source_surface(cr, surface, 0, 0);
-    cairo_paint(cr);
+    cairo_paint_with_alpha(cr, element->image_opacity);
     cairo_surface_destroy(surface);
 }

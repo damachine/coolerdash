@@ -162,6 +162,7 @@ its center. The default is 0. Column dividers keep their orientation.
 An `icon` widget uses the `icon` field with `chip`, `fan`, `droplet`, or
 `power`. An `image` widget uses an optional `image` field containing the
 32-character lowercase hexadecimal ID returned by the widget image import.
+Its optional `opacity` ranges from 0 (invisible) to 1 (default).
 Files are stored as `widget-image-<id>` in the plugin directory. Multiple
 layouts may reference the same image. Removing a widget leaves the file
 available to those layouts.

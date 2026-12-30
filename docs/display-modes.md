@@ -111,7 +111,8 @@ choose **Edit as Custom Layout** and add the widget to the copy.
 **Date** shows the local date in YYYY-MM-DD. **Icon** offers a chip, fan,
 droplet, or power symbol. Use **Choose Image** on an **Image** widget to
 import a local file up to 16 MiB. The image fits inside the widget and keeps
-its aspect ratio. An animated file uses its first frame as a widget.
+its aspect ratio. In the widget properties, set **Opacity** from 0% (hidden)
+to 100% (default). An animated file uses its first frame as a widget.
 
 **Sensor Chart** plots up to 60 recent samples for its assigned reading.
 Set its range and **Line Thickness (px)** under **Advanced settings**.

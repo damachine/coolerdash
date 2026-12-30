@@ -268,7 +268,28 @@
                 const row = document.createElement('div');
                 row.className = 'custom-actions';
                 row.append(choose, clear, picker);
-                properties.append(row);
+
+                const opacity = document.createElement('input');
+                Object.assign(opacity, { id: 'custom_image_opacity', type: 'range', className: 'range-input',
+                    min: 0, max: 100, value: Math.round((element.opacity ?? 1) * 100) });
+                const value = document.createElement('span');
+                value.id = opacity.id + '_value';
+                value.className = 'range-value';
+                value.setAttribute('aria-hidden', 'true');
+                const slider = document.createElement('div');
+                slider.className = 'range-group';
+                slider.append(opacity, value);
+                const label = document.createElement('label');
+                Object.assign(label, { htmlFor: opacity.id, className: 'form-label', textContent: 'Opacity' });
+                const group = document.createElement('div');
+                group.className = 'form-group';
+                group.append(label, slider);
+                properties.append(row, group);
+                updateRangeValue(opacity.id, opacity.value);
+                opacity.addEventListener('input', () => {
+                    element.opacity = opacity.valueAsNumber / 100;
+                    updateRangeValue(opacity.id, opacity.value);
+                });
             }
 
             function renderProperties() {

@@ -87,6 +87,11 @@
                     if (!imageId(input.image)) throw new Error('Invalid local image reference.');
                     result.image = input.image;
                 }
+                if (type === 'image' && input.opacity !== undefined) {
+                    if (!Number.isFinite(input.opacity) || input.opacity < 0 || input.opacity > 1)
+                        throw new Error('Image opacity must be a number from 0 to 1.');
+                    result.opacity = input.opacity;
+                }
                 if (type === 'icon') {
                     if (typeof input.icon !== 'string' || !Object.hasOwn(icons, input.icon))
                         throw new Error('Invalid icon.');
