@@ -36,7 +36,6 @@
         .custom-canvas { grid-area: canvas; }
         .custom-screen-settings { grid-area: screen; }
         .custom-inspector { grid-area: inspector; }
-        .custom-inspector .grid-2 { grid-template-columns: minmax(0, 1fr); gap: 8px; }
         .custom-layer > .section-title { display: block; }
         #custom_layout_editor .section-title { margin-bottom: 8px; }
         .custom-layout-list { display: grid; gap: 6px; max-height: 160px; overflow: auto; padding: 3px; }

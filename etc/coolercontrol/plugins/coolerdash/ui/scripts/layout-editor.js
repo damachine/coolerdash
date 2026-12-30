@@ -92,6 +92,10 @@
                     if (openEditor) {
                         switchTab('tab_layout_editor');
                         byId('workspace').focus();
+                    } else if (!id) {
+                        const name = byId('name');
+                        name.focus();
+                        name.select();
                     }
                 } catch (error) {
                     const message = 'Could not open the layout. ' + error.message;
@@ -272,6 +276,11 @@
                 say('Layout removed from the draft. Apply to LCD to save the change.');
                 (byId('saved_layouts').firstElementChild || byId('new')).focus();
             });
+            byId('name').addEventListener('keydown', event => {
+                if (event.key !== 'Enter' || event.isComposing) return;
+                event.preventDefault();
+                event.currentTarget.blur();
+            });
             byId('name').addEventListener('change', event => {
                 const name = event.target.value.trim();
                 if (!name || !string(name, 64)) {
@@ -285,7 +294,7 @@
                     return;
                 }
                 current().name = name;
-                say('');
+                say('Layout renamed. Apply to LCD to save the change.');
                 byId('saved_layouts').querySelector('[aria-pressed="true"]').textContent = name;
                 update();
             });

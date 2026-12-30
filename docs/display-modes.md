@@ -83,7 +83,7 @@ still work.
 
 Open **Display → Custom Layout** in the CoolerControl plugin. Start with an
 editable copy of **Dual**, **Split**, **Circle (Bars)**, **TTY (Terminal)**, or
-**Circle (Rings)**, or create a blank layout with **New**. The five editable
+**Circle (Rings)**, or create a blank layout with **New layout**. The five editable
 templates are defined in `presets.json`.
 
 The **Circle (Bars)** template creates one screen per active sensor slot in
@@ -172,9 +172,10 @@ GPU, or 30, 35, and 40 °C for liquid. New temperature bars and rings start
 with these defaults. Values and charts use **Color Thresholds** under
 **Advanced settings**. Thresholds use the selected reading's units.
 
-Give the layout a name distinct from the built-in templates. Template copies
-get their own names when you create them. Select a layout in the bank and click **Save** to
-apply it to the LCD. **Export JSON** shows the selected layout with its colors
+Select a layout in the **Layout Bank** and enter its **Layout name**. Choose a
+name distinct from the built-in templates. **Display Mode** shows the selected
+name next to **Custom Layout**. Click **Apply to LCD** to save the layout and
+activate it. **Export JSON** shows the selected layout with its colors
 and widgets. In CoolerControl, copy the JSON into a `.json` file to share it.
 Imported layouts appear as new entries. Built-in temperature, processor load,
 power, and RAM sources keep their bindings. Assign any device-specific sources

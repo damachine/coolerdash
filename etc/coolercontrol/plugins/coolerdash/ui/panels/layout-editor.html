@@ -5,6 +5,10 @@
                         <p class="form-hint" id="custom_pick_layout" hidden>Select a layout to use it on the LCD.</p>
                         <div class="custom-layout-list" id="custom_saved_layouts" role="group" aria-labelledby="custom_saved_layouts_title"></div>
                         <button data-help="Create a blank custom layout." type="button" class="btn btn-secondary" id="custom_new">New layout</button>
+                        <div id="custom_name_group" hidden>
+                            <label class="form-label" for="custom_name">Layout name</label>
+                            <input data-help="Name the selected layout. Built-in template names are reserved." id="custom_name" class="form-control" maxlength="64">
+                        </div>
                         <p class="form-hint" id="custom_status" role="status"></p>
                     </div>
                     <div class="custom-canvas" id="custom_workspace" tabindex="-1" hidden>
@@ -44,10 +48,7 @@
                         <h3 class="section-title">Properties</h3>
                         <div id="custom_properties" class="custom-properties"></div>
                         <h3 class="section-title">Layout settings</h3>
-                        <div class="grid grid-2">
-                            <label class="form-group">Layout name <input data-help="Give this layout its own name. Built-in template names are reserved." id="custom_name" class="form-control" maxlength="64"></label>
-                            <label class="form-group">Layout background <input data-help="Choose the background color for every screen in this layout." id="custom_background" class="color-swatch" type="color"></label>
-                        </div>
+                        <label class="form-group">Layout background <input data-help="Choose the background color for every screen in this layout." id="custom_background" class="color-swatch" type="color"></label>
                     </div>
                     <div class="custom-screen-settings" id="custom_screen_settings" hidden>
                         <h3 class="section-title">Screen settings</h3>

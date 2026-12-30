@@ -107,13 +107,17 @@
             }
 
             function update() {
-                const layout = mode.value === 'custom' ? current() : null;
+                const active = current();
+                const layout = mode.value === 'custom' ? active : null;
+                document.getElementById('display_custom_layout_option').textContent =
+                    active ? 'Custom Layout · ' + active.name : 'Custom Layout';
                 screen.classList.toggle('columns', automatic());
                 byId('snap_group').hidden = automatic();
                 byId('pick_layout').hidden = Boolean(layout) || !bank.items.length;
                 for (const button of byId('saved_layouts').children)
                     button.setAttribute('aria-pressed', String(button.dataset.layoutId === layout?.id));
-                for (const id of ['workspace', 'widget_tools', 'inspector', 'screen_settings']) byId(id).hidden = !layout;
+                for (const id of ['name_group', 'workspace', 'widget_tools', 'inspector', 'screen_settings'])
+                    byId(id).hidden = !layout;
                 for (const id of ['duplicate', 'delete', 'export']) byId(id).disabled = !layout;
                 schedulePreview();
                 if (!layout) return;
